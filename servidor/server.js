@@ -40,9 +40,10 @@ require('dotenv').config(); // Carga variables desde .env (no versionado en git)
 const express = require('express');
 const compression = require('compression');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const path = require('path');
 const sql = require('mssql');
+const auth = require('./auth');
 
 const app = express();
 
@@ -470,6 +471,14 @@ app.use(helmet({
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
 
+// ============================================================================
+// LOGIN (ver auth.js)
+// ----------------------------------------------------------------------------
+// Va ANTES de los estáticos y de la API: de acá para abajo, nada responde sin
+// una sesión iniciada, salvo /login, /health y /version.
+// ============================================================================
+auth.montar(app, express);
+
 // El frontend vive en la carpeta hermana web/. Está separado del servidor a
 // propósito: así se puede desplegar por su cuenta (por ejemplo en Vercel)
 // apuntando a esta API, sin arrastrar el backend.
@@ -511,9 +520,15 @@ app.use(express.static(DIR_WEB, {
 // masivas o abuso automatizado de las consultas a SQL Server.
 const apiLimiter = rateLimit({
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 60 * 1000, // 1 minuto
-    max: parseInt(process.env.RATE_LIMIT_MAX, 10) || 100, // 100 requests/min/IP
+    max: parseInt(process.env.RATE_LIMIT_MAX, 10) || 100, // 100 consultas/min por usuario
     standardHeaders: true,
     legacyHeaders: false,
+    // El cupo se cuenta POR USUARIO, no por IP. Detrás del túnel de
+    // Cloudflare todas las conexiones llegan desde 127.0.0.1, y contar por IP
+    // haría que todos los usuarios compartieran un único cupo. Toda /api/
+    // exige sesión (auth.js), así que req.usuario siempre está; la IP queda
+    // solo como respaldo.
+    keyGenerator: (req) => (req.usuario ? `u:${req.usuario}` : ipKeyGenerator(req.ip || '')),
     message: { error: 'Demasiadas solicitudes. Intente nuevamente en unos instantes.' }
 });
 app.use('/api/', apiLimiter);
@@ -1424,6 +1439,10 @@ async function start() {
     > DB:       ${getPool() ? 'conectada' : 'NO conectada (modo degradado)'}
     ====================================================
     `);
+        if (auth.cantidadDeUsuarios() === 0) {
+            console.warn('⚠️  No hay usuarios cargados: nadie va a poder entrar al visor.');
+            console.warn('    Crear uno con: node herramientas/usuarios.js alta <nombre>');
+        }
     });
 
     // ------------------------------------------------------------------------

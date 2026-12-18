@@ -132,6 +132,9 @@ function main() {
     for (const m of js.matchAll(/getElementById\(['"]([\w-]+)['"]\)/g)) idsJs.add(m[1]);
     const idsHtml = new Set();
     for (const m of html.matchAll(/id="([\w-]+)"/g)) idsHtml.add(m[1]);
+    // Los que el propio código crea (elemento.id = '...') no tienen por qué
+    // estar en el HTML: existen desde que el código los agrega.
+    for (const m of js.matchAll(/\.id\s*=\s*['"]([\w-]+)['"]/g)) idsHtml.add(m[1]);
 
     const faltantes = [...idsJs].filter((id) => !idsHtml.has(id));
     if (faltantes.length) {

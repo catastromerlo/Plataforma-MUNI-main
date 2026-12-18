@@ -594,7 +594,10 @@
     background-image: linear-gradient(var(--color-parcelas, #14b8a6) 1px, transparent 1px), linear-gradient(90deg, var(--color-parcelas, #14b8a6) 1px, transparent 1px);
     background-size: 7px 7px; background-position: -1px -1px; opacity: .85;
 }
-.muestra-edificado { background: rgba(239, 68, 68, .25); border: 1.5px solid #dc2626; }
+.muestra-edificado {
+    background: color-mix(in srgb, var(--color-edificado, #dc2626) 25%, transparent);
+    border: 1.5px solid var(--color-edificado, #dc2626);
+}
 .muestra-texto::after { content: 'Aa'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #475569; }
 
 /* Herramientas desplegables */

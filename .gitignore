@@ -14,6 +14,13 @@
 node_modules/
 npm-debug.log*
 
+# --- Logs del servicio (los genera NSSM en cada PC) -------------------------
+servidor/logs/
+
+# --- Usuarios del visor (contraseñas hasheadas, propias de cada PC) --------
+servidor/usuarios.json
+servidor/usuarios.json.tmp
+
 # --- AutoCAD ----------------------------------------------------------------
 # Locks que AutoCAD crea al abrir un dibujo. No son datos, son temporales.
 *.dwl

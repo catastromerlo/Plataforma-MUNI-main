@@ -107,11 +107,16 @@ try {
     #   web\datos               los GeoJSON, si fueran distintos a los publicados
     $aReemplazar = @(
         "web\index.html",
+        "web\login.html",
+        "web\cambiar-clave.html",
         "web\css",
         "web\js",
         "web\img",
+        "web\vendor",
         "servidor\server.js",
+        "servidor\auth.js",
         "servidor\package.json",
+        "servidor\package-lock.json",
         "servidor\.env.example",
         "herramientas",
         "docs",
@@ -125,6 +130,11 @@ try {
         "VERSION.txt",
         "README.md"
     )
+
+    # Huella de las dependencias antes de copiar: si la version nueva trae
+    # otras, hay que instalarlas despues (ver mas abajo).
+    $rutaLock = Join-Path $raiz "servidor\package-lock.json"
+    $lockAntes = if (Test-Path $rutaLock) { (Get-FileHash $rutaLock).Hash } else { "" }
 
     foreach ($item in $aReemplazar) {
         $desde = Join-Path $descomprimida.FullName $item
@@ -154,6 +164,29 @@ try {
         New-Item -ItemType Directory -Path $datosLocales -Force | Out-Null
         Copy-Item -Path (Join-Path $datosNuevos "*") -Destination $datosLocales -Recurse -Force
         Write-Host "        Se copiaron tambien los archivos del mapa."
+    }
+
+    # Si cambiaron las dependencias (por ejemplo, una correccion de
+    # seguridad), se instalan. npm install y no npm ci: si falla a mitad de
+    # camino (sin internet), node_modules queda como estaba y el visor sigue
+    # andando con las anteriores.
+    $lockDespues = if (Test-Path $rutaLock) { (Get-FileHash $rutaLock).Hash } else { "" }
+    if ($lockDespues -and $lockDespues -ne $lockAntes) {
+        Write-Host "        Actualizando componentes (npm install)..."
+        Push-Location (Join-Path $raiz "servidor")
+        try {
+            $prefAnterior = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            & npm install --omit=dev --no-audit --no-fund 2>&1 | Out-Null
+            $codigoNpm = $LASTEXITCODE
+            $ErrorActionPreference = $prefAnterior
+            if ($codigoNpm -ne 0) {
+                Write-Host "        AVISO: no se pudieron actualizar los componentes." -ForegroundColor Yellow
+                Write-Host "        El visor sigue con los anteriores. Reintentar con ACTUALIZAR.bat." -ForegroundColor Yellow
+            }
+        } finally {
+            Pop-Location
+        }
     }
 
     Write-Host "        Aplicada."

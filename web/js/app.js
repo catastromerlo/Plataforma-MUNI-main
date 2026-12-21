@@ -22,6 +22,46 @@
    ============================================================================ */
 
         // ====================================================================
+        // SESIÓN
+        // --------------------------------------------------------------------
+        // Todo el visor está detrás del login (servidor/auth.js). Si la sesión
+        // vence mientras alguien lo usa, el servidor responde 401 a la próxima
+        // consulta: en vez de mostrar un error suelto, se vuelve al login.
+        // ====================================================================
+        (() => {
+            const fetchOriginal = window.fetch.bind(window);
+            window.fetch = async (...args) => {
+                const respuesta = await fetchOriginal(...args);
+                if (respuesta.status === 401) {
+                    const destino = new URL(respuesta.url || window.location.href, window.location.href);
+                    if (destino.origin === window.location.origin) window.location.replace('/login');
+                }
+                return respuesta;
+            };
+        })();
+
+        async function cerrarSesion() {
+            try {
+                await fetch(CONFIG.url('logout'), { method: 'POST', credentials: 'same-origin' });
+            } finally {
+                window.location.replace('/login');
+            }
+        }
+
+        async function mostrarUsuarioActual() {
+            try {
+                const r = await fetch(CONFIG.url('api/sesion'), { credentials: 'same-origin' });
+                if (!r.ok) return;
+                const { usuario } = await r.json();
+                const el = document.getElementById('usuario-actual');
+                if (el && usuario) el.textContent = usuario;
+            } catch (err) {
+                // Sin usuario visible el visor sigue funcionando igual.
+            }
+        }
+        document.addEventListener('DOMContentLoaded', mostrarUsuarioActual);
+
+        // ====================================================================
         // MAPAS BASE
         // --------------------------------------------------------------------
         // POR QUE NO SE USAN LOS SERVIDORES DE OPENSTREETMAP
@@ -188,25 +228,65 @@
          */
         function avisarSinMapaBase() {
             console.error('❌ Ningún proveedor de mapa de calles responde desde esta red.');
-            if (document.getElementById('aviso-sin-mapa')) return;
+            avisar('No se pudo cargar el mapa de calles. Las parcelas se ven igual.', {
+                id: 'aviso-sin-mapa',
+                tipo: 'advertencia',
+                duracion: 15000,
+                detalle: 'La causa habitual es que la red de la Municipalidad no deje salir a los ' +
+                    'servidores de mapas. Hay que pedirle a sistemas que permitan el acceso a ' +
+                    '<b>server.arcgisonline.com</b>.'
+            });
+        }
+
+        // ====================================================================
+        // AVISOS
+        // --------------------------------------------------------------------
+        // Mensajes chicos en una esquina, que se van solos, en vez de carteles
+        // sobre el mapa o ventanas de alert() que frenan todo. Si traen
+        // "detalle", se despliega al tocar "Por qué".
+        //   tipo: 'info' | 'advertencia' | 'error'
+        // ====================================================================
+        function avisar(mensaje, opciones = {}) {
+            const { id, tipo = 'info', duracion = 6000, detalle } = opciones;
+            if (id && document.getElementById(id)) return;
+
+            let pila = document.getElementById('pila-avisos');
+            if (!pila) {
+                pila = document.createElement('div');
+                pila.id = 'pila-avisos';
+                pila.setAttribute('data-html2canvas-ignore', 'true');
+                pila.setAttribute('aria-live', 'polite');
+                document.body.appendChild(pila);
+            }
 
             const aviso = document.createElement('div');
-            aviso.id = 'aviso-sin-mapa';
-            aviso.style.cssText = 'position:absolute; top:12px; left:50%; transform:translateX(-50%);' +
-                'z-index:900; max-width:520px; background:#fef3c7; border:1px solid #f59e0b;' +
-                'color:#78350f; padding:10px 14px; border-radius:8px; font-size:12px;' +
-                'line-height:1.5; box-shadow:0 2px 8px rgba(0,0,0,.15);';
-            aviso.innerHTML =
-                '<b>No se pudo cargar el mapa de calles.</b><br>' +
-                'Las parcelas se ven igual, pero el fondo con las calles queda vacío. ' +
-                'La causa habitual es que la red de la Municipalidad no deje salir a los ' +
-                'servidores de mapas. Para solucionarlo hay que pedirle a sistemas que ' +
-                'permitan el acceso a <b>server.arcgisonline.com</b>.' +
-                '<span style="float:right; cursor:pointer; font-weight:700; margin-left:10px;" ' +
-                'onclick="this.parentNode.remove()">✕</span>';
+            if (id) aviso.id = id;
+            aviso.className = `aviso aviso-${tipo}`;
+            aviso.setAttribute('role', tipo === 'error' ? 'alert' : 'status');
+            const icono = { info: 'info', advertencia: 'warning', error: 'error' }[tipo] || 'info';
+            aviso.innerHTML = `
+                <span class="material-icons aviso-icono" aria-hidden="true">${icono}</span>
+                <div class="aviso-texto">
+                    <div>${mensaje}</div>
+                    ${detalle ? `<button type="button" class="aviso-mas">Por qué</button><div class="aviso-detalle" hidden>${detalle}</div>` : ''}
+                </div>
+                <button type="button" class="aviso-cerrar" aria-label="Cerrar aviso"><span class="material-icons">close</span></button>`;
 
-            const contenedor = document.getElementById('map');
-            if (contenedor) contenedor.appendChild(aviso);
+            let temporizador = null;
+            const cerrar = () => { clearTimeout(temporizador); aviso.classList.add('aviso-saliendo'); setTimeout(() => aviso.remove(), 200); };
+            const programar = () => { if (duracion > 0) temporizador = setTimeout(cerrar, duracion); };
+            aviso.querySelector('.aviso-cerrar').addEventListener('click', cerrar);
+            const mas = aviso.querySelector('.aviso-mas');
+            if (mas) mas.addEventListener('click', () => {
+                aviso.querySelector('.aviso-detalle').hidden = false;
+                mas.remove();
+                clearTimeout(temporizador); // si lo está leyendo, no se va
+            });
+            aviso.addEventListener('mouseenter', () => clearTimeout(temporizador));
+            aviso.addEventListener('mouseleave', programar);
+
+            pila.appendChild(aviso);
+            programar();
         }
 
         const osm = crearCapaCalles(0);
@@ -365,9 +445,14 @@
         // Sirve para que al abrir una parcela se vea la manzana entera y las
         // calles que la rodean, en vez de un polígono suelto sin referencias.
         // ====================================================================
-        const ESTILO_BASE = { color: '#13f8bc', weight: 0.8, fillOpacity: 0.05, fillColor: '#10abb9' };
+        // Tono sobrio a propósito: las parcelas son el fondo de trabajo, y lo
+        // que tiene que resaltar es lo que se toca (hover), lo que se eligió
+        // (selección, ámbar) y el resultado de un filtro.
+        const ESTILO_BASE = { color: '#14b8a6', weight: 0.7, fillOpacity: 0.03, fillColor: '#14b8a6' };
+        const ESTILO_HOVER = { color: '#0f766e', weight: 2.2, fillOpacity: 0.18, fillColor: '#14b8a6' };
         const ESTILO_MANZANA = { color: '#0ea5e9', weight: 1.6, fillOpacity: 0.12, fillColor: '#0ea5e9' };
         const ESTILO_SELECCION = { color: '#f59e0b', weight: 3, fillOpacity: 0.4, fillColor: '#f59e0b' };
+        const ESTILO_EDIFICADO = { color: '#dc2626', weight: 1.2, fillOpacity: 0.25, fillColor: '#ef4444' };
 
         // ====================================================================
         // CUANTO SE PUEDE ALEJAR EL MAPA PARA MOSTRAR LA MANZANA
@@ -527,8 +612,18 @@
          * los nombres de calle, se encuadra la parcela con un margen de
          * contexto en lugar de la manzana completa.
          */
+        // Lugar que ocupa la ficha (panel a la derecha en la computadora, hoja
+        // abajo en el celular), para que la parcela no quede tapada. Para la
+        // captura de la plancheta no se reserva nada: ahí la ficha no se ve.
+        function margenesFicha(opciones) {
+            if (opciones && opciones.sinPanel) return { tl: L.point(60, 60), br: L.point(60, 60) };
+            if (window.innerWidth >= 768) return { tl: L.point(60, 60), br: L.point(60 + 460, 60) };
+            return { tl: L.point(30, 30), br: L.point(30, 30 + Math.round(window.innerHeight * 0.62)) };
+        }
+
         function encuadrarParcela(layerParcela, feature, opciones) {
             limpiarResaltadoManzana();
+            const { tl, br } = margenesFicha(opciones);
 
             const boundsParcela = layerParcela.getBounds();
             const clave = claveManzana(feature.properties);
@@ -565,7 +660,7 @@
                 }
 
                 if (boundsManzana.isValid()) {
-                    const margen = L.point(60, 60);
+                    const margen = tl.add(br);
 
                     // Zoom al que la parcela sola llena la pantalla: es el
                     // máximo detalle que tiene sentido, y la referencia contra
@@ -587,7 +682,11 @@
                         // permitido: la parcela se sigue viendo con buen tamaño
                         // y alrededor aparece la parte de la manzana que entre,
                         // ya pintada de azul más arriba.
-                        map.setView(boundsParcela.getCenter(), zoomParcela - MAXIMO_ALEJAMIENTO, {
+                        // Centro corrido para que la parcela quede en el medio
+                        // del espacio libre, no detrás de la ficha.
+                        const z = zoomParcela - MAXIMO_ALEJAMIENTO;
+                        const centro = map.unproject(map.project(boundsParcela.getCenter(), z).add(br.subtract(tl).divideBy(2)), z);
+                        map.setView(centro, z, {
                             animate: !(opciones && opciones.animate === false)
                         });
                         return;
@@ -600,7 +699,8 @@
             }
 
             map.fitBounds(objetivo, {
-                padding: [60, 60],
+                paddingTopLeft: tl,
+                paddingBottomRight: br,
                 maxZoom: 19,
                 animate: !(opciones && opciones.animate === false)
             });
@@ -960,7 +1060,7 @@
                 // Con el nuevo tamaño hay que reencuadrar: si no, la parcela
                 // queda descentrada o directamente fuera de la vista.
                 if (selectedLayer && selectedLayer.feature) {
-                    encuadrarParcela(selectedLayer, selectedLayer.feature, { animate: false });
+                    encuadrarParcela(selectedLayer, selectedLayer.feature, { animate: false, sinPanel: true });
                 }
                 await new Promise(r => setTimeout(r, 900)); // que carguen los tiles
 
@@ -1080,7 +1180,7 @@
 
                 const printWindow = window.open('', '_blank');
                 if (!printWindow) {
-                    alert('El navegador bloqueó la ventana del documento.\n\nHabilitá las ventanas emergentes para este sitio y volvé a intentar.');
+                    avisar('El navegador bloqueó la ventana del documento. Habilitá las ventanas emergentes para este sitio y volvé a intentar.', { tipo: 'error', duracion: 12000 });
                     return;
                 }
 
@@ -1254,7 +1354,7 @@
             const logoUrl = CONFIG.url('img/escudoMerlo.jpg');
             const printWindow = window.open('', '_blank');
             if (!printWindow) {
-                alert('El navegador bloqueó la ventana del certificado. Habilitá las ventanas emergentes para este sitio y volvé a intentar.');
+                avisar('El navegador bloqueó la ventana del certificado. Habilitá las ventanas emergentes para este sitio y volvé a intentar.', { tipo: 'error', duracion: 12000 });
                 return;
             }
 
@@ -1696,7 +1796,7 @@
 
                 const printWindow = window.open('', '_blank');
                 if (!printWindow) {
-                    alert('El navegador bloqueó la ventana de la plancheta.\n\nHabilitá las ventanas emergentes para este sitio y volvé a intentar.');
+                    avisar('El navegador bloqueó la ventana de la plancheta. Habilitá las ventanas emergentes para este sitio y volvé a intentar.', { tipo: 'error', duracion: 12000 });
                     return;
                 }
 
@@ -2152,11 +2252,21 @@ ${p._DEMO ? `
 
             barriosLabelsLayer.clearLayers();
             if (showBarrios && zoom >= 15) {
+                // Los nombres de barrio que se pisarían con uno ya puesto no se
+                // dibujan: aparecen al acercarse. Se estima la caja de cada
+                // nombre en píxeles a partir de su largo.
+                const ocupadas = [];
+                const choca = (c) => ocupadas.some((o) => c.x1 < o.x2 && c.x2 > o.x1 && c.y1 < o.y2 && c.y2 > o.y1);
                 barriosData.forEach(feature => {
                     const p = feature.properties;
                     const textValue = p.Nombre || p.NOMBRE || p.nombre || p.BARRIO || "";
                     if (textValue && feature.center) {
                         if (bounds.contains(feature.center)) {
+                            const pt = map.latLngToContainerPoint(feature.center);
+                            const ancho = String(textValue).length * 8.5 + 12;
+                            const caja = { x1: pt.x - ancho / 2, x2: pt.x + ancho / 2, y1: pt.y - 11, y2: pt.y + 11 };
+                            if (choca(caja)) return;
+                            ocupadas.push(caja);
                             L.marker(feature.center, {
                                 icon: L.divIcon({ className: 'barrio-label', html: `<span>${textValue}</span>`, iconSize: [0, 0] }),
                                 interactive: false, pane: 'markerPane'
@@ -4277,7 +4387,7 @@ ${p._DEMO ? `
 
                 const dataE = await traerDelPlano('edificado');
                 if (dataE) {
-                    L.geoJSON(dataE, { style: { color: '#dc2626', weight: 1.2, fillColor: '#ef4444', fillOpacity: 0.25 } }).addTo(edificadoLayer);
+                    L.geoJSON(dataE, { style: { ...ESTILO_EDIFICADO } }).addTo(edificadoLayer);
                 }
 
                 // Límite del ejido municipal: una sola línea de borde, SIN relleno
@@ -4304,8 +4414,18 @@ ${p._DEMO ? `
                 const data = await traerDelPlano('parcelas');
                 if (data) {
                     L.geoJSON(data, {
-                        style: { color: '#13f8bc', weight: 0.8, fillOpacity: 0.05, fillColor: '#10abb9' },
+                        style: ESTILO_BASE,
                         onEachFeature: (f, l) => {
+                            // Resaltado al pasar el mouse. Solo toca parcelas que
+                            // están en el estilo base: nunca pisa una selección,
+                            // una manzana resaltada ni el resultado de un filtro.
+                            l.on('mouseover', () => {
+                                if (l.options.color === ESTILO_BASE.color && l.options.weight === ESTILO_BASE.weight) l.setStyle(ESTILO_HOVER);
+                            });
+                            l.on('mouseout', () => {
+                                if (l.options.color === ESTILO_HOVER.color && l.options.weight === ESTILO_HOVER.weight) l.setStyle(ESTILO_BASE);
+                            });
+
                             // Índices de manzanas, padrones y nomenclaturas: se arman
                             // mientras Leaflet crea las capas, sin recorrer
                             // todo de nuevo después.
@@ -4386,14 +4506,19 @@ ${p._DEMO ? `
                 const dataM = await traerDelPlano('manzanas');
                 if (dataM) manzanasData = dataM.features || [];
 
+                // El nombre visible tiene que seguir conteniendo "Barrios",
+                // "Parcelas", "Manzanas" y "Edificado": los eventos de abajo
+                // reconocen la capa por ese texto.
+                const capaEtiqueta = (nombre, detalle, muestra) =>
+                    `<span class="capa-muestra ${muestra}"></span><span class="capa-texto"><span class="capa-nombre">${nombre}</span><span class="capa-detalle">${detalle}</span></span>`;
                 const overlays = {
-                    "<span class='text-sm font-bold text-slate-700 ml-1'>Ejido Municipal</span>": ejidoLayer,
-                    "<span class='text-sm font-bold text-slate-700 ml-1'>Hidrografía</span>": hidrografiaLayer,
-                    "<span class='text-sm font-bold text-slate-700 ml-1'>Barrios</span>": barriosLayer,
-                    "<span class='text-sm font-bold text-slate-700 ml-1'>Plano Parcelario</span>": geojsonLayer,
-                    "<span class='text-sm font-bold text-slate-700 ml-1'>Edificado 2026</span>": edificadoLayer,
-                    "<span class='text-sm font-bold text-slate-700 ml-1'>Parcelas</span>": labelsLayer, 
-                    "<span class='text-sm font-bold text-slate-700 ml-1'>Manzanas</span>": manzanasLayer
+                    [capaEtiqueta('Ejido municipal', 'Límite del municipio', 'muestra-ejido')]: ejidoLayer,
+                    [capaEtiqueta('Hidrografía', 'Ríos y arroyos', 'muestra-agua')]: hidrografiaLayer,
+                    [capaEtiqueta('Barrios', 'Nombre de cada barrio', 'muestra-texto')]: barriosLayer,
+                    [capaEtiqueta('Plano parcelario', 'Polígonos de los lotes', 'muestra-plano')]: geojsonLayer,
+                    [capaEtiqueta('Edificado 2026', 'Superficie construida', 'muestra-edificado')]: edificadoLayer,
+                    [capaEtiqueta('Parcelas', 'Número sobre cada lote', 'muestra-texto')]: labelsLayer,
+                    [capaEtiqueta('Manzanas', 'Número de manzana', 'muestra-texto')]: manzanasLayer
                 };
 
                 const ctrl = L.control.layers(null, overlays, { collapsed: false }).addTo(map);
@@ -4443,6 +4568,35 @@ ${p._DEMO ? `
         function buscarPadron() {
             const val = document.getElementById('search-input').value.trim();
             if(!val) return;
+            cerrarSugerencias();
+
+            // ----------------------------------------------------------------
+            // BÚSQUEDA POR NOMENCLATURA
+            //   16 a 22 dígitos: una parcela (se abre su ficha igual que con un
+            //   clic). 10 dígitos: una manzana (se encuadra y se resalta).
+            //   Puntos, guiones y espacios se ignoran. Si no es nomenclatura,
+            //   sigue la búsqueda por padrón de siempre.
+            // ----------------------------------------------------------------
+            const nomen = normalizarNomenclatura(val);
+            if (/^\d{16,22}$/.test(nomen) && !/[-]/.test(val)) {
+                const capas = indiceNomenclaturas.get(nomen) || indiceNomenclaturas.get(nomen.padEnd(22, '0'));
+                if (capas && capas.length) {
+                    capas[0].fire('click');
+                    return;
+                }
+            }
+            if (/^\d{10}$/.test(nomen) && indiceManzanas.has(nomen)) {
+                deseleccionarParcela();
+                const grupo = indiceManzanas.get(nomen);
+                const limites = L.latLngBounds([]);
+                for (const l of grupo) {
+                    if (l.getBounds) limites.extend(l.getBounds());
+                    try { l.setStyle(ESTILO_MANZANA); manzanaResaltada.push(l); } catch (e) { /* ignorar */ }
+                }
+                if (limites.isValid()) map.fitBounds(limites, { padding: [60, 60], maxZoom: 19 });
+                avisar(`Manzana ${nomen.substring(4, 10)} de la sección ${nomen.substring(0, 4)}: ${grupo.length} parcelas. Tocá una para ver su ficha.`);
+                return;
+            }
             
             let found = false;
             let nomenclaturaEncontrada = null;
@@ -4556,8 +4710,104 @@ ${p._DEMO ? `
                 const input = document.getElementById('search-input');
                 input.classList.add('ring-2', 'ring-red-500');
                 setTimeout(() => input.classList.remove('ring-2', 'ring-red-500'), 2000);
+                avisar(`No se encontró "${escaparHtml(val)}" en el plano.`, { tipo: 'advertencia', duracion: 5000 });
             }
         }
+
+        function escaparHtml(texto) {
+            return String(texto).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // ====================================================================
+        // SUGERENCIAS DEL BUSCADOR
+        // --------------------------------------------------------------------
+        // Mientras se escribe, muestra hasta 8 padrones o nomenclaturas del
+        // plano que empiezan con lo escrito. Sale de los índices que ya están
+        // en memoria (indiceBusqueda e indiceNomenclaturas): no consulta la base.
+        // ====================================================================
+        function sugerenciasPara(texto) {
+            const val = texto.trim();
+            if (val.length < 3) return [];
+            const salida = [];
+            const vistos = new Set();
+            const agregar = (valor, tipo) => {
+                if (salida.length >= 8 || vistos.has(valor)) return;
+                vistos.add(valor);
+                salida.push({ valor, tipo });
+            };
+            const nomen = normalizarNomenclatura(val);
+            const pareceNomenclatura = /^\d{5,}$/.test(nomen) && !/-/.test(val);
+            if (pareceNomenclatura) {
+                for (const clave of indiceNomenclaturas.keys()) {
+                    if (clave.startsWith(nomen)) agregar(clave, 'Nomenclatura');
+                    if (salida.length >= 8) break;
+                }
+            }
+            if (indiceBusqueda && salida.length < 8) {
+                const buscado = val.toUpperCase();
+                for (const clave of indiceBusqueda.keys()) {
+                    if (/^\d{16,}$/.test(clave)) continue;
+                    if (clave.toUpperCase().startsWith(buscado)) agregar(clave, 'Padrón');
+                    if (salida.length >= 8) break;
+                }
+            }
+            return salida;
+        }
+
+        function cerrarSugerencias() {
+            const lista = document.getElementById('sugerencias-busqueda');
+            if (lista) lista.hidden = true;
+        }
+
+        function iniciarBuscador() {
+            const input = document.getElementById('search-input');
+            if (!input) return;
+            const lista = document.createElement('ul');
+            lista.id = 'sugerencias-busqueda';
+            lista.className = 'sugerencias';
+            lista.setAttribute('role', 'listbox');
+            lista.hidden = true;
+            input.parentNode.style.position = 'relative';
+            input.after(lista);
+            input.setAttribute('autocomplete', 'off');
+            input.setAttribute('role', 'combobox');
+            input.setAttribute('aria-controls', 'sugerencias-busqueda');
+            let activa = -1;
+
+            const pintar = () => {
+                const items = sugerenciasPara(input.value);
+                activa = -1;
+                if (!items.length) { lista.hidden = true; return; }
+                lista.innerHTML = items.map((it, i) =>
+                    `<li role="option" data-valor="${escaparHtml(it.valor)}" data-i="${i}"><span>${escaparHtml(it.valor)}</span><small>${it.tipo}</small></li>`
+                ).join('');
+                lista.hidden = false;
+            };
+            const elegir = (valor) => { input.value = valor; cerrarSugerencias(); buscarPadron(); };
+            const marcar = (i) => {
+                const items = lista.querySelectorAll('li');
+                items.forEach((li, j) => li.classList.toggle('activa', j === i));
+                activa = i;
+            };
+
+            input.addEventListener('input', pintar);
+            input.addEventListener('keydown', (e) => {
+                const items = lista.querySelectorAll('li');
+                if (e.key === 'ArrowDown' && !lista.hidden) { e.preventDefault(); marcar(Math.min(activa + 1, items.length - 1)); }
+                else if (e.key === 'ArrowUp' && !lista.hidden) { e.preventDefault(); marcar(Math.max(activa - 1, 0)); }
+                else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (activa >= 0 && items[activa]) elegir(items[activa].dataset.valor);
+                    else buscarPadron();
+                } else if (e.key === 'Escape') cerrarSugerencias();
+            });
+            lista.addEventListener('mousedown', (e) => {
+                const li = e.target.closest('li');
+                if (li) { e.preventDefault(); elegir(li.dataset.valor); }
+            });
+            input.addEventListener('blur', () => setTimeout(cerrarSugerencias, 120));
+        }
+        document.addEventListener('DOMContentLoaded', iniciarBuscador);
 
         function toggleFilter(contentId, iconId) {
             const content = document.getElementById(contentId);
@@ -4584,3 +4834,231 @@ ${p._DEMO ? `
             cargarOpcionesFiltro();
             cargarRubrosComercio();
         };
+
+        // ====================================================================
+        // APARIENCIA: PALETAS Y COLORES A GUSTO
+        // --------------------------------------------------------------------
+        // Preferencia de cada navegador (localStorage), no del servidor: no
+        // toca datos ni afecta a otros usuarios. El acento de la interfaz sale
+        // de las variables --acento-* (ver tailwind.config.js y app.css); los
+        // colores del mapa pisan los objetos ESTILO_* y se repintan las capas.
+        // ====================================================================
+        const CLAVE_APARIENCIA = 'apariencia-visor';
+        const MAPA_ORIGINAL = {
+            parcelas: ESTILO_BASE.color, seleccion: ESTILO_SELECCION.color,
+            manzana: ESTILO_MANZANA.color, edificado: ESTILO_EDIFICADO.color, grosor: ESTILO_BASE.weight
+        };
+
+        // acento: null = el emerald original, exacto, sin recalcular.
+        const PALETAS = [
+            { id: 'original', nombre: 'Esmeralda', acento: null,
+              parcelas: '#14b8a6', seleccion: '#f59e0b', manzana: '#0ea5e9', edificado: '#dc2626' },
+            { id: 'azul', nombre: 'Institucional', acento: '#1d4ed8',
+              parcelas: '#3b82f6', seleccion: '#f97316', manzana: '#a855f7', edificado: '#dc2626' },
+            { id: 'escudo', nombre: 'Escudo', acento: '#2f7d4f',
+              parcelas: '#2f7d4f', seleccion: '#d7261e', manzana: '#5bb8e8', edificado: '#ea580c' },
+            { id: 'grafito', nombre: 'Grafito', acento: '#475569',
+              parcelas: '#64748b', seleccion: '#e11d48', manzana: '#0284c7', edificado: '#ea580c' },
+            { id: 'tierra', nombre: 'Tierra', acento: '#9a3412',
+              parcelas: '#b45309', seleccion: '#2563eb', manzana: '#15803d', edificado: '#be123c' },
+            { id: 'contraste', nombre: 'Alto contraste', acento: '#111827',
+              parcelas: '#1d4ed8', seleccion: '#facc15', manzana: '#db2777', edificado: '#dc2626', grosor: 1.3 }
+        ];
+
+        function hexARgb(hex) {
+            const n = parseInt(hex.replace('#', ''), 16);
+            return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        }
+        function rgbAHex(rgb) {
+            return '#' + rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('');
+        }
+
+        // Escala 50..950 a partir de un color base (que queda como 600):
+        // mezcla con blanco hacia los claros y con negro hacia los oscuros.
+        function escalaDeAcento(hex) {
+            const base = hexARgb(hex);
+            const mezcla = (destino, t) => base.map((c) => c + (destino - c) * t);
+            return {
+                50: mezcla(255, 0.94), 100: mezcla(255, 0.86), 200: mezcla(255, 0.7),
+                300: mezcla(255, 0.5), 400: mezcla(255, 0.28), 500: mezcla(255, 0.12),
+                600: base, 700: mezcla(0, 0.18), 800: mezcla(0, 0.34),
+                900: mezcla(0, 0.48), 950: mezcla(0, 0.66)
+            };
+        }
+
+        function leerApariencia() {
+            try {
+                const guardada = JSON.parse(localStorage.getItem(CLAVE_APARIENCIA) || 'null');
+                if (guardada && typeof guardada === 'object') return guardada;
+            } catch (e) { /* preferencia corrupta: se ignora */ }
+            return { paleta: 'original' };
+        }
+
+        // Convierte lo guardado en valores concretos: paleta base + retoques.
+        function resolverApariencia(pref) {
+            const paleta = PALETAS.find((p) => p.id === pref.paleta) || PALETAS[0];
+            return {
+                acento: pref.acento !== undefined ? pref.acento : paleta.acento,
+                parcelas: pref.parcelas || paleta.parcelas,
+                seleccion: pref.seleccion || paleta.seleccion,
+                manzana: pref.manzana || paleta.manzana,
+                edificado: pref.edificado || paleta.edificado || MAPA_ORIGINAL.edificado,
+                grosor: Number(pref.grosor) || paleta.grosor || MAPA_ORIGINAL.grosor
+            };
+        }
+
+        function aplicarAcento(hex) {
+            const raiz = document.documentElement.style;
+            Object.keys(escalaDeAcento('#000000')).forEach((t) => raiz.removeProperty(`--acento-${t}`));
+            if (!hex) return;
+            const escala = escalaDeAcento(hex);
+            Object.entries(escala).forEach(([t, rgb]) => {
+                raiz.setProperty(`--acento-${t}`, rgb.map(Math.round).join(' '));
+            });
+        }
+
+        function aplicarColoresMapa(v) {
+            const baseAnterior = { color: ESTILO_BASE.color, weight: ESTILO_BASE.weight };
+            Object.assign(ESTILO_BASE, { color: v.parcelas, fillColor: v.parcelas, weight: v.grosor });
+            document.documentElement.style.setProperty('--color-parcelas', v.parcelas);
+            Object.assign(ESTILO_HOVER, { color: rgbAHex(hexARgb(v.parcelas).map((c) => c * 0.7)), fillColor: v.parcelas });
+            Object.assign(ESTILO_SELECCION, { color: v.seleccion, fillColor: v.seleccion });
+            Object.assign(ESTILO_MANZANA, { color: v.manzana, fillColor: v.manzana });
+            // El rojo original rellena con un tono más claro (#ef4444); se respeta.
+            const rellenoEdificado = v.edificado === MAPA_ORIGINAL.edificado ? '#ef4444' : v.edificado;
+            Object.assign(ESTILO_EDIFICADO, { color: v.edificado, fillColor: rellenoEdificado });
+            document.documentElement.style.setProperty('--color-edificado', v.edificado);
+            edificadoLayer.eachLayer((grupo) => { if (grupo.setStyle) grupo.setStyle(ESTILO_EDIFICADO); });
+
+            // Repinta solo lo que estaba en el estilo base, la selección y la
+            // manzana resaltada. El resultado de un filtro queda como está.
+            geojsonLayer.eachLayer((grupo) => {
+                const capas = grupo.eachLayer ? [] : [grupo];
+                if (grupo.eachLayer) grupo.eachLayer((l) => capas.push(l));
+                capas.forEach((l) => {
+                    if (!l.setStyle || !l.options) return;
+                    if (l === selectedLayer) l.setStyle(ESTILO_SELECCION);
+                    else if (manzanaResaltada.includes(l)) l.setStyle(ESTILO_MANZANA);
+                    else if (l.options.color === baseAnterior.color && l.options.weight === baseAnterior.weight) l.setStyle(ESTILO_BASE);
+                });
+            });
+        }
+
+        function aplicarApariencia(pref) {
+            const v = resolverApariencia(pref);
+            aplicarAcento(v.acento);
+            aplicarColoresMapa(v);
+            return v;
+        }
+
+        function guardarApariencia(pref) {
+            try { localStorage.setItem(CLAVE_APARIENCIA, JSON.stringify(pref)); } catch (e) { /* modo privado */ }
+            const v = aplicarApariencia(pref);
+            pintarPanelApariencia(pref, v);
+        }
+
+        // Se aplica apenas carga el script para que no parpadee el verde.
+        aplicarApariencia(leerApariencia());
+
+        function pintarPanelApariencia(pref, v) {
+            const panel = document.getElementById('panel-apariencia');
+            if (!panel) return;
+            panel.querySelectorAll('[data-paleta]').forEach((b) => {
+                const activa = b.dataset.paleta === pref.paleta && !pref.acento && !pref.parcelas && !pref.seleccion && !pref.manzana && !pref.edificado && !pref.grosor;
+                b.classList.toggle('activa', activa);
+                b.setAttribute('aria-pressed', activa ? 'true' : 'false');
+            });
+            const acentoActual = v.acento || '#059669';
+            panel.querySelector('[data-campo="acento"]').value = acentoActual;
+            panel.querySelector('[data-campo="parcelas"]').value = v.parcelas;
+            panel.querySelector('[data-campo="seleccion"]').value = v.seleccion;
+            panel.querySelector('[data-campo="manzana"]').value = v.manzana;
+            panel.querySelector('[data-campo="edificado"]').value = v.edificado;
+            panel.querySelector('[data-campo="grosor"]').value = v.grosor;
+        }
+
+        function crearPanelApariencia() {
+            const panel = document.createElement('div');
+            panel.id = 'panel-apariencia';
+            panel.className = 'panel-apariencia';
+            panel.setAttribute('role', 'dialog');
+            panel.setAttribute('aria-label', 'Apariencia');
+            panel.setAttribute('data-html2canvas-ignore', 'true');
+
+            const muestras = PALETAS.map((p) => {
+                const acento = p.acento || '#059669';
+                const grilla = `linear-gradient(${p.parcelas} 1px, transparent 1px), linear-gradient(90deg, ${p.parcelas} 1px, transparent 1px)`;
+                return `
+                <button type="button" class="paleta" data-paleta="${p.id}" aria-pressed="false" title="${escaparHtml(p.nombre)}">
+                    <span class="paleta-mini" aria-hidden="true">
+                        <b style="background:${rgbAHex(escalaDeAcento(acento)[950])}"></b>
+                        <i style="background-image:${grilla}"></i>
+                        <u style="background:${p.manzana}"></u>
+                        <em style="background:${p.seleccion}"></em>
+                    </span>
+                    <span class="paleta-pie">
+                        <span class="paleta-nombre">${escaparHtml(p.nombre)}</span>
+                        <span class="paleta-check material-icons">check_circle</span>
+                    </span>
+                </button>`;
+            }).join('');
+
+            panel.innerHTML = `
+                <div class="apariencia-cab">
+                    <div><small>Preferencias</small><strong>Apariencia</strong></div>
+                    <button type="button" class="apariencia-cerrar" aria-label="Cerrar"><span class="material-icons">close</span></button>
+                </div>
+                <div class="apariencia-seccion">Paletas</div>
+                <div class="paletas">${muestras}</div>
+                <div class="apariencia-seccion">Ajuste fino</div>
+                <label class="apariencia-fila">Interfaz <input type="color" data-campo="acento"></label>
+                <label class="apariencia-fila">Parcelas <input type="color" data-campo="parcelas"></label>
+                <label class="apariencia-fila">Selección <input type="color" data-campo="seleccion"></label>
+                <label class="apariencia-fila">Manzana buscada <input type="color" data-campo="manzana"></label>
+                <label class="apariencia-fila">Edificado <input type="color" data-campo="edificado"></label>
+                <label class="apariencia-fila">Grosor de línea <input type="range" min="0.4" max="2.5" step="0.1" data-campo="grosor"></label>
+                <div class="apariencia-pie">
+                    <p class="apariencia-nota">Se guarda en este navegador.</p>
+                    <button type="button" class="apariencia-restablecer">Restablecer</button>
+                </div>`;
+
+            panel.querySelector('.apariencia-cerrar').addEventListener('click', () => alternarApariencia(false));
+            panel.querySelectorAll('[data-paleta]').forEach((b) => {
+                b.addEventListener('click', () => guardarApariencia({ paleta: b.dataset.paleta }));
+            });
+            panel.querySelectorAll('[data-campo]').forEach((input) => {
+                input.addEventListener('input', () => {
+                    const pref = leerApariencia();
+                    pref[input.dataset.campo] = input.type === 'range' ? Number(input.value) : input.value;
+                    guardarApariencia(pref);
+                });
+            });
+            panel.querySelector('.apariencia-restablecer').addEventListener('click', () => guardarApariencia({ paleta: 'original' }));
+
+            document.body.appendChild(panel);
+            return panel;
+        }
+
+        function alternarApariencia(mostrar) {
+            const panel = document.getElementById('panel-apariencia') || crearPanelApariencia();
+            const abrir = mostrar === undefined ? !panel.classList.contains('abierto') : mostrar;
+            panel.classList.toggle('abierto', abrir);
+            const boton = document.getElementById('boton-apariencia');
+            if (boton) boton.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+            if (abrir) {
+                const pref = leerApariencia();
+                pintarPanelApariencia(pref, resolverApariencia(pref));
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            const panel = document.getElementById('panel-apariencia');
+            if (panel && panel.classList.contains('abierto')) alternarApariencia(false);
+        });
+        document.addEventListener('click', (e) => {
+            const panel = document.getElementById('panel-apariencia');
+            if (!panel || !panel.classList.contains('abierto')) return;
+            if (panel.contains(e.target) || e.target.closest('#boton-apariencia')) return;
+            alternarApariencia(false);
+        });

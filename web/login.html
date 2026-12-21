@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Ingresar · Catastro Digital Villa de Merlo</title>
+    <link rel="icon" href="img/escudoMerlo.jpg">
+    <link rel="stylesheet" href="/vendor/inter/inter.css">
+    <!-- Página autocontenida a propósito: no depende de app.css ni de ningún
+         CDN, porque todo lo demás queda detrás del login. -->
+    <style>
+        * { box-sizing: border-box; }
+        input, button { font-family: inherit; }
+        body {
+            margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+            font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0f172a;
+            background: #022c22 url('/img/fondo-login.jpg') center / cover no-repeat;
+            background-blend-mode: soft-light;
+        }
+        body::before {
+            content: ''; position: fixed; inset: 0; pointer-events: none;
+            background: radial-gradient(ellipse at center, rgba(2, 44, 34, .35), rgba(2, 44, 34, .85));
+        }
+        .tarjeta { position: relative; width: 100%; max-width: 380px; background: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+        .cabecera { background: #022c22; color: #fff; padding: 20px 24px; display: flex; align-items: center; gap: 14px; position: relative; }
+        .cabecera img { width: 40px; height: 40px; object-fit: contain; background: #059669; padding: 4px; }
+        .cabecera h1 { margin: 0; font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: -.01em; }
+        .cabecera span { font-size: 10px; color: #34d399; text-transform: uppercase; font-weight: 700; letter-spacing: .15em; }
+        form { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+        label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; display: flex; flex-direction: column; gap: 6px; }
+        input { font-size: 15px; padding: 10px 12px; border: 1px solid #cbd5e1; outline: none; }
+        input:focus { border-color: #059669; box-shadow: 0 0 0 2px #a7f3d0; }
+        button { background: #059669; color: #fff; border: 0; padding: 12px; font-size: 12px; font-weight: 900; text-transform: uppercase; cursor: pointer; }
+        button:hover { background: #10b981; }
+        button:disabled { background: #94a3b8; cursor: wait; }
+        .error { min-height: 18px; font-size: 13px; color: #b91c1c; margin: 0; }
+    </style>
+</head>
+<body>
+    <main class="tarjeta">
+        <div class="cabecera">
+            <img src="img/escudoMerlo.jpg" alt="Escudo Villa de Merlo">
+            <div>
+                <h1>Catastro Digital</h1>
+                <span>Villa de Merlo</span>
+            </div>
+        </div>
+        <form id="form-login" autocomplete="on">
+            <label>Usuario
+                <input id="usuario" name="usuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+            </label>
+            <label>Contraseña
+                <input id="clave" name="clave" type="password" autocomplete="current-password" required>
+            </label>
+            <p id="error" class="error" role="alert"></p>
+            <button id="boton" type="submit">Ingresar</button>
+        </form>
+    </main>
+    <script>
+        const form = document.getElementById('form-login');
+        const error = document.getElementById('error');
+        const boton = document.getElementById('boton');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            error.textContent = '';
+            boton.disabled = true;
+            try {
+                const r = await fetch('/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        usuario: document.getElementById('usuario').value,
+                        clave: document.getElementById('clave').value
+                    })
+                });
+                if (r.ok) {
+                    const datos = await r.json().catch(() => ({}));
+                    window.location.replace(datos.debeCambiar ? '/cambiar-clave' : '/');
+                    return;
+                }
+                const datos = await r.json().catch(() => ({}));
+                error.textContent = datos.error || 'No se pudo ingresar.';
+                document.getElementById('clave').value = '';
+            } catch (err) {
+                error.textContent = 'No hay conexión con el servidor.';
+            } finally {
+                boton.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

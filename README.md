@@ -132,11 +132,60 @@ arrancar. El estado de la conexión se puede consultar en `/health`.
 Los GeoJSON **sí** están (`web/datos/`, 19,4 MB optimizados): al descargar, el
 mapa funciona enseguida.
 
-En el servidor municipal corre con PM2:
+En el servidor municipal corre como Servicio de Windows (`VisorCatastralMerlo`,
+puerto 8002), instalado por `INSTALAR.bat` mediante NSSM. Para reiniciarlo,
+`SERVICIO-REINICIAR.bat` como administrador. Los logs quedan en
+`servidor\logs\` y no se versionan.
+
+---
+
+## Usuarios y login
+
+Todo el visor (la página, la API y los GeoJSON) está detrás de un login. Solo
+quedan abiertos `/login`, `/health` y `/version`. No hay roles: quien tiene
+usuario entra a todo.
+
+Los usuarios viven en `servidor/usuarios.json`, que no se versiona, con las
+contraseñas hasheadas. Se administran desde la carpeta del visor:
 
 ```bash
-pm2 restart sig-merlo
+node herramientas/usuarios.js alta juan.perez    # crea el usuario con una contraseña temporal
+node herramientas/usuarios.js clave juan.perez   # blanquea: nueva temporal y corta su sesión
+node herramientas/usuarios.js baja juan.perez    # lo elimina y corta su sesión
+node herramientas/usuarios.js listar             # estado de cada uno
 ```
+
+`alta` y `clave` muestran **una sola vez** una contraseña temporal que vence a
+las 72 horas. Con ella la persona entra y el visor la obliga a elegir la suya
+antes de ver nada; nadie más la conoce. La temporal se entrega en persona o por
+un canal distinto al del nombre de usuario. Cada uno puede cambiar su contraseña
+después con el ícono de llave de la cabecera.
+
+Los cambios valen en el acto, sin reiniciar. Cinco intentos fallidos seguidos
+bloquean ese usuario 15 minutos. Cada ingreso, salida, cambio de contraseña e
+intento fallido queda en `servidor/logs/accesos.log` con fecha, usuario e IP.
+Las sesiones duran `SESION_HORAS` (8 por defecto) y se pierden si se reinicia
+el servicio.
+
+**Al actualizar a esta versión, crear al menos un usuario antes de reiniciar
+el servicio**: sin usuarios nadie puede entrar.
+
+---
+
+## Estilos y librerías
+
+El visor no carga nada de CDNs: Leaflet, html2canvas, los íconos y Tailwind se
+sirven desde `web/vendor/`. Solo los mapas de fondo vienen de internet.
+
+`web/vendor/tailwind.css` está compilado con las clases que usan `index.html` y
+`web/js/*.js`. **Si se agrega una clase de Tailwind que no se usaba antes**, hay
+que recompilarlo desde la carpeta del visor (necesita internet la primera vez):
+
+```bash
+npx tailwindcss@3.4.17 -c herramientas/tailwind/tailwind.config.js -i herramientas/tailwind/entrada.css -o web/vendor/tailwind.css --minify
+```
+
+Si no se recompila, la clase nueva simplemente no tiene efecto.
 
 ---
 

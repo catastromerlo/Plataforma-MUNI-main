@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Cambiar contraseña · Catastro Digital Villa de Merlo</title>
+    <link rel="icon" href="img/escudoMerlo.jpg">
+    <link rel="stylesheet" href="/vendor/inter/inter.css">
+    <!-- Página autocontenida a propósito: no depende de app.css ni de ningún
+         CDN, porque todo lo demás queda detrás del login. -->
+    <style>
+        * { box-sizing: border-box; }
+        input, button { font-family: inherit; }
+        body {
+            margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+            font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0f172a;
+            background: #022c22 url('/img/fondo-login.jpg') center / cover no-repeat;
+            background-blend-mode: soft-light;
+        }
+        body::before {
+            content: ''; position: fixed; inset: 0; pointer-events: none;
+            background: radial-gradient(ellipse at center, rgba(2, 44, 34, .35), rgba(2, 44, 34, .85));
+        }
+        .tarjeta { position: relative; width: 100%; max-width: 380px; background: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+        .cabecera { background: #022c22; color: #fff; padding: 20px 24px; display: flex; align-items: center; gap: 14px; position: relative; }
+        .cabecera img { width: 40px; height: 40px; object-fit: contain; background: #059669; padding: 4px; }
+        .cabecera h1 { margin: 0; font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: -.01em; }
+        .cabecera span { font-size: 10px; color: #34d399; text-transform: uppercase; font-weight: 700; letter-spacing: .15em; }
+        form { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+        label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; display: flex; flex-direction: column; gap: 6px; }
+        input { font-size: 15px; padding: 10px 12px; border: 1px solid #cbd5e1; outline: none; }
+        input:focus { border-color: #059669; box-shadow: 0 0 0 2px #a7f3d0; }
+        button { background: #059669; color: #fff; border: 0; padding: 12px; font-size: 12px; font-weight: 900; text-transform: uppercase; cursor: pointer; }
+        button:hover { background: #10b981; }
+        button:disabled { background: #94a3b8; cursor: wait; }
+        .error { min-height: 18px; font-size: 13px; color: #b91c1c; margin: 0; }
+        .aviso { margin: 0; font-size: 13px; line-height: 1.5; color: #334155; }
+        .ayuda { margin: 0; font-size: 12px; line-height: 1.5; color: #64748b; }
+        .volver { text-align: center; font-size: 12px; color: #047857; }
+    </style>
+</head>
+<body>
+    <main class="tarjeta">
+        <div class="cabecera">
+            <img src="img/escudoMerlo.jpg" alt="Escudo Villa de Merlo">
+            <div>
+                <h1>Catastro Digital</h1>
+                <span>Villa de Merlo</span>
+            </div>
+        </div>
+        <form id="form-clave" autocomplete="on">
+            <p id="aviso" class="aviso"></p>
+            <input type="text" name="usuario" id="usuario" autocomplete="username" hidden>
+            <label>Contraseña actual
+                <input id="actual" type="password" autocomplete="current-password" required autofocus>
+            </label>
+            <label>Contraseña nueva
+                <input id="nueva" type="password" autocomplete="new-password" minlength="10" required>
+            </label>
+            <label>Repetir contraseña nueva
+                <input id="repetida" type="password" autocomplete="new-password" minlength="10" required>
+            </label>
+            <p class="ayuda">Al menos 10 caracteres. Una frase corta que solo vos recuerdes funciona mejor que una palabra con símbolos.</p>
+            <p id="error" class="error" role="alert"></p>
+            <button id="boton" type="submit">Guardar contraseña</button>
+            <a id="volver" class="volver" href="/" hidden>Volver al visor</a>
+        </form>
+    </main>
+    <script>
+        const form = document.getElementById('form-clave');
+        const error = document.getElementById('error');
+        const boton = document.getElementById('boton');
+        const aviso = document.getElementById('aviso');
+
+        fetch('/api/sesion', { credentials: 'same-origin' })
+            .then((r) => (r.ok ? r.json() : Promise.reject()))
+            .then(({ usuario, debeCambiar }) => {
+                document.getElementById('usuario').value = usuario;
+                aviso.textContent = debeCambiar
+                    ? `Hola, ${usuario}. Entraste con una contraseña temporal: elegí la tuya para seguir.`
+                    : `Cambiar la contraseña de ${usuario}.`;
+                document.getElementById('volver').hidden = debeCambiar;
+            })
+            .catch(() => window.location.replace('/login'));
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            error.textContent = '';
+            const actual = document.getElementById('actual').value;
+            const nueva = document.getElementById('nueva').value;
+            if (nueva !== document.getElementById('repetida').value) {
+                error.textContent = 'Las contraseñas nuevas no coinciden.';
+                return;
+            }
+            boton.disabled = true;
+            try {
+                const r = await fetch('/cambiar-clave', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ actual, nueva })
+                });
+                if (r.ok) {
+                    window.location.replace('/');
+                    return;
+                }
+                const datos = await r.json().catch(() => ({}));
+                error.textContent = datos.error || 'No se pudo cambiar la contraseña.';
+            } catch (err) {
+                error.textContent = 'No hay conexión con el servidor.';
+            } finally {
+                boton.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

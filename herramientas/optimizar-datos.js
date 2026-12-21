@@ -84,6 +84,17 @@ function optimizar(nombre) {
     const bytesAntes = fs.statSync(rutaOrigen).size;
     const datos = JSON.parse(fs.readFileSync(rutaOrigen, 'utf8'));
 
+    // Algunas capas (Arroyos.json) no son FeatureCollection sino
+    // GeometryCollection: una lista de geometrías sueltas, sin propiedades.
+    // Se recortan las coordenadas y se conserva la misma estructura. Antes se
+    // las trataba como FeatureCollection y salían vacías.
+    if (Array.isArray(datos.geometries)) {
+        const geometries = datos.geometries.map((g) => (g && g.coordinates)
+            ? { type: g.type, coordinates: limpiarCoordenadas(g.coordinates) }
+            : g);
+        return escribir(nombre, bytesAntes, { type: 'GeometryCollection', geometries }, datos.geometries.length, geometries.length);
+    }
+
     const features = (datos.features || []).map((f) => {
         const nueva = { type: 'Feature' };
         if (f.geometry && f.geometry.coordinates) {
@@ -98,7 +109,20 @@ function optimizar(nombre) {
         return nueva;
     });
 
-    const salida = JSON.stringify({ type: 'FeatureCollection', features }, null, 0);
+    return escribir(nombre, bytesAntes, { type: 'FeatureCollection', features }, (datos.features || []).length, features.length);
+}
+
+/**
+ * Escribe el archivo optimizado. Si la entrada tenía elementos y la salida
+ * quedó con otra cantidad, no escribe nada: es un archivo con una estructura
+ * que este script no conoce, y reemplazarlo borraría la capa.
+ */
+function escribir(nombre, bytesAntes, objeto, cuantosAntes, cuantosDespues) {
+    if (cuantosAntes !== cuantosDespues || (bytesAntes > 100 && cuantosAntes === 0)) {
+        console.log(`  ${nombre.padEnd(38)} NO SE TOCA: estructura desconocida (${cuantosAntes} -> ${cuantosDespues} elementos)`);
+        return null;
+    }
+    const salida = JSON.stringify(objeto, null, 0);
     fs.writeFileSync(path.join(DIR_SALIDA, nombre), salida, 'utf8');
 
     const bytesDespues = Buffer.byteLength(salida, 'utf8');

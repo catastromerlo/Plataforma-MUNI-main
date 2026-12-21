@@ -4321,22 +4321,23 @@ ${p._DEMO ? `
          * Prueba cada nombre posible en web/datos/ y también en la raíz de
          * web/, porque las instalaciones viejas tenían los archivos ahí.
          *
-         * El `?t=` del final evita que el navegador sirva una copia guardada:
-         * sin eso, después de actualizar el plano se seguiría viendo el
-         * anterior hasta que alguien vaciara la caché a mano, y el síntoma
-         * -"actualicé y no cambió nada"- es muy difícil de diagnosticar.
+         * Caché: el navegador guarda el archivo y en cada visita le pregunta
+         * al servidor si cambió (`cache: 'no-cache'` = revalidar siempre). Si
+         * no cambió, el servidor responde 304 sin reenviarlo. Antes se le
+         * agregaba `?t=<hora>`, que obligaba a bajar el plano entero en cada
+         * visita. Así se sigue viendo el plano nuevo apenas se actualiza, sin
+         * vaciar la caché a mano, pero sin bajar lo que no cambió.
          */
         async function traerDelPlano(clave) {
             const cfg = PLANO[clave];
             if (!cfg) { console.error(`❌ No hay ningún archivo declarado para "${clave}".`); return null; }
 
             const nombres = [cfg.archivo].concat(cfg.alternativas || []);
-            const sinCache = `?t=${Date.now()}`;
 
             for (const nombre of nombres) {
                 for (const ruta of [`datos/${nombre}`, nombre]) {
                     try {
-                        const r = await fetch(CONFIG.url(ruta) + sinCache);
+                        const r = await fetch(CONFIG.url(ruta), { cache: 'no-cache' });
                         if (!r.ok) continue;
                         const datos = await r.json();
                         const cuantos = Array.isArray(datos.features)
@@ -4365,8 +4366,13 @@ ${p._DEMO ? `
         }
 
         async function loadData() {
+            // Se piden todos los archivos a la vez y se procesan en el mismo
+            // orden de siempre. Antes se pedían de a uno: cada archivo
+            // esperaba a que terminara el anterior.
+            const pedidos = {};
+            for (const clave of Object.keys(PLANO)) pedidos[clave] = traerDelPlano(clave);
             try {
-                const dataL = await traerDelPlano('puntos');
+                const dataL = await pedidos.puntos;
                 if (dataL) {
                     labelsData = dataL.features;
                     // Índices: se arman una sola vez, acá. Todo lo que viene
@@ -4375,7 +4381,7 @@ ${p._DEMO ? `
                     construirIndiceBusqueda(labelsData);
                 }
 
-                const dataB = await traerDelPlano('barrios');
+                const dataB = await pedidos.barrios;
                 if (dataB) {
                     L.geoJSON(dataB, {
                         style: { color: '#4338ca', weight: 2, fillOpacity: 0.1, dashArray: '5, 5' },
@@ -4385,7 +4391,7 @@ ${p._DEMO ? `
                     barriosLabelsLayer.addTo(map);
                 }
 
-                const dataE = await traerDelPlano('edificado');
+                const dataE = await pedidos.edificado;
                 if (dataE) {
                     L.geoJSON(dataE, { style: { ...ESTILO_EDIFICADO } }).addTo(edificadoLayer);
                 }
@@ -4394,7 +4400,7 @@ ${p._DEMO ? `
                 // (el polígono cubre todo el municipio y rellenarlo teñiría el mapa
                 // entero), discontinua y en tono marrón para que no se confunda con
                 // los barrios (índigo). Solo se dibuja; no tiene ficha ni clic.
-                const dataEj = await traerDelPlano('ejido');
+                const dataEj = await pedidos.ejido;
                 if (dataEj) {
                     ejidoData = dataEj.features || [];
                     L.geoJSON(dataEj, {
@@ -4403,7 +4409,7 @@ ${p._DEMO ? `
                     }).addTo(ejidoLayer);
                 }
 
-                const dataH = await traerDelPlano('hidrografia');
+                const dataH = await pedidos.hidrografia;
                 if (dataH) {
                     L.geoJSON(dataH, {
                         style: { color: '#38bdf8', weight: 2.5, opacity: 0.9 },
@@ -4411,7 +4417,7 @@ ${p._DEMO ? `
                     }).addTo(hidrografiaLayer);
                 }
 
-                const data = await traerDelPlano('parcelas');
+                const data = await pedidos.parcelas;
                 if (data) {
                     L.geoJSON(data, {
                         style: ESTILO_BASE,
@@ -4503,7 +4509,7 @@ ${p._DEMO ? `
                     }).addTo(geojsonLayer);
                 }
 
-                const dataM = await traerDelPlano('manzanas');
+                const dataM = await pedidos.manzanas;
                 if (dataM) manzanasData = dataM.features || [];
 
                 // El nombre visible tiene que seguir conteniendo "Barrios",

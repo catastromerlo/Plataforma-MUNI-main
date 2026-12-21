@@ -495,7 +495,11 @@ app.use(express.static(DIR_WEB, {
     maxAge: '1d',
     setHeaders: (res, filePath) => {
         if (filePath.endsWith('.json')) {
-            res.setHeader('Cache-Control', 'public, max-age=3600');
+            // Los GeoJSON del plano se revalidan en cada visita: si no
+            // cambiaron, el servidor responde 304 (por ETag) y no se reenvían.
+            // Con max-age, durante una hora después de actualizar el plano se
+            // seguía viendo el anterior.
+            res.setHeader('Cache-Control', 'no-cache');
         } else if (filePath.endsWith('.js') || filePath.endsWith('.css') || filePath.endsWith('.html')) {
             // El código de la app (app.js, app.css, index.html) se revalida
             // SIEMPRE contra el servidor.
@@ -507,8 +511,6 @@ app.use(express.static(DIR_WEB, {
             // reenviar el archivo: se conserva casi todo el ahorro de tráfico y
             // desaparece el riesgo de quedar con código viejo.
             //
-            // Los GeoJSON no entran acá: son grandes, cambian una vez por mes y
-            // el frontend ya les pone su propio anti-caché por querystring.
             res.setHeader('Cache-Control', 'no-cache');
         }
     }

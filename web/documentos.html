@@ -42,6 +42,21 @@
         <h2 class="portal-titulo">Documentos</h2>
         <p class="portal-sub">Elegí el documento que querés generar.</p>
         <div id="docs-grilla" class="docs-grilla" role="list"></div>
+        <p class="portal-nota">También se abren desde la ficha de cada parcela en el visor, en el botón Documentos.</p>
     </main>
+
+    <dialog id="dialogo-padron" class="dialogo">
+        <form method="dialog">
+            <h3></h3>
+            <label>Padrón de la parcela
+                <input type="text" inputmode="numeric" placeholder="13-1095413" autocomplete="off">
+            </label>
+            <p>Dejalo vacío para abrir el documento en blanco.</p>
+            <div class="dialogo-acciones">
+                <button type="button" class="secundario" onclick="this.closest('dialog').close()">Cancelar</button>
+                <button type="submit">Abrir</button>
+            </div>
+        </form>
+    </dialog>
 </body>
 </html>

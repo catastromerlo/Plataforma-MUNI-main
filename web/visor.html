@@ -376,17 +376,19 @@
                 </div> 
 
                 <div class="modal-footer p-4 bg-white border-t border-slate-200 flex-shrink-0 flex flex-wrap justify-end gap-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-                    <button type="button" onclick="imprimirLibreDeuda()" class="print-action print-btn-faltas" title="Generar Libre Deuda de Faltas" aria-label="Generar Libre Deuda de Faltas">
-                        <span class="material-icons" aria-hidden="true">gavel</span>
-                        <span>Libre deuda</span>
-                    </button>
+                    <!-- Documentos de la parcela: la lista sale de DOCUMENTOS_PARCELA
+                         en app.js. Para sumar uno nuevo se agrega ahí. -->
+                    <div class="docs-menu">
+                        <button type="button" id="boton-documentos" onclick="alternarMenuDocumentos(event)" class="print-action print-btn-certificado" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-documentos">
+                            <span class="material-icons" aria-hidden="true">folder_open</span>
+                            <span>Documentos</span>
+                            <span class="material-icons docs-menu-flecha" aria-hidden="true">expand_less</span>
+                        </button>
+                        <div id="menu-documentos" class="docs-menu-lista" role="menu" hidden></div>
+                    </div>
                     <button type="button" onclick="imprimirFicha()" class="print-action print-btn" title="Imprimir Plancheta Catastral" aria-label="Imprimir Plancheta Catastral">
                         <span class="material-icons" aria-hidden="true">picture_as_pdf</span>
                         <span>Plancheta</span>
-                    </button>
-                    <button type="button" onclick="imprimirCertificadoFinalObra()" class="print-action print-btn-certificado" title="Generar Certificado Final de Obra" aria-label="Generar Certificado Final de Obra">
-                        <span class="material-icons" aria-hidden="true">description</span>
-                        <span>Final de obra</span>
                     </button>
                 </div>
 

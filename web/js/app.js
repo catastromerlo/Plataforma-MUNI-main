@@ -811,6 +811,7 @@
         }
 
         function closeModal() {
+            cerrarMenuDocumentos();
             const modal = document.getElementById('parcel-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
@@ -1313,6 +1314,73 @@
                 document.getElementById('loader').style.display = 'none';
             }
         }
+
+        // ====================================================================
+        // DOCUMENTOS DE LA PARCELA
+        // --------------------------------------------------------------------
+        // La lista del menú "Documentos" de la ficha. Para sumar un documento
+        // se agrega una entrada: titulo, icono (Material Icons) y abrir(), que
+        // recibe las propiedades de la parcela seleccionada.
+        // ====================================================================
+        const DOCUMENTOS_PARCELA = [
+            { titulo: 'Libre deuda de faltas', icono: 'gavel', abrir: () => imprimirLibreDeuda() },
+            { titulo: 'Certificado final de obra', icono: 'description', abrir: () => imprimirCertificadoFinalObra() },
+            { titulo: 'Certificado de aprobación', icono: 'verified', abrir: (p) => abrirDocumentoDeParcela('certificado-aprobacion.html', p) }
+        ];
+
+        // Los documentos que viven en su propia página reciben la parcela por
+        // la dirección (solo padrón y nomenclatura) y consultan el resto.
+        function abrirDocumentoDeParcela(pagina, p) {
+            const params = new URLSearchParams({
+                padron: String(p.NRO_RENTA || p.PADRON || '').trim(),
+                nomenclatura: String(p.NOMENCLA || p.NOMENCLATURA || p.NOMENCLATU || '').trim()
+            });
+            const ventana = window.open(CONFIG.url(`${pagina}?${params}`), '_blank');
+            if (!ventana) avisar('El navegador bloqueó la ventana del documento. Habilitá las ventanas emergentes para este sitio y volvé a intentar.', { tipo: 'error', duracion: 12000 });
+        }
+
+        function cerrarMenuDocumentos() {
+            const lista = document.getElementById('menu-documentos');
+            const boton = document.getElementById('boton-documentos');
+            if (lista) lista.hidden = true;
+            if (boton) boton.setAttribute('aria-expanded', 'false');
+        }
+
+        function alternarMenuDocumentos(event) {
+            event.stopPropagation();
+            const lista = document.getElementById('menu-documentos');
+            const boton = document.getElementById('boton-documentos');
+            if (!lista.hidden) return cerrarMenuDocumentos();
+            lista.innerHTML = '';
+            DOCUMENTOS_PARCELA.forEach((doc) => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.setAttribute('role', 'menuitem');
+                item.innerHTML = '<span class="material-icons" aria-hidden="true"></span><span></span>';
+                item.firstChild.textContent = doc.icono;
+                item.lastChild.textContent = doc.titulo;
+                item.addEventListener('click', () => {
+                    cerrarMenuDocumentos();
+                    if (currentFeatureProps) doc.abrir(currentFeatureProps);
+                });
+                lista.appendChild(item);
+            });
+            lista.hidden = false;
+            boton.setAttribute('aria-expanded', 'true');
+            lista.firstChild.focus();
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest || !e.target.closest('.docs-menu')) cerrarMenuDocumentos();
+        });
+        document.addEventListener('keydown', (e) => {
+            const lista = document.getElementById('menu-documentos');
+            if (e.key === 'Escape' && lista && !lista.hidden) {
+                e.stopImmediatePropagation();
+                cerrarMenuDocumentos();
+                document.getElementById('boton-documentos').focus();
+            }
+        }, true);
 
         function imprimirCertificadoFinalObra() {
             if (!currentFeatureProps) return;

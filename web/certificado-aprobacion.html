@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- Certificado de Aprobación de la Dirección de Catastro.
+     Copia en pantalla del modelo oficial (plantillas/certificado-aprobacion.docx).
+     El texto tiene valor administrativo: se reproduce tal cual el modelo y solo
+     se completan los espacios en blanco. Se abre con ?padron=13-...&nomenclatura=...
+     y se autocompleta con la consulta de la parcela. La lógica está en
+     js/certificado-aprobacion.js. -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Certificado de Aprobación</title>
+    <link rel="icon" href="img/escudoMerlo.jpg">
+    <style>
+        @page { size: A5 landscape; margin: 0; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 64px 16px 24px; background: #e8edf0; color: #000; font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; }
+        .acciones {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 2; min-height: 48px; padding: 8px 16px;
+            background: #064e3b; color: #fff; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.2); font: 12px Arial, sans-serif;
+        }
+        .acciones-grupo { display: flex; flex-wrap: wrap; gap: 8px; }
+        .boton { border: 0; padding: 9px 14px; cursor: pointer; font: 700 11px Arial, sans-serif; text-transform: uppercase; letter-spacing: .04em; background: #fff; color: #064e3b; }
+        .boton:disabled { opacity: .6; cursor: wait; }
+        .boton-borde { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.6); }
+        .estado { font-size: 12px; }
+        .estado.error { color: #fecaca; font-weight: 700; }
+
+        .hoja {
+            position: relative; width: 210mm; min-height: 148mm; margin: 0 auto; background: #fff;
+            padding: 0 25mm 6mm; box-shadow: 0 3px 14px rgba(15,23,42,.16); font-size: 11pt; line-height: 1.45;
+        }
+        .encabezado { margin: 0 -25mm; padding: 5mm 0 0; }
+        .encabezado img { display: block; width: 100%; height: auto; }
+        .titulo {
+            margin: 3mm 0 5mm; padding: 1.2mm 0; background: #8faadc; color: #fff; text-align: center;
+            font-size: 14pt; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .texto p { margin: 0 0 3mm; text-align: justify; }
+        .campo {
+            display: inline-block; min-width: 18mm; padding: 0 1mm; border: 0; border-bottom: 1px dotted #647780;
+            background: transparent; color: inherit; font: inherit; font-weight: 700; outline: none; vertical-align: baseline;
+        }
+        .campo:focus { background: #fef9c3; }
+        .campo.largo { min-width: 60mm; }
+        .campo.medio { min-width: 32mm; }
+        .campo.corto { width: 14mm; min-width: 0; text-align: center; }
+        .campo.auto { background: #ecfdf5; }
+        .impreso { display: none; }
+        .firma { margin-top: 18mm; text-align: center; font-size: 10pt; line-height: 1.3; }
+        .firma strong { display: block; }
+
+        @media print {
+            .impreso { display: inline; }
+            body { padding: 0; background: #fff; }
+            .acciones { display: none; }
+            .hoja { box-shadow: none; margin: 0; width: 210mm; height: 148mm; overflow: hidden; }
+            .campo { display: none; }
+            .impreso { font-weight: 700; }
+            .impreso.vacio { display: inline-block; min-width: 22mm; border-bottom: 1px solid #000; }
+        }
+        @media screen and (max-width: 860px) {
+            .hoja { width: 100%; padding: 0 6mm 6mm; }
+            .encabezado { margin: 0 -6mm; }
+        }
+    </style>
+    <script src="vendor/jszip/jszip.min.js" defer></script>
+    <script src="js/certificado-aprobacion.js" defer></script>
+</head>
+<body>
+    <div class="acciones">
+        <span id="estado" class="estado" role="status" aria-live="polite">Cargando datos de la parcela…</span>
+        <div class="acciones-grupo">
+            <button id="imprimir" class="boton" type="button">Imprimir / PDF</button>
+            <button id="word" class="boton" type="button">Descargar Word</button>
+            <button id="cerrar" class="boton boton-borde" type="button">Cerrar</button>
+        </div>
+    </div>
+
+    <main class="hoja">
+        <div class="encabezado"><img src="img/documentos/encabezado-catastro.png" alt="Municipalidad de Villa de Merlo, Dirección de Catastro"></div>
+        <div class="titulo">CERTIFICADO DE APROBACIÓN</div>
+        <div class="texto">
+            <p>La Dirección de Catastro de la Municipalidad de Villa de Merlo certifica que el proyecto de
+                <input class="campo largo" data-campo="proyecto" aria-label="Proyecto">,
+                tramitado por el profesional <input class="campo largo" data-campo="profesional" aria-label="Profesional">,
+                Mat. CASL. N.º <input class="campo corto" data-campo="matricula" aria-label="Matrícula CASL">,
+                bajo el N° de expediente <input class="campo corto" data-campo="expediente1" aria-label="Expediente, número"> /
+                <input class="campo corto" data-campo="expediente2" aria-label="Expediente, año">,
+                correspondiente al inmueble ubicado según referencia municipal en Sección
+                <input class="campo corto" data-campo="seccion" aria-label="Sección">, Manzana
+                <input class="campo corto" data-campo="manzana" aria-label="Manzana">, Parcela
+                <input class="campo corto" data-campo="parcela" aria-label="Parcela">, empadronado bajo el N.º
+                13-<input class="campo medio" data-campo="padron" aria-label="Padrón">, con nomenclatura catastral oficial
+                <input class="campo largo" data-campo="nomenclatura" aria-label="Nomenclatura catastral">, propiedad del Sr./Sra.
+                <input class="campo largo" data-campo="propietario" aria-label="Propietario">, DNI
+                <input class="campo medio" data-campo="dni" aria-label="DNI">, ha cumplido con la totalidad
+                de los requisitos técnicos y administrativos exigidos por esta Dirección, encontrándose en condiciones de ser aprobado.</p>
+            <p>A los fines de concluir el trámite, deberán presentarse dos (2) copias impresas del plano para su correspondiente sellado y firma.</p>
+        </div>
+        <div class="firma">
+            <strong>Ramón Amalla</strong>
+            DIRECCIÓN DE CATASTRO<br>
+            Sec. De Ambiente y Ordenamiento Territorial<br>
+            Municipalidad de Villa de Merlo
+        </div>
+    </main>
+</body>
+</html>

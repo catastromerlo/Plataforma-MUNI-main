@@ -109,6 +109,8 @@ try {
         "web\index.html",
         "web\visor.html",
         "web\documentos.html",
+        "web\certificado-aprobacion.html",
+        "web\plantillas",
         "web\login.html",
         "web\cambiar-clave.html",
         "web\css",

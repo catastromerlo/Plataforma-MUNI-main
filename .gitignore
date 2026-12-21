@@ -80,6 +80,3 @@ desktop.ini
 # Si más adelante se decide versionarlos igual, la herramienta correcta es
 # Git LFS, no git plano. Decisión pendiente de confirmar.
 # ============================================================================
-
-# Firmas escaneadas: solo en la PC de la Muni, nunca en el repo (es público)
-servidor/firmas/

@@ -10,10 +10,9 @@
 // completados, así el encabezado, los márgenes y el pie quedan idénticos.
 (() => {
     const PLANTILLA = 'plantillas/certificado-aprobacion.docx';
-    // La firma escaneada no está en el repositorio (es público): vive en
-    // servidor/firmas/ de la PC de la Muni. Si no está, el certificado sale sin
-    // firma impresa y se firma a mano.
-    const FIRMA = '/firmas/catastro.png';
+    // Firma del Director de Catastro, como en el modelo oficial. Facu decidió
+    // (21/12/2026) que vaya en el repositorio aunque sea público.
+    const FIRMA = 'img/documentos/firma-catastro.png';
     let firmaPng = null;
 
     // Imagen de la firma tal como estaba en el modelo oficial: misma posición

@@ -1360,22 +1360,6 @@ function servirPagina(archivo) {
 app.get('/', servirPagina('index.html'));
 app.get('/documentos', servirPagina('documentos.html'));
 
-// Firmas escaneadas que van impresas en algunos documentos (por ejemplo, la
-// del Director de Catastro en el certificado de aprobación). Viven SOLO en
-// servidor/firmas/ de la PC de la Muni: esa carpeta no se versiona porque el
-// repositorio es público, y ACTUALIZAR no la toca. Como todo lo que no es
-// /login, pide sesión iniciada. Si el archivo no está, el documento sale sin
-// firma impresa.
-const DIR_FIRMAS = path.join(__dirname, 'firmas');
-app.get('/firmas/:archivo', (req, res) => {
-    const archivo = String(req.params.archivo || '');
-    if (!/^[a-z0-9-]+\.png$/.test(archivo)) return res.status(404).json({ error: 'Recurso no encontrado.' });
-    res.setHeader('Cache-Control', 'no-store');
-    res.sendFile(path.join(DIR_FIRMAS, archivo), (err) => {
-        if (err && !res.headersSent) res.status(404).json({ error: 'Firma no cargada.' });
-    });
-});
-
 app.get('/visor', (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
 

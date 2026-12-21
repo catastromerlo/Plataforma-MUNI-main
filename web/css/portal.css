@@ -1,0 +1,93 @@
+/* Estilos del menú principal (inicio.html) y del tablero de documentos
+   (documentos.html). Son páginas livianas: no cargan Tailwind ni Leaflet,
+   para que abran al instante aunque el visor sea pesado. Los colores son los
+   mismos de la cabecera del visor y del login. */
+
+* { box-sizing: border-box; }
+input, button, select, textarea { font-family: inherit; }
+
+:root {
+    --verde-950: #022c22;
+    --verde-900: #064e3b;
+    --verde-800: #065f46;
+    --verde-600: #059669;
+    --verde-400: #34d399;
+    --verde-100: #d1fae5;
+    --texto: #0f172a;
+    --texto-suave: #475569;
+    --borde: #e2e8f0;
+    --fondo: #f8fafc;
+}
+
+body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--texto); background: var(--fondo);
+}
+
+/* ---------------------------------------------------------------- cabecera */
+.portal-cabecera {
+    height: 64px; background: var(--verde-950); color: #fff;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 0 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, .25);
+}
+.portal-marca { display: flex; align-items: center; gap: 14px; color: inherit; text-decoration: none; min-width: 0; }
+.portal-marca img { width: 40px; height: 40px; object-fit: contain; background: var(--verde-600); padding: 4px; flex-shrink: 0; }
+.portal-marca h1 { margin: 0; font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: -.01em; line-height: 1; }
+.portal-marca span { font-size: 10px; color: var(--verde-400); text-transform: uppercase; font-weight: 700; letter-spacing: .15em; }
+.portal-marca .separador { border-left: 1px solid var(--verde-800); padding-left: 14px; }
+
+.portal-acciones { display: flex; align-items: center; gap: 4px; }
+.portal-usuario { font-size: 10px; color: var(--verde-400); text-transform: uppercase; font-weight: 700; letter-spacing: .15em; margin-right: 6px; }
+.portal-boton {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    background: none; border: 0; color: #fff; padding: 8px; cursor: pointer; text-decoration: none;
+    font-size: 11px; font-weight: 800; text-transform: uppercase;
+}
+.portal-boton:hover { background: var(--verde-800); }
+.portal-boton:focus-visible, .modulo:focus-visible, .doc-tarjeta:focus-visible { outline: 2px solid var(--verde-400); outline-offset: 2px; }
+
+/* ----------------------------------------------------------- contenido */
+.portal-main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 32px 16px 48px; }
+.portal-titulo { margin: 0 0 4px; font-size: 22px; font-weight: 900; letter-spacing: -.02em; }
+.portal-sub { margin: 0 0 28px; font-size: 14px; color: var(--texto-suave); }
+
+/* Menú principal: una tarjeta grande por módulo */
+.modulos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.modulo {
+    display: flex; flex-direction: column; gap: 12px; padding: 24px;
+    background: #fff; border: 1px solid var(--borde); color: inherit; text-decoration: none;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .06); transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.modulo:hover { border-color: var(--verde-600); box-shadow: 0 10px 24px rgba(2, 44, 34, .12); transform: translateY(-2px); }
+.modulo-icono {
+    width: 52px; height: 52px; display: flex; align-items: center; justify-content: center;
+    background: var(--verde-950); color: var(--verde-400);
+}
+.modulo-icono .material-icons { font-size: 28px; }
+.modulo h2 { margin: 0; font-size: 18px; font-weight: 900; }
+.modulo p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--texto-suave); }
+.modulo-ir { margin-top: auto; padding-top: 8px; font-size: 12px; font-weight: 900; text-transform: uppercase; color: var(--verde-600); display: flex; align-items: center; gap: 4px; }
+
+/* Tablero de documentos */
+.docs-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.doc-tarjeta {
+    display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 16px;
+    background: #fff; border: 1px solid var(--borde); cursor: pointer; color: inherit;
+    transition: border-color .15s, box-shadow .15s;
+}
+.doc-tarjeta:hover { border-color: var(--verde-600); box-shadow: 0 6px 16px rgba(2, 44, 34, .10); }
+.doc-tarjeta .material-icons { color: var(--verde-600); font-size: 26px; }
+.doc-tarjeta h3 { margin: 0 0 4px; font-size: 15px; font-weight: 800; }
+.doc-tarjeta p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--texto-suave); }
+
+.vacio {
+    padding: 40px 24px; text-align: center; background: #fff; border: 1px dashed #cbd5e1; color: var(--texto-suave);
+    font-size: 14px; line-height: 1.5;
+}
+.vacio .material-icons { font-size: 40px; color: #94a3b8; display: block; margin-bottom: 8px; }
+
+@media (max-width: 640px) {
+    .portal-marca .separador, .portal-usuario, .portal-boton .texto { display: none; }
+    .portal-main { padding-top: 24px; }
+}

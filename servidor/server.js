@@ -1349,7 +1349,18 @@ app.get('/api/opciones', async (req, res) => {
 //    disco. Windows no distingue mayúsculas, pero un servidor Linux sí, y una
 //    diferencia de mayúscula ahí devuelve un error de archivo inexistente.
 // ============================================================================
-app.get('/', (req, res) => {
+// El menú principal ocupa "/" y el visor pasó a "/visor". Quien tenga el
+// visor guardado en favoritos cae en el menú y entra con un clic.
+function servirPagina(archivo) {
+    return (req, res) => {
+        res.setHeader('Cache-Control', 'no-cache');
+        res.sendFile(path.join(DIR_WEB, archivo));
+    };
+}
+app.get('/', servirPagina('inicio.html'));
+app.get('/documentos', servirPagina('documentos.html'));
+
+app.get('/visor', (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
 
     // ------------------------------------------------------------------

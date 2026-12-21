@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- Menú principal: lo primero que se ve después del login. Desde acá se
+     entra al visor GIS o a las herramientas de documentos. -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Catastro Digital · Villa de Merlo</title>
+    <link rel="icon" href="img/escudoMerlo.jpg">
+    <link rel="stylesheet" href="vendor/inter/inter.css">
+    <link rel="stylesheet" href="vendor/material-icons/material-icons.css">
+    <link rel="stylesheet" href="css/portal.css">
+    <script src="js/portal.js" defer></script>
+</head>
+<body>
+    <header class="portal-cabecera">
+        <a class="portal-marca" href="/" aria-label="Menú principal">
+            <img src="img/escudoMerlo.jpg" alt="Escudo Villa de Merlo">
+            <div class="separador">
+                <h1>Catastro Digital</h1>
+                <span>Villa de Merlo</span>
+            </div>
+        </a>
+        <div class="portal-acciones">
+            <span class="portal-usuario" data-usuario></span>
+            <a class="portal-boton" href="/cambiar-clave" title="Cambiar contraseña" aria-label="Cambiar contraseña">
+                <span class="material-icons">key</span>
+            </a>
+            <button id="cerrar-sesion" class="portal-boton" type="button" title="Cerrar sesión" aria-label="Cerrar sesión">
+                <span class="material-icons">logout</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="portal-main">
+        <h2 class="portal-titulo">Menú principal</h2>
+        <p class="portal-sub">Elegí con qué querés trabajar.</p>
+
+        <nav class="modulos" aria-label="Módulos">
+            <a class="modulo" href="/visor">
+                <div class="modulo-icono"><span class="material-icons">map</span></div>
+                <h2>Visor GIS</h2>
+                <p>Mapa catastral: consulta de parcelas, filtros, ficha, plancheta, libre deuda e informes por parcela o por zona.</p>
+                <span class="modulo-ir">Abrir visor <span class="material-icons" aria-hidden="true">arrow_forward</span></span>
+            </a>
+            <a class="modulo" href="/documentos">
+                <div class="modulo-icono"><span class="material-icons">description</span></div>
+                <h2>Documentos</h2>
+                <p>Notas, constancias y otros documentos de la oficina que no dependen de consultar una parcela en el mapa.</p>
+                <span class="modulo-ir">Ver documentos <span class="material-icons" aria-hidden="true">arrow_forward</span></span>
+            </a>
+        </nav>
+    </main>
+</body>
+</html>

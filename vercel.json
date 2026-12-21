@@ -18,5 +18,9 @@
         { "key": "Cache-Control", "value": "no-cache" }
       ]
     }
+  ],
+  "rewrites": [
+    { "source": "/visor", "destination": "/visor.html" },
+    { "source": "/documentos", "destination": "/documentos.html" }
   ]
 }

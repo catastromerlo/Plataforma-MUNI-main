@@ -643,3 +643,23 @@
 .boton-primario:disabled { background: #cbd5e1; border-color: #cbd5e1; cursor: not-allowed; }
 .boton-secundario { color: #334155; background: #fff; border: 1px solid #d9dfe7; }
 .boton-secundario:hover { background: #f4f6f9; border-color: #c3cbd6; }
+
+/* Menú "Documentos" de la ficha: se despliega hacia arriba, sobre el cuerpo
+   de la ficha, para no quedar cortado por el borde de la hoja. */
+#parcel-modal .docs-menu { position: relative; flex: 1 1 0; display: flex; }
+#parcel-modal .docs-menu > .print-action { flex: 1 1 auto; }
+#parcel-modal .docs-menu-flecha { margin-left: auto; transition: transform .15s; }
+#parcel-modal .docs-menu > [aria-expanded="false"] .docs-menu-flecha { transform: rotate(180deg); }
+.docs-menu-lista {
+    position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20; min-width: 100%; width: max-content; max-width: 320px;
+    background: #fff; border: 1px solid rgb(var(--acento-200)); box-shadow: 0 10px 24px rgba(15, 23, 42, .18);
+    display: flex; flex-direction: column;
+}
+.docs-menu-lista[hidden] { display: none; }
+.docs-menu-lista button {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 0; background: #fff; cursor: pointer;
+    text-align: left; font: 600 13px 'Inter', system-ui, sans-serif; color: #0f172a; border-bottom: 1px solid #f1f5f9;
+}
+.docs-menu-lista button:last-child { border-bottom: 0; }
+.docs-menu-lista button:hover, .docs-menu-lista button:focus-visible { background: rgb(var(--acento-50)); outline: none; }
+.docs-menu-lista .material-icons { font-size: 18px; color: rgb(var(--acento-700)); }

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- Tablero de documentos: herramientas para generar documentos que no
+     dependen de consultar una parcela en el visor. Cada tipo de documento se
+     declara en js/documentos.js. -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Documentos · Catastro Digital Villa de Merlo</title>
+    <link rel="icon" href="img/escudoMerlo.jpg">
+    <link rel="stylesheet" href="vendor/inter/inter.css">
+    <link rel="stylesheet" href="vendor/material-icons/material-icons.css">
+    <link rel="stylesheet" href="css/portal.css">
+    <script src="js/portal.js" defer></script>
+    <script src="js/documentos.js" defer></script>
+</head>
+<body>
+    <header class="portal-cabecera">
+        <a class="portal-marca" href="/" aria-label="Menú principal">
+            <img src="img/escudoMerlo.jpg" alt="Escudo Villa de Merlo">
+            <div class="separador">
+                <h1>Catastro Digital</h1>
+                <span>Documentos</span>
+            </div>
+        </a>
+        <div class="portal-acciones">
+            <span class="portal-usuario" data-usuario></span>
+            <a class="portal-boton" href="/" title="Menú principal">
+                <span class="material-icons">apps</span><span class="texto">Menú</span>
+            </a>
+            <a class="portal-boton" href="/visor" title="Abrir el visor GIS">
+                <span class="material-icons">map</span><span class="texto">Visor</span>
+            </a>
+            <button id="cerrar-sesion" class="portal-boton" type="button" title="Cerrar sesión" aria-label="Cerrar sesión">
+                <span class="material-icons">logout</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="portal-main">
+        <h2 class="portal-titulo">Documentos</h2>
+        <p class="portal-sub">Elegí el documento que querés generar.</p>
+        <div id="docs-grilla" class="docs-grilla" role="list"></div>
+        <p class="portal-nota">También se abren desde la ficha de cada parcela en el visor, en el botón Documentos.</p>
+    </main>
+
+    <dialog id="dialogo-padron" class="dialogo">
+        <form method="dialog">
+            <h3></h3>
+            <label>Padrón de la parcela
+                <input type="text" inputmode="numeric" placeholder="13-1095413" autocomplete="off">
+            </label>
+            <p>Dejalo vacío para abrir el documento en blanco.</p>
+            <div class="dialogo-acciones">
+                <button type="button" class="secundario" onclick="this.closest('dialog').close()">Cancelar</button>
+                <button type="submit">Abrir</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>

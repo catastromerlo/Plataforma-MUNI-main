@@ -56,7 +56,9 @@ Plataforma-MUNI/
 ├── DIAGNOSTICO.bat          # Generador de informes sobre el estado del sistema
 ├── VERSION.txt              # Control de versión actual
 ├── web/                     # Frontend estático del sistema
-│   ├── index.html           # Estructura del maquetado UI
+│   ├── index.html           # Menú principal (/)
+│   ├── visor.html           # Maquetado del visor (/visor)
+│   ├── documentos.html      # Tablero de documentos (/documentos)
 │   ├── css/app.css          # Estilos visuales
 │   ├── js/config.js         # Dirección base de la API
 │   ├── js/app.js            # Lógica del mapa, fichas e impresiones

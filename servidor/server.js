@@ -497,7 +497,7 @@ app.use(express.static(DIR_WEB, {
         if (filePath.endsWith('.json')) {
             res.setHeader('Cache-Control', 'public, max-age=3600');
         } else if (filePath.endsWith('.js') || filePath.endsWith('.css') || filePath.endsWith('.html')) {
-            // El código de la app (app.js, app.css, index.html) se revalida
+            // El código de la app (app.js, app.css, los .html) se revalida
             // SIEMPRE contra el servidor.
             //
             // Por qué: con maxAge de 1 día, un municipal que ya abrió el visor
@@ -1345,11 +1345,22 @@ app.get('/api/opciones', async (req, res) => {
 //    app.js aunque el servidor ya tenga la nueva: un deploy no llegaría a los
 //    municipales hasta que vaciaran el caché a mano.
 //
-// 2. El archivo se llama 'index.html', todo en minúsculas, igual que en el
+// 2. El archivo se llama 'visor.html', todo en minúsculas, igual que en el
 //    disco. Windows no distingue mayúsculas, pero un servidor Linux sí, y una
 //    diferencia de mayúscula ahí devuelve un error de archivo inexistente.
 // ============================================================================
-app.get('/', (req, res) => {
+// El menú principal ocupa "/" y el visor pasó a "/visor". Quien tenga el
+// visor guardado en favoritos cae en el menú y entra con un clic.
+function servirPagina(archivo) {
+    return (req, res) => {
+        res.setHeader('Cache-Control', 'no-cache');
+        res.sendFile(path.join(DIR_WEB, archivo));
+    };
+}
+app.get('/', servirPagina('index.html'));
+app.get('/documentos', servirPagina('documentos.html'));
+
+app.get('/visor', (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
 
     // ------------------------------------------------------------------
@@ -1367,7 +1378,7 @@ app.get('/', (req, res) => {
     // tomando de su cache.
     // ------------------------------------------------------------------
     const fs = require('fs');
-    const rutaHtml = path.join(DIR_WEB, 'index.html');
+    const rutaHtml = path.join(DIR_WEB, 'visor.html');
 
     const version = (relativa) => {
         try {

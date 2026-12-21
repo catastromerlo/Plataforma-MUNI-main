@@ -1,466 +1,56 @@
 <!DOCTYPE html>
 <html lang="es">
-<!--
-    index.html = SOLO el maquetado del visor (los botones, el modal, el panel).
-    Toda la lógica (mapa, ficha, plancheta, filtros) vive en js/app.js.
-    Los estilos, en css/app.css.
--->
+<!-- index.html = menú principal: lo primero que se ve después del login. Desde acá se
+     entra al visor GIS o a las herramientas de documentos. -->
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Catastro Digital - Villa de Merlo</title>
-    <meta name="description" content="Visor catastral de la Municipalidad de Villa de Merlo, San Luis.">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Catastro Digital · Villa de Merlo</title>
     <link rel="icon" href="img/escudoMerlo.jpg">
-
-    <!-- ==================================================================
-         LIBRERIAS
-         Todas se sirven desde web/vendor/, no desde internet: si un CDN
-         cae o la red municipal lo bloquea, el visor sigue abriendo.
-
-         tailwind.css esta COMPILADO a partir de las clases que usan
-         index.html y js/*.js. Si se agregan clases nuevas de Tailwind hay
-         que recompilarlo (ver README, "Estilos").
-         ================================================================== -->
-    <link rel="stylesheet" href="vendor/tailwind.css">
-    <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-    <link rel="stylesheet" href="vendor/material-icons/material-icons.css">
     <link rel="stylesheet" href="vendor/inter/inter.css">
-    <script src="vendor/leaflet/leaflet.js"></script>
-    <script src="vendor/html2canvas.min.js"></script>
-
-    <!-- ==================================================================
-         ESTILOS Y LOGICA PROPIOS
-         El ?v= es control de version: al desplegar un cambio se sube el
-         numero para que ningun navegador siga usando la copia vieja.
-         ================================================================== -->
-    <link rel="stylesheet" href="css/app.css?v=21">
+    <link rel="stylesheet" href="vendor/material-icons/material-icons.css">
+    <link rel="stylesheet" href="css/portal.css">
+    <script src="js/portal.js" defer></script>
 </head>
-<body class="bg-slate-50 flex flex-col">
-
-    <!-- ==================================================================
-         CABECERA: escudo, titulo y buscador por padron
-         ================================================================== -->
-    <header class="cabecera h-16 bg-emerald-950 text-white flex items-center justify-between gap-2 px-2 sm:px-6 shadow-lg z-[2000] relative">   
-        <div class="flex items-center gap-2 sm:gap-4 shrink-0">
-            <button onclick="toggleLayers()" aria-label="Capas" class="p-1.5 sm:p-2 hover:bg-emerald-800 rounded-none transition-colors">
-                <span class="material-icons">layers</span>
+<body>
+    <header class="portal-cabecera">
+        <a class="portal-marca" href="/" aria-label="Menú principal">
+            <img src="img/escudoMerlo.jpg" alt="Escudo Villa de Merlo">
+            <div class="separador">
+                <h1>Catastro Digital</h1>
+                <span>Villa de Merlo</span>
+            </div>
+        </a>
+        <div class="portal-acciones">
+            <span class="portal-usuario" data-usuario></span>
+            <a class="portal-boton" href="/cambiar-clave" title="Cambiar contraseña" aria-label="Cambiar contraseña">
+                <span class="material-icons">key</span>
+            </a>
+            <button id="cerrar-sesion" class="portal-boton" type="button" title="Cerrar sesión" aria-label="Cerrar sesión">
+                <span class="material-icons">logout</span>
             </button>
-            <div class="bg-emerald-600 p-1 sm:p-2 rounded-none">
-                <img src="img/escudoMerlo.jpg" alt="Escudo Villa de Merlo" class="w-8 h-8 object-contain" onerror="this.style.visibility='hidden'">
-            </div>
-            <div class="hidden md:block border-l border-emerald-800 pl-4">
-                <h1 class="text-sm font-black uppercase tracking-tight leading-none">Catastro Digital</h1>
-                <span class="text-[10px] text-emerald-400 uppercase font-bold tracking-widest">Villa de Merlo</span>
-            </div>
-        </div>
-        
-        <!-- Buscador de Padrón -->
-        <div class="flex items-center gap-1.5 sm:gap-3 min-w-0">
-            <input id="search-input" inputmode="search" type="text" placeholder="Padrón o nomenclatura" aria-label="Buscar por padrón o nomenclatura" 
-                class="px-3 sm:px-4 py-2 rounded-none bg-emerald-900 border border-emerald-800 text-sm focus:outline-none w-full min-w-0 sm:w-48 focus:ring-2 focus:ring-emerald-500 transition-all">
-            <button onclick="buscarPadron()" class="shrink-0 bg-emerald-600 hover:bg-emerald-500 px-3 sm:px-5 py-2 rounded-none text-xs font-black uppercase transition-colors shadow-lg">Buscar</button>
-            <div class="shrink-0 border-l border-emerald-800 pl-1 sm:pl-3 flex items-center gap-1 sm:gap-2">
-                <span id="usuario-actual" class="hidden md:inline text-[10px] text-emerald-400 uppercase font-bold tracking-widest"></span>
-                <button id="boton-apariencia" onclick="alternarApariencia()" title="Apariencia: colores y paletas" aria-label="Apariencia" aria-expanded="false" class="p-1.5 sm:p-2 hover:bg-emerald-800 rounded-none transition-colors">
-                    <span class="material-icons">palette</span>
-                </button>
-                <a href="/cambiar-clave" title="Cambiar contraseña" aria-label="Cambiar contraseña" class="hidden sm:block p-2 hover:bg-emerald-800 rounded-none transition-colors">
-                    <span class="material-icons">key</span>
-                </a>
-                <button onclick="cerrarSesion()" title="Cerrar sesión" aria-label="Cerrar sesión" class="p-1.5 sm:p-2 hover:bg-emerald-800 rounded-none transition-colors">
-                    <span class="material-icons">logout</span>
-                </button>
-            </div>
         </div>
     </header>
 
-    <div class="flex flex-1 overflow-hidden relative">
-        <!-- ==============================================================
-             PANEL LATERAL: capas del mapa y filtros
-             Se abre y cierra con el boton de capas de la cabecera.
-             ============================================================== -->
-        <aside id="layers-drawer" class="overflow-y-auto">
-            <div class="cajon flex flex-col">
-                <!-- Encabezado del Cajón de Capas -->
-                <div class="cajon-cab flex-shrink-0">
-                    <div>
-                        <span class="cajon-antetitulo">Visor catastral</span>
-                        <h2 class="cajon-titulo">Capas y herramientas</h2>
-                    </div>
-                    <button onclick="toggleLayers()" class="cajon-cerrar" aria-label="Cerrar panel">
-                        <span class="material-icons">close</span>
-                    </button>
-                </div>
+    <main class="portal-main">
+        <h2 class="portal-titulo">Menú principal</h2>
+        <p class="portal-sub">Elegí con qué querés trabajar.</p>
 
-                <span class="cajon-seccion flex-shrink-0">Capas del mapa</span>
-                <!-- Contenedor del control de capas de Leaflet -->
-                <div id="layer-control-container" class="custom-layer-control flex-shrink-0"></div>
-
-                <!-- SISTEMA MODULAR DE FILTROS DESPLEGABLES -->
-                <div class="flex-shrink-0">
-                    <span class="cajon-seccion">Herramientas</span>
-                    
-                <!-- ==============================================================
-                     BÚSQUEDA POR FILTROS COMBINADOS
-                     Antes había un panel por criterio y cada uno hacía su
-                     propia consulta, así que no se podían cruzar: para pedir
-                     "baldíos de más de 500 m² en el Centro" había que filtrar
-                     por uno, anotar, y comparar a mano.
-                     Ahora todos los criterios se envían juntos y se combinan
-                     con Y: los que se dejan vacíos, no filtran.
-                     ============================================================== -->
-                <div class="filter-group acordeon">
-                    <button onclick="toggleFilter('filter-panel-content', 'icon-filtros')" class="acordeon-cab" aria-controls="filter-panel-content">
-                        <span class="acordeon-icono material-icons">tune</span>
-                        <span class="acordeon-texto"><span class="acordeon-titulo">Buscar parcelas</span><span class="acordeon-detalle">Superficie, frente, estado, zona y barrio</span></span>
-                        <span id="filtros-activos" class="hidden acordeon-contador">0</span>
-                        <span id="icon-filtros" class="acordeon-flecha material-icons">expand_more</span>
-                    </button>
-
-                    <div id="filter-panel-content" class="hidden acordeon-cuerpo">
-
-                        <!-- Superficie -->
-                        <div class="px-4 pt-4 pb-3">
-                            <label class="campo-etiqueta">Superficie del terreno (m²)</label>
-                            <div class="flex items-center gap-2">
-                                <input type="number" id="filtro-sup-min" placeholder="Desde" min="0"
-                                    class="campo w-full">
-                                <span class="text-slate-400 text-xs">—</span>
-                                <input type="number" id="filtro-sup-max" placeholder="Hasta" min="0"
-                                    class="campo w-full">
-                            </div>
-                        </div>
-
-                        <!-- Metros de frente -->
-                        <div class="px-4 pb-3">
-                            <label class="campo-etiqueta">Metros de frente</label>
-                            <div class="flex items-center gap-2">
-                                <input type="number" id="filtro-frente-min" placeholder="Desde" min="0"
-                                    class="campo w-full">
-                                <span class="text-slate-400 text-xs">—</span>
-                                <input type="number" id="filtro-frente-max" placeholder="Hasta" min="0"
-                                    class="campo w-full">
-                            </div>
-                        </div>
-
-                        <!-- Estado de la finca -->
-                        <div class="px-4 pb-3">
-                            <label class="campo-etiqueta">Estado de la finca</label>
-                            <div class="flex gap-1">
-                                <label class="flex-1">
-                                    <input type="radio" name="filtro-edificacion" value="" class="sr-only peer" checked>
-                                    <span class="opcion-chip">Todas</span>
-                                </label>
-                                <label class="flex-1">
-                                    <input type="radio" name="filtro-edificacion" value="EDIFICADO" class="sr-only peer">
-                                    <span class="opcion-chip">Edificado</span>
-                                </label>
-                                <label class="flex-1">
-                                    <input type="radio" name="filtro-edificacion" value="BALDIO" class="sr-only peer">
-                                    <span class="opcion-chip">Baldío</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- Zonificación -->
-                        <div class="px-4 pb-3">
-                            <label class="campo-etiqueta">Zonificación</label>
-                            <select id="filtro-zonificacion"
-                                class="campo w-full">
-                                <option value="">Todas</option>
-                            </select>
-                        </div>
-
-                        <!-- Barrio -->
-                        <div class="px-4 pb-3">
-                            <label class="campo-etiqueta">Barrio</label>
-                            <select id="filtro-barrio"
-                                class="campo w-full">
-                                <option value="">Todos</option>
-                            </select>
-                        </div>
-
-                        <div class="acordeon-acciones">
-                            <button onclick="aplicarFiltros()"
-                                class="boton-primario flex-1">
-                                Buscar
-                            </button>
-                            <button onclick="limpiarFiltros()"
-                                class="boton-secundario">
-                                Limpiar
-                            </button>
-                        </div>
-
-                        <div id="filtro-resumen" class="hidden text-[9px] font-bold text-slate-500 uppercase text-center px-4 pb-4"></div>
-
-                        <!-- Explica por que el mapa puede mostrar menos parcelas
-                             que la lista: tope de resultados alcanzado, o
-                             parcelas de la base que no tienen poligono dibujado
-                             en el plano. Lo llena mostrarAvisosDelFiltro(). -->
-                        <div id="filtro-avisos" class="hidden px-4 pb-4 space-y-2"></div>
-                    </div>
-                </div>
-
-                <div class="filter-group acordeon">
-                    <button onclick="toggleFilter('comercio-panel-content', 'icon-comercio')" class="acordeon-cab" aria-controls="comercio-panel-content">
-                        <span class="acordeon-icono material-icons">storefront</span>
-                        <span class="acordeon-texto"><span class="acordeon-titulo">Buscar comercio</span><span class="acordeon-detalle">Comercios habilitados por rubro</span></span>
-                        <span id="icon-comercio" class="acordeon-flecha material-icons">expand_more</span>
-                    </button>
-
-                    <div id="comercio-panel-content" class="hidden acordeon-cuerpo">
-                        <div class="px-4 pt-4 pb-3">
-                            <label for="filtro-comercio-rubro" class="campo-etiqueta">Rubro comercial</label>
-                            <select id="filtro-comercio-rubro" disabled
-                                class="campo w-full">
-                                <option value="">Cargando rubros...</option>
-                            </select>
-                        </div>
-                        <div class="acordeon-acciones">
-                            <button id="buscar-comercio" onclick="buscarComercios()" disabled
-                                class="boton-primario flex-1">
-                                Buscar
-                            </button>
-                            <button onclick="limpiarBusquedaComercio()"
-                                class="boton-secundario">
-                                Limpiar
-                            </button>
-                        </div>
-                        <div id="comercio-resumen" role="status" aria-live="polite" class="hidden text-[9px] font-bold text-slate-500 uppercase text-center px-4 pb-4"></div>
-                    </div>
-                </div>
-
-                <div class="filter-group acordeon">
-                    <button onclick="toggleFilter('informe-panel-content', 'icon-informe')" class="acordeon-cab" aria-controls="informe-panel-content">
-                        <span class="acordeon-icono material-icons">summarize</span>
-                        <span class="acordeon-texto"><span class="acordeon-titulo">Generar informe</span><span class="acordeon-detalle">Informe parcelario y plano por superficie</span></span>
-                        <span id="icon-informe" class="acordeon-flecha material-icons">expand_more</span>
-                    </button>
-
-                    <div id="informe-panel-content" class="hidden acordeon-cuerpo">
-                        <p class="acordeon-nota pt-4">
-                            Informe parcelario con unidades PH, parcelas baldías y edificadas por barrio, infografías zonales y planos por superficie y estado de edificación. Edite los rangos si lo necesita.
-                        </p>
-                        <p class="acordeon-nota acordeon-nota-tenue">
-                            Use m²: en “A - B”, A se incluye y B se excluye. Los rangos no deben superponerse; use “&lt;” o “&gt;” para los extremos.
-                        </p>
-                        <div class="grid grid-cols-2 gap-2 px-4 pb-4">
-                            <label class="campo-etiqueta">Grupo 1
-                                <input id="informe-rango-1" class="informe-rango campo w-full mt-1" value="&lt; 350" inputmode="decimal" aria-label="Rango de superficie grupo 1">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 2
-                                <input id="informe-rango-2" class="informe-rango campo w-full mt-1" value="350 - 500" inputmode="decimal" aria-label="Rango de superficie grupo 2">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 3
-                                <input id="informe-rango-3" class="informe-rango campo w-full mt-1" value="500 - 800" inputmode="decimal" aria-label="Rango de superficie grupo 3">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 4
-                                <input id="informe-rango-4" class="informe-rango campo w-full mt-1" value="800 - 1000" inputmode="decimal" aria-label="Rango de superficie grupo 4">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 5
-                                <input id="informe-rango-5" class="informe-rango campo w-full mt-1" value="1000 - 1500" inputmode="decimal" aria-label="Rango de superficie grupo 5">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 6
-                                <input id="informe-rango-6" class="informe-rango campo w-full mt-1" value="1500 - 2500" inputmode="decimal" aria-label="Rango de superficie grupo 6">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 7
-                                <input id="informe-rango-7" class="informe-rango campo w-full mt-1" value="2500 - 5000" inputmode="decimal" aria-label="Rango de superficie grupo 7">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 8
-                                <input id="informe-rango-8" class="informe-rango campo w-full mt-1" value="5000 - 10000" inputmode="decimal" aria-label="Rango de superficie grupo 8">
-                            </label>
-                            <label class="col-span-2 campo-etiqueta">Grupo 9
-                                <input id="informe-rango-9" class="informe-rango campo w-full mt-1" value="&gt; 10000" inputmode="decimal" aria-label="Rango de superficie grupo 9">
-                            </label>
-                        </div>
-                        <div class="px-4 pb-2">
-                            <button id="imprimir-plano-superficie" onclick="imprimirPlanoSuperficie()"
-                                class="boton-secundario w-full">
-                                Imprimir solo plano · ISO FULL 4A0
-                            </button>
-                        </div>
-                        <div class="px-4 pb-4">
-                            <button id="generar-informe" onclick="generarInformeParcelario()"
-                                class="boton-primario w-full">
-                                Generar e imprimir informe
-                            </button>
-                        </div>
-                        <div id="informe-resumen" role="status" aria-live="polite" class="hidden text-[9px] font-bold text-slate-500 text-center px-4 pb-4"></div>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- ==============================================================
-             MAPA
-             #map lo toma Leaflet. Los botones de tipo de mapa y el
-             indicador de carga van encima, posicionados en absoluto.
-             ============================================================== -->
-        <main class="flex-1 relative w-full">
-            <div id="loader" class="loading-overlay" style="display:none">
-                <div class="animate-spin rounded-full h-10 w-10 border-4 border-emerald-600 border-t-transparent mb-2"></div>
-                <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Procesando Operación...</p>
-            </div>
-            
-            <div class="map-type-control">
-                <div class="flex flex-col items-center gap-1">
-                    <div id="btn-osm" class="map-type-btn active cursor-pointer" onclick="switchBaseLayer('osm')">
-                        <img src="img/Predeterminado.jpg" class="w-full h-full object-cover">
-                    </div>
-                    <span class="text-[10px] font-bold uppercase">Calle</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <div id="btn-sat" class="map-type-btn cursor-pointer" onclick="switchBaseLayer('sat')">
-                        <img src="img/Satelital.jpg" class="w-full h-full object-cover">
-                    </div>
-                    <span class="text-[10px] font-bold uppercase">Satélite</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <div id="btn-topo" class="map-type-btn cursor-pointer" onclick="switchBaseLayer('topo')">
-                        <img src="img/Topo.jpg" class="w-full h-full object-cover">
-                    </div>
-                    <span class="text-[10px] font-bold uppercase">Topografía</span>
-                </div>
-            </div>
-
-            <div id="map"></div>
-            
-            <!-- __VERSION__ lo reemplaza el servidor al entregar esta página.
-                 Está a la vista para poder saber, de un vistazo, qué versión
-                 del programa está corriendo esta computadora: sin eso, una
-                 instalación vieja parece actualizada y los problemas ya
-                 corregidos parecen seguir sin solución. -->
-            <div class="absolute bottom-4 right-12 z-[1000] bg-white/90 backdrop-blur-sm p-2 rounded-none border border-slate-200 text-[10px] font-mono text-slate-600 shadow-sm">
-                SISTEMA: POSGAR 98 / ARGENTINA ZONA 3 (MERLO) &nbsp;·&nbsp; VERSIÓN <strong>__VERSION__</strong>
-            </div>
-        </main>
-    </div>
-
-    <!-- ==================================================================
-         MODALES
-         Los tres van al final del body y se muestran sobre el mapa.
-         El atributo data-html2canvas-ignore evita que aparezcan en la
-         captura del mapa que se usa para la plancheta.
-         ------------------------------------------------------------------
-         1. Ficha de parcela: se abre al hacer clic o al buscar un padron.
-            Su contenido lo genera showModalData() en app.js.
-         ================================================================== -->
-    <div id="parcel-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4000] hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 transition-opacity">
-        <div class="modal-dialog modal-dialog-centered w-full max-w-2xl my-auto">
-            <div class="modal-content bg-white rounded-none shadow-2xl flex flex-col max-h-[85vh] relative overflow-hidden border border-slate-200">
-                
-                <div class="modal-header bg-emerald-900 p-5 text-white relative flex-shrink-0 border-b border-emerald-950">
-                    <div class="flex items-center justify-between border-b border-emerald-700/60 pb-3 mb-3">
-                        <h1 class="modal-title text-xl font-bold tracking-wide" id="exampleModalLabel">Información Parcelaria</h1>
-                        <button type="button" onclick="closeModal()" class="btn-close p-1.5 bg-emerald-800/60 rounded-none text-emerald-100 hover:text-white hover:bg-emerald-950 transition-colors z-10" aria-label="Close">
-                            <span class="material-icons text-lg leading-none block">close</span>
-                        </button>
-                    </div>
-                    
-                    <div class="flex flex-col items-center text-center">
-                        <span class="text-[9px] font-black text-emerald-300 uppercase tracking-widest block mb-0.5">Padrón / Nro Renta</span>
-                        <h3 id="modal-title" class="text-2xl font-black tracking-tighter">S/P</h3>
-                        
-                        <div id="modal-geo-info" class="flex flex-wrap justify-center gap-2 mt-3 text-[10px] tracking-wider">
-                            <!-- Inyectado dinámicamente -->
-                        </div>
-                    </div>
-                    <span class="material-icons absolute -bottom-2 -right-2 text-6xl opacity-10 pointer-events-none">map</span>
-                </div>
-
-                <div id="modal-content" class="modal-body p-5 overflow-y-auto flex-1 bg-slate-50 modal-scroll space-y-4 text-sm">         
-                    <!-- Inyectado dinámicamente -->
-                </div> 
-
-                <div class="modal-footer p-4 bg-white border-t border-slate-200 flex-shrink-0 flex flex-wrap justify-end gap-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-                    <button type="button" onclick="imprimirLibreDeuda()" class="print-action print-btn-faltas" title="Generar Libre Deuda de Faltas" aria-label="Generar Libre Deuda de Faltas">
-                        <span class="material-icons" aria-hidden="true">gavel</span>
-                        <span>Libre deuda</span>
-                    </button>
-                    <button type="button" onclick="imprimirFicha()" class="print-action print-btn" title="Imprimir Plancheta Catastral" aria-label="Imprimir Plancheta Catastral">
-                        <span class="material-icons" aria-hidden="true">picture_as_pdf</span>
-                        <span>Plancheta</span>
-                    </button>
-                    <button type="button" onclick="imprimirCertificadoFinalObra()" class="print-action print-btn-certificado" title="Generar Certificado Final de Obra" aria-label="Generar Certificado Final de Obra">
-                        <span class="material-icons" aria-hidden="true">description</span>
-                        <span>Final de obra</span>
-                    </button>
-                </div>
-
-            </div>
-        </div>
-    </div>
-
-    <!-- 2. Propiedad horizontal: cuando una parcela tiene varias unidades,
-            deja elegir cual consultar antes de abrir la ficha. -->
-    <div id="ph-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4500] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 transition-opacity">
-        <div class="bg-white rounded-none shadow-2xl flex flex-col w-full max-w-lg border border-slate-200">
-            <div class="bg-emerald-800 p-4 text-white flex justify-between items-center border-b border-emerald-900">
-                <h2 class="text-base font-black uppercase tracking-widest flex items-center gap-2">
-                    <span class="material-icons">apartment</span> Selección de Unidad (PH)
-                </h2>
-                <button type="button" onclick="closePhModal()" class="text-emerald-100 hover:text-white transition-colors bg-emerald-900/50 p-1 rounded-none flex items-center justify-center">
-                    <span class="material-icons leading-none block">close</span>
-                </button>
-            </div>
-            <div class="p-4 bg-slate-100 border-b border-slate-200">
-                <p class="text-[11px] text-slate-600 font-medium">Esta parcela está sometida al régimen de <strong>Propiedad Horizontal</strong>. Seleccione el Padrón (Unidad Funcional) que desea consultar a continuación:</p>
-            </div>
-            <div class="p-5 max-h-[50vh] overflow-y-auto modal-scroll bg-slate-50" id="ph-list-container">
-                <!-- Lista de padrones inyectada dinámicamente -->
-            </div>
-        </div>
-    </div>
-
-    <!-- 3. Resultados de filtros: lista en tabla lo que devuelven las
-            busquedas por superficie o por estado de edificacion. -->
-    <div id="filter-table-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4000] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 transition-opacity">
-        <div class="modal-dialog modal-dialog-centered w-full max-w-3xl my-auto">
-            <div class="modal-content bg-white rounded-none shadow-2xl flex flex-col max-h-[85vh] relative overflow-hidden border border-slate-200">
-                <!-- Modal Header -->
-                <div class="modal-header bg-emerald-800 p-4 text-white relative flex-shrink-0 flex justify-between items-center border-b border-emerald-900">
-                    <h2 class="text-lg font-black tracking-widest uppercase flex items-center gap-2" id="filter-modal-title">
-                        <span class="material-icons">table_chart</span> Resultados del Filtro
-                    </h2>
-                    <button type="button" onclick="closeFilterModal()" class="btn-close p-1.5 bg-emerald-900/50 rounded-none text-emerald-100 hover:text-white hover:bg-emerald-950 transition-colors z-10" aria-label="Close">
-                        <span class="material-icons text-lg leading-none block">close</span>
-                    </button>
-                </div>
-                <!-- Sub Header Info -->
-                <div class="bg-slate-100 px-4 py-2 border-b border-slate-200 flex justify-between items-center shadow-inner">
-                    <span class="text-xs font-black text-slate-600 uppercase tracking-wider" id="filter-modal-count">0 Registros</span>
-                </div>
-                <!-- Avisos: explican por que el mapa puede pintar menos
-                     parcelas que las que muestra esta lista. Van aca, y no solo
-                     en el panel lateral, porque el panel se colapsa y este es
-                     el momento en que el operador esta mirando los resultados y
-                     por apretar "Pintar Parcelas en Mapa". -->
-                <div id="filtro-avisos-modal" class="hidden px-4 py-3 space-y-2 bg-slate-50 border-b border-slate-200"></div>
-                <!-- Modal Body (Tabla) -->
-                <div class="modal-body overflow-y-auto flex-1 bg-white p-0 modal-scroll relative">
-                    <table class="w-full text-left text-xs text-slate-700">
-                        <thead id="filter-modal-thead" class="bg-slate-50 sticky top-0 border-b border-slate-200 z-10 shadow-sm"></thead>
-                        <tbody id="filter-modal-tbody" class="divide-y divide-slate-100">
-                        </tbody>
-                    </table>
-                </div> 
-                <!-- Modal Footer -->
-                <div class="modal-footer p-4 bg-slate-50 border-t border-slate-200 flex-shrink-0 flex justify-between shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-                    <button onclick="closeFilterModal()" class="px-6 py-2 bg-slate-300 hover:bg-slate-400 text-slate-700 text-[11px] font-black uppercase tracking-wider rounded-none transition-colors">
-                        Cancelar
-                    </button>
-                    <button id="btn-paint-map" class="px-6 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black uppercase tracking-wider rounded-none transition-colors shadow-lg flex items-center gap-2">
-                        <span class="material-icons text-sm">format_paint</span> Pintar Parcelas en Mapa
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-
-    <!-- Logica del visor: mapa, ficha, plancheta y filtros -->
-    <!-- config.js va primero: define a qué servidor le pide los datos app.js -->
-    <script src="js/config.js?v=24"></script>
-    <script src="js/app.js?v=45"></script>
+        <nav class="modulos" aria-label="Módulos">
+            <a class="modulo" href="/visor">
+                <div class="modulo-icono"><span class="material-icons">map</span></div>
+                <h2>Visor GIS</h2>
+                <p>Mapa catastral: consulta de parcelas, filtros, ficha, plancheta, libre deuda e informes por parcela o por zona.</p>
+                <span class="modulo-ir">Abrir visor <span class="material-icons" aria-hidden="true">arrow_forward</span></span>
+            </a>
+            <a class="modulo" href="/documentos">
+                <div class="modulo-icono"><span class="material-icons">description</span></div>
+                <h2>Documentos</h2>
+                <p>Notas, constancias y otros documentos de la oficina que no dependen de consultar una parcela en el mapa.</p>
+                <span class="modulo-ir">Ver documentos <span class="material-icons" aria-hidden="true">arrow_forward</span></span>
+            </a>
+        </nav>
+    </main>
 </body>
 </html>

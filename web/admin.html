@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de administración · Catastro Digital</title>
+<link rel="stylesheet" href="vendor/inter/inter.css">
+<style>
+  :root{
+    --verde:#047857; --acento:#10b981; --ink:#0f172a; --muted:#64748b; --linea:#e2e8f0;
+    --alta:#16a34a; --baja:#dc2626; --cambio:#ea7317; --bg:#f1f5f9;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  .app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  header{background:var(--verde);color:#fff;display:flex;align-items:center;gap:14px;padding:0 18px;height:56px;flex:0 0 auto}
+  .logo{width:32px;height:32px;border:2px solid #ffffff55;border-radius:7px;display:grid;place-items:center}
+  .marca b{display:block;font-size:14px;letter-spacing:.06em}
+  .marca span{display:block;font-size:10px;color:#a7f3d0;letter-spacing:.14em}
+  .spacer{flex:1}
+  .pill{font-size:11px;background:#ffffff1f;border:1px solid #ffffff33;padding:5px 10px;border-radius:999px}
+  .pill .d{display:inline-block;width:8px;height:8px;border-radius:50%;background:#facc15;margin-right:5px;vertical-align:middle}
+  .pill.ok .d{background:#4ade80}
+  a.lnk{color:#a7f3d0;font-size:12px;text-decoration:none;cursor:pointer}
+  .cuerpo{flex:1;min-height:0;display:flex}
+  nav{width:210px;flex:0 0 auto;background:#fff;border-right:1px solid var(--linea);padding:16px 10px}
+  nav .grp{font-size:10px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin:6px 10px 8px}
+  nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:14px;cursor:pointer}
+  nav a .i{width:20px;text-align:center}
+  nav a.act{background:#ecfdf5;color:var(--verde);font-weight:600}
+  nav a:hover:not(.act){background:#f8fafc}
+  main{flex:1;overflow:auto;padding:24px 28px}
+  h1{font-size:22px;margin:0 0 3px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 20px}
+  .card{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:20px;margin-bottom:18px}
+  .drop{border:2px dashed #cbd5e1;border-radius:12px;padding:26px;text-align:center;color:var(--muted);background:#f8fafc;cursor:pointer}
+  .drop.hay{border-color:var(--acento);background:#ecfdf5;color:var(--ink)}
+  .drop b{color:var(--ink)}
+  .btn{border:0;border-radius:9px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer}
+  .btn:disabled{opacity:.5;cursor:default}
+  .btn.p{background:var(--acento);color:#042f2e}
+  .btn.g{background:#fff;border:1px solid var(--linea);color:var(--ink)}
+  .btn.d{background:var(--verde);color:#fff}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .delta{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:4px 0 2px}
+  .kpi{border:1px solid var(--linea);border-radius:12px;padding:14px;text-align:center}
+  .kpi .n{font-size:26px;font-weight:700}
+  .kpi .l{font-size:12px;color:var(--muted)}
+  .kpi.alta .n{color:var(--alta)} .kpi.baja .n{color:var(--baja)} .kpi.cambio .n{color:var(--cambio)} .kpi.rev .n{color:#b45309}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--linea)}
+  th{font-size:11px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .tag.ok{background:#dcfce7;color:#166534} .tag.sim{background:#fef9c3;color:#854d0e}
+  .mini{display:block;font-size:13px;color:var(--muted);margin:4px 0}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--alta)}
+  .hide{display:none!important}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+  .err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px 14px;font-size:13px;margin:10px 0}
+  .banner{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 14px;font-size:13px;color:#065f46;margin-bottom:16px}
+  .tl{margin:6px 0 0 6px;padding-left:16px;border-left:2px solid var(--linea)}
+  .tl .ev{position:relative;padding:4px 0 12px}
+  .tl .ev::before{content:"";position:absolute;left:-23px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--muted);border:2px solid #fff}
+  .tl .ev.alta::before{background:var(--alta)} .tl .ev.cambio::before{background:var(--cambio)} .tl .ev.baja::before{background:var(--baja)}
+  .tl .ev b{font-size:13px} .tl .ev small{display:block;color:var(--muted);font-size:12px}
+  input.txt{padding:9px 12px;border:1px solid var(--linea);border-radius:9px;font-size:14px}
+  /* puerta de la clave */
+  .gate{position:fixed;inset:0;background:#0f172a;display:grid;place-items:center;z-index:50}
+  .gate .box{background:#fff;border-radius:16px;padding:28px;width:340px;text-align:center;box-shadow:0 24px 60px #0006}
+  .gate h2{margin:6px 0 4px;font-size:19px}
+  .gate p{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .gate input{width:100%;padding:11px 12px;border:1px solid var(--linea);border-radius:10px;font-size:15px;margin-bottom:12px}
+  .gate .btn{width:100%}
+</style>
+</head>
+<body>
+<div class="app hide" id="app">
+  <header>
+    <div class="logo">▦</div>
+    <div class="marca"><b>CATASTRO DIGITAL</b><span>PANEL DE ADMINISTRACIÓN</span></div>
+    <div class="spacer"></div>
+    <span class="pill" id="estadoBase"><span class="d"></span> base del plano</span>
+    <a class="lnk" href="/">← Volver al visor</a>
+    <a class="lnk" id="salir" style="margin-left:14px">Salir del panel</a>
+  </header>
+  <div class="cuerpo">
+    <nav>
+      <div class="grp">PLANO</div>
+      <a class="act" data-v="carga"><span class="i">⬆</span> Cargar plano nuevo</a>
+      <a data-v="historial"><span class="i">🗂</span> Historial de cargas</a>
+      <a data-v="revisar"><span class="i">⚠</span> Para revisar</a>
+      <div class="grp">BASE</div>
+      <a data-v="explorar"><span class="i">🔎</span> Explorar parcelas</a>
+      <a data-v="estado"><span class="i">◉</span> Estado del sistema</a>
+    </nav>
+    <main>
+      <section data-view="carga">
+        <h1>Cargar plano nuevo</h1>
+        <p class="sub">Subí el GeoJSON que exportaste del AutoCAD. Primero se simula: no se guarda nada hasta que lo apliques.</p>
+        <div class="card">
+          <input type="file" id="file" accept=".json,.geojson,application/json" class="hide">
+          <div class="drop" id="drop">
+            <div style="font-size:30px">⬆</div>
+            <span id="dropTxt"><b>Elegí el archivo</b> del plano (.json / .geojson)</span>
+            <div class="hint">Arrastralo acá o tocá para elegirlo.</div>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button class="btn p" id="btnSimular" disabled>Simular cambios</button>
+            <span class="hint">No modifica nada. Te muestra qué entraría.</span>
+          </div>
+          <div class="err hide" id="errCarga"></div>
+        </div>
+
+        <div class="card hide" id="resultado">
+          <div class="row" style="justify-content:space-between">
+            <div><b>Qué cambiaría</b> · comparado con el plano vigente</div>
+            <span class="tag sim" id="tagSim">SIMULACIÓN</span>
+          </div>
+          <div class="delta" style="margin-top:14px">
+            <div class="kpi alta"><div class="n" id="kAlta">0</div><div class="l">Altas</div></div>
+            <div class="kpi cambio"><div class="n" id="kCambio">0</div><div class="l">Cambios de forma</div></div>
+            <div class="kpi"><div class="n" id="kSin">0</div><div class="l">Sin cambios</div></div>
+            <div class="kpi baja"><div class="n" id="kBaja">0</div><div class="l">Bajas</div></div>
+            <div class="kpi rev"><div class="n" id="kRev">0</div><div class="l">Para revisar</div></div>
+          </div>
+          <div class="hint" id="revHint" style="margin:14px 0"></div>
+          <div class="row">
+            <button class="btn d" id="btnAplicar">Aplicar estos cambios</button>
+            <span class="hint">Se guarda todo junto o nada.</span>
+          </div>
+        </div>
+        <div class="banner hide" id="aplicado"></div>
+      </section>
+
+      <section data-view="historial" class="hide">
+        <h1>Historial de cargas</h1>
+        <p class="sub">Cada versión del plano que se cargó. Nada se borra: todo queda registrado.</p>
+        <div class="card" style="padding:4px 8px"><table>
+          <thead><tr><th>Lote</th><th>Fecha</th><th>Archivo</th><th class="n">Altas</th><th class="n">Bajas</th><th class="n">Cambios</th><th class="n">Revisar</th></tr></thead>
+          <tbody id="tbLotes"><tr><td colspan="7" style="color:var(--muted)">Cargando…</td></tr></tbody>
+        </table></div>
+      </section>
+
+      <section data-view="revisar" class="hide">
+        <h1>Para revisar</h1>
+        <p class="sub">Parcelas vigentes sin padrón. Están dibujadas, pero sin padrón no se las puede consultar ni pintar al filtrar. Conviene completarlas o avisarle a Catastro.</p>
+        <div class="card" style="padding:4px 8px"><table>
+          <thead><tr><th>Nomenclatura</th><th class="n">Lote de alta</th><th>Desde</th></tr></thead>
+          <tbody id="tbRevisar"><tr><td colspan="3" style="color:var(--muted)">Cargando…</td></tr></tbody>
+        </table></div>
+      </section>
+
+      <section data-view="explorar" class="hide">
+        <h1>Explorar parcelas</h1>
+        <p class="sub">Buscar una parcela por padrón o nomenclatura y ver su historia completa en la base.</p>
+        <div class="card">
+          <div class="row">
+            <input class="txt" id="qParcela" placeholder="Ej: 13-104872" style="width:260px">
+            <button class="btn p" id="btnBuscar">Buscar</button>
+          </div>
+          <div id="historia" style="margin-top:16px"></div>
+        </div>
+      </section>
+
+      <section data-view="estado" class="hide">
+        <h1>Estado del sistema</h1>
+        <p class="sub">De un vistazo: la base, el plano vigente y la última carga.</p>
+        <div class="delta" style="grid-template-columns:repeat(4,1fr)">
+          <div class="kpi"><div class="n" id="eVig">—</div><div class="l">Parcelas vigentes</div></div>
+          <div class="kpi"><div class="n" id="eVer">—</div><div class="l">Versiones (historia)</div></div>
+          <div class="kpi"><div class="n" id="eCargas">—</div><div class="l">Cargas hechas</div></div>
+          <div class="kpi"><div class="n" id="eRev">—</div><div class="l">Para revisar</div></div>
+        </div>
+        <div class="card" style="margin-top:4px" id="estadoDetalle"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Puerta: clave de administración -->
+<div class="gate hide" id="gate">
+  <div class="box">
+    <div style="font-size:30px">🔒</div>
+    <h2>Panel de administración</h2>
+    <p id="gateMsg">Ingresá la clave de administración del catastro.</p>
+    <input type="password" id="clave" placeholder="Clave de administración" autocomplete="off">
+    <div class="err hide" id="gateErr"></div>
+    <button class="btn p" id="btnEntrar">Entrar</button>
+    <p style="margin-top:14px"><a class="lnk" href="/" style="color:var(--muted)">Volver al visor</a></p>
+  </div>
+</div>
+
+<script src="js/admin.js?v=1"></script>
+</body>
+</html>

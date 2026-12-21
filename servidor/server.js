@@ -479,6 +479,11 @@ app.use(helmet({
 // ============================================================================
 auth.montar(app, express);
 
+// Panel de administración del plano (/admin y /api/admin/*). Va después del
+// login: exige sesión de usuario y además la clave de administración propia.
+// Si la base del plano no está configurada, el panel avisa y no rompe nada.
+require('./plano/admin').montar(app, express);
+
 // El frontend vive en la carpeta hermana web/. Está separado del servidor a
 // propósito: así se puede desplegar por su cuenta (por ejemplo en Vercel)
 // apuntando a esta API, sin arrastrar el backend.

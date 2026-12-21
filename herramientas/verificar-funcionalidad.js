@@ -32,7 +32,7 @@ const path = require('path');
 
 const RAIZ = path.join(__dirname, '..');
 const ORIGINAL = path.join(RAIZ, 'docs', 'Index-monolitico-original.html.bak');
-const HTML = path.join(RAIZ, 'web', 'index.html');
+const HTML = path.join(RAIZ, 'web', 'visor.html');
 const JS = path.join(RAIZ, 'web', 'js', 'app.js');
 const SERVIDOR = path.join(RAIZ, 'servidor', 'server.js');
 

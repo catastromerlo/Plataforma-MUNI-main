@@ -177,7 +177,7 @@ el servicio**: sin usuarios nadie puede entrar.
 El visor no carga nada de CDNs: Leaflet, html2canvas, los íconos y Tailwind se
 sirven desde `web/vendor/`. Solo los mapas de fondo vienen de internet.
 
-`web/vendor/tailwind.css` está compilado con las clases que usan `index.html` y
+`web/vendor/tailwind.css` está compilado con las clases que usan `visor.html` y
 `web/js/*.js`. **Si se agrega una clase de Tailwind que no se usaba antes**, hay
 que recompilarlo desde la carpeta del visor (necesita internet la primera vez):
 
@@ -214,7 +214,7 @@ explica qué hace.
 
 | Si querés cambiar…                          | Andá a…                                            |
 |---------------------------------------------|----------------------------------------------------|
-| El diseño, colores o textos de la pantalla  | `web/index.html` y `web/css/app.css`               |
+| El diseño, colores o textos de la pantalla  | `web/visor.html` y `web/css/app.css`               |
 | Los colores de las parcelas en el mapa      | `web/js/app.js` → constantes `ESTILO_*` (arriba)   |
 | La **plancheta** catastral (el PDF)         | `web/js/app.js` → función `imprimirFicha()`        |
 | El **libre de deuda** del Juzgado           | `web/js/app.js` → función `imprimirLibreDeuda()`   |
@@ -245,7 +245,9 @@ DIAGNOSTICO.bat          informe del estado real de la instalación
 VERSION.txt              versión del programa
 
 web/                     frontend — es lo que se publica
-  index.html             maquetado del visor
+  index.html             menú principal (/)
+  visor.html             maquetado del visor (/visor)
+  documentos.html        tablero de documentos (/documentos)
   css/app.css            estilos
   js/config.js           a qué servidor le pide los datos
   js/app.js              lógica del mapa, la ficha y la plancheta

@@ -20,7 +20,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/visor", "destination": "/index.html" },
+    { "source": "/visor", "destination": "/visor.html" },
     { "source": "/documentos", "destination": "/documentos.html" }
   ]
 }

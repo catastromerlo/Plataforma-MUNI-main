@@ -12,7 +12,7 @@ const acento = Object.fromEntries(
 );
 
 module.exports = {
-    content: [path.join(web, 'index.html'), path.join(web, 'js', '*.js')],
+    content: [path.join(web, 'visor.html'), path.join(web, 'js', '*.js')],
     theme: {
         extend: {
             colors: { emerald: acento }

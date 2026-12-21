@@ -70,7 +70,7 @@ function Revisar($ruta, $marca, $descripcion) {
 Revisar "web\js\app.js"      "basemaps.cartocdn"      "mapa de calles nuevo (CARTO)"
 Revisar "web\js\app.js"      "PROPORCION_MARCO_MAPA"  "plancheta nueva"
 Revisar "web\js\app.js"      "tabla-titulares"        "plancheta con varios titulares"
-Revisar "web\index.html"     "__VERSION__"            "version visible en el visor"
+Revisar "web\visor.html"     "__VERSION__"            "version visible en el visor"
 Revisar "servidor\server.js" "index: false"           "version automatica de archivos"
 Revisar "servidor\server.js" "strict-origin"          "politica de referencia"
 Agregar ""

@@ -22,8 +22,8 @@
       const s = await api('/api/admin/sesion');
       if (!s.claveConfigurada) {
         $('gate').classList.remove('hide');
-        $('gateMsg').textContent = 'Falta configurar la clave de administración en el servidor (PLANO_ADMIN_CLAVE en .env).';
-        $('clave').classList.add('hide'); $('btnEntrar').classList.add('hide');
+        avisoPuerta('Falta la clave del panel. Agregá PLANO_ADMIN_CLAVE en servidor\\.env y reiniciá el servidor.');
+        $('campoClave').classList.add('hide'); $('btnEntrar').classList.add('hide');
         return;
       }
       if (s.admin) return entrar();
@@ -31,8 +31,13 @@
       $('clave').focus();
     } catch (e) {
       $('gate').classList.remove('hide');
-      $('gateMsg').textContent = 'No se pudo hablar con el servidor.';
+      avisoPuerta('No hay conexión con el servidor. Revisá que esté encendido y recargá la página.');
     }
+  }
+
+  function avisoPuerta(texto) {
+    $('gateMsg').textContent = texto;
+    $('gateMsg').classList.remove('hide');
   }
 
   async function login() {
@@ -53,11 +58,10 @@
   }
 
   // -------- navegación ------------------------------------------------------
-  const vistas = [...document.querySelectorAll('nav a')];
-  const cargada = {};
+  const vistas = [...document.querySelectorAll('nav button')];
   vistas.forEach((a) => a.addEventListener('click', () => {
-    vistas.forEach((x) => x.classList.remove('act'));
-    a.classList.add('act');
+    vistas.forEach((x) => { x.classList.remove('act'); x.removeAttribute('aria-current'); });
+    a.classList.add('act'); a.setAttribute('aria-current', 'page');
     const v = a.dataset.v;
     document.querySelectorAll('section[data-view]').forEach((s) => s.classList.toggle('hide', s.dataset.view !== v));
     if (v === 'historial') cargarLotes();
@@ -69,30 +73,44 @@
   let archivoTexto = null, archivoNombre = null, loteId = null;
   const drop = $('drop'), file = $('file');
   drop.addEventListener('click', () => file.click());
-  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('hay'); });
-  drop.addEventListener('dragleave', () => drop.classList.remove('hay'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('hay'); if (e.dataTransfer.files[0]) tomarArchivo(e.dataTransfer.files[0]); });
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('encima'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('encima'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('encima'); if (e.dataTransfer.files[0]) tomarArchivo(e.dataTransfer.files[0]); });
   file.addEventListener('change', () => { if (file.files[0]) tomarArchivo(file.files[0]); });
+
+  function marcarPaso(n, estado) {
+    $('paso' + n).className = 'paso' + (estado ? ' ' + estado : '');
+  }
+  function ocultarResultado() {
+    loteId = null;
+    ['resultado', 'aplicado', 'errCarga', 'errAplicar'].forEach((id) => $(id).classList.add('hide'));
+    $('esperaResultado').classList.remove('hide');
+    marcarPaso(3, 'espera');
+  }
 
   function tomarArchivo(f) {
     const lector = new FileReader();
     lector.onload = () => {
       archivoTexto = lector.result; archivoNombre = f.name;
       drop.classList.add('hay');
-      $('dropTxt').innerHTML = '<b>' + f.name + '</b> · ' + (f.size / 1e6).toFixed(1) + ' MB';
+      $('dropIcono').textContent = 'description';
+      $('dropTxt').textContent = f.name;
+      $('dropNota').textContent = (f.size / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' MB. Tocá para elegir otro.';
       $('btnSimular').disabled = false;
-      $('resultado').classList.add('hide'); $('aplicado').classList.add('hide');
+      ocultarResultado();
+      marcarPaso(1, 'hecho'); marcarPaso(2, '');
     };
     lector.readAsText(f);
   }
 
   $('btnSimular').addEventListener('click', async () => {
-    const err = $('errCarga'); err.classList.add('hide');
+    const err = $('errCarga');
+    ocultarResultado();
     $('btnSimular').disabled = true; $('btnSimular').textContent = 'Simulando…';
     try {
       let geojson;
       try { geojson = JSON.parse(archivoTexto); }
-      catch (_) { throw new Error('El archivo no es un JSON válido.'); }
+      catch (_) { throw new Error('El archivo no es un plano convertido. Elegí el .json que sale del conversor de DXF.'); }
       const r = await api('/api/admin/plano/simular?archivo=' + encodeURIComponent(archivoNombre), {
         method: 'POST', body: JSON.stringify(geojson)
       });
@@ -106,34 +124,41 @@
   });
 
   function mostrarDelta(d) {
-    $('kAlta').textContent = fmt(d.altas);
-    $('kCambio').textContent = fmt(d.cambios_forma);
-    $('kDatos').textContent = fmt(d.cambios_datos);
-    $('kSin').textContent = fmt(d.sin_cambio);
-    $('kBaja').textContent = fmt(d.bajas);
-    $('kRev').textContent = fmt(d.para_revisar);
-    $('revHint').textContent = d.para_revisar
-      ? d.para_revisar + ' parcela(s) "para revisar": sin padrón o emparejadas solo por su forma. Se aplican igual; mirá la pestaña Para revisar.'
-      : 'Sin casos para revisar.';
-    $('tagSim').textContent = 'SIMULACIÓN'; $('tagSim').className = 'tag sim';
+    const valores = {
+      kAlta: d.altas, kBaja: d.bajas, kCambio: d.cambios_forma, kDatos: d.cambios_datos,
+      kSin: d.sin_cambio, kRev: d.para_revisar
+    };
+    Object.entries(valores).forEach(([id, n]) => {
+      $(id).textContent = fmt(n);
+      $(id).parentElement.classList.toggle('cero', !n);
+    });
+    $('tituloResultado').textContent = 'Diferencias con el plano vigente. Todavía no se guardó nada.';
     $('btnAplicar').disabled = false; $('btnAplicar').textContent = 'Aplicar estos cambios';
-    $('resultado').classList.remove('hide'); $('aplicado').classList.add('hide');
-    $('resultado').scrollIntoView({ behavior: 'smooth' });
+    $('btnAplicar').classList.remove('hide');
+    $('esperaResultado').classList.add('hide');
+    $('resultado').classList.remove('hide');
+    marcarPaso(2, 'hecho'); marcarPaso(3, '');
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('paso3').scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'nearest' });
   }
 
   $('btnAplicar').addEventListener('click', async () => {
     if (!loteId) return;
+    $('errAplicar').classList.add('hide');
     $('btnAplicar').disabled = true; $('btnAplicar').textContent = 'Aplicando…';
     try {
       const r = await api('/api/admin/plano/aplicar', { method: 'POST', body: JSON.stringify({ loteId }) });
-      const c = r.resultado;
-      $('tagSim').textContent = 'APLICADO'; $('tagSim').className = 'tag ok';
-      $('aplicado').textContent = '✓ Aplicado. Lote #' + r.loteId + ' guardado. ' +
-        'Altas ' + c.altas + ' · bajas ' + c.bajas + ' · cambios de forma ' + c.cambios_forma + ' · cambios de datos ' + c.cambios_datos + '. El plano vigente quedó actualizado.';
+      $('tituloResultado').textContent = 'Diferencias que se guardaron.';
+      $('btnAplicar').classList.add('hide');
+      $('aplicado').innerHTML = '<p><b>Cambios aplicados en el lote #' + r.loteId + '.</b></p>' +
+        '<p>El mapa todavía muestra el plano anterior. Falta exportarlo desde la computadora servidor: es el paso 8 de la Parte 2 de la guía.</p>';
       $('aplicado').classList.remove('hide');
+      $('aplicado').scrollIntoView({ block: 'nearest' });
+      marcarPaso(3, 'hecho');
+      cargarEstado();
     } catch (e) {
       $('btnAplicar').disabled = false; $('btnAplicar').textContent = 'Aplicar estos cambios';
-      const err = $('errCarga'); err.textContent = e.message; err.classList.remove('hide');
+      $('errAplicar').textContent = e.message; $('errAplicar').classList.remove('hide');
     }
   });
 
@@ -143,12 +168,9 @@
       const { lotes } = await api('/api/admin/plano/lotes');
       $('tbLotes').innerHTML = lotes.length ? lotes.map((l) =>
         '<tr><td>#' + l.id + '</td><td>' + fechaDe(l.aplicado_en) + '</td><td>' + esc(l.archivo) + '</td>' +
-        '<td class="n" style="color:var(--alta)">' + l.altas + '</td>' +
-        '<td class="n" style="color:var(--baja)">' + l.bajas + '</td>' +
-        '<td class="n" style="color:var(--cambio)">' + l.cambios_forma + '</td>' +
-        '<td class="n" style="color:var(--cambio)">' + l.cambios_datos + '</td>' +
-        '<td class="n">' + l.para_revisar + '</td></tr>'
-      ).join('') : '<tr><td colspan="8" style="color:var(--muted)">Todavía no se cargó ningún plano.</td></tr>';
+        celda(l.altas, 'v-alta') + celda(l.bajas, 'v-baja') + celda(l.cambios_forma, 'v-cambio') +
+        celda(l.cambios_datos, 'v-cambio') + celda(l.para_revisar, '') + '</tr>'
+      ).join('') : '<tr><td colspan="8" class="vacio">Todavía no se cargó ningún plano. Empezá por Cargar plano nuevo.</td></tr>';
     } catch (e) { errTabla('tbLotes', 8, e); }
   }
 
@@ -156,32 +178,33 @@
     try {
       const { revisar } = await api('/api/admin/plano/revisar');
       $('tbRevisar').innerHTML = revisar.length ? revisar.map((r) =>
-        '<tr><td>' + esc(r.nomencla || '—') + '</td><td class="n">#' + r.lote_alta + '</td><td>' + fechaDe(r.vigente_desde) + '</td></tr>'
-      ).join('') : '<tr><td colspan="3" style="color:var(--muted)">No hay parcelas sin padrón. 👍</td></tr>';
+        '<tr><td>' + esc(r.nomencla || 'Sin nomenclatura') + '</td><td class="n">#' + r.lote_alta + '</td><td>' + fechaDe(r.vigente_desde) + '</td></tr>'
+      ).join('') : '<tr><td colspan="3" class="vacio">Todas las parcelas vigentes tienen padrón.</td></tr>';
     } catch (e) { errTabla('tbRevisar', 3, e); }
   }
 
   // -------- explorar --------------------------------------------------------
-  $('btnBuscar').addEventListener('click', buscar);
-  $('qParcela').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscar(); });
+  $('formBuscar').addEventListener('submit', (e) => { e.preventDefault(); buscar(); });
   async function buscar() {
     const q = $('qParcela').value.trim();
     if (!q) return;
-    $('historia').innerHTML = '<span class="hint">Buscando…</span>';
+    $('historia').innerHTML = '<p class="nota">Buscando…</p>';
     try {
       const { historia } = await api('/api/admin/plano/parcela?q=' + encodeURIComponent(q));
-      if (!historia.length) { $('historia').innerHTML = '<div class="hint">No se encontró ninguna parcela con "' + esc(q) + '".</div>'; return; }
+      if (!historia.length) { $('historia').innerHTML = '<p>No hay ninguna parcela con "' + esc(q) + '". Revisá que el padrón o la nomenclatura estén completos.</p>'; return; }
       const v = historia.find((h) => h.vigente) || historia[historia.length - 1];
-      const eventos = historia.slice().reverse().map((h, i) => {
-        const tipo = h.lote_alta === h.lote_alta && i === historia.length - 1 ? 'alta' : (h.vigente ? 'cambio' : (h.vigente_hasta ? 'baja' : 'cambio'));
-        const titulo = (i === historia.length - 1) ? 'Apareció en el plano' : (h.vigente ? 'Versión vigente' : 'Cambió / se cerró');
-        return '<div class="ev ' + tipo + '"><b>' + titulo + '</b><small>lote #' + h.lote_alta +
-          (h.area_m2 ? ' · ' + h.area_m2 + ' m²' : '') + (h.vigente ? ' · vigente' : '') + '</small></div>';
+      const eventos = historia.slice().reverse().map((h) => {
+        const periodo = h.vigente ? 'Vigente desde el ' + fechaDe(h.vigente_desde)
+          : 'Del ' + fechaDe(h.vigente_desde) + ' al ' + fechaDe(h.vigente_hasta);
+        const detalle = ['Padrón ' + (h.nro_renta || 'sin dato'), 'nomenclatura ' + (h.nomencla || 'sin dato')];
+        if (h.area_m2) detalle.push(Number(h.area_m2).toLocaleString('es-AR') + ' m²');
+        detalle.push('lote #' + h.lote_alta);
+        return '<li' + (h.vigente ? ' class="vig"' : '') + '><b>' + periodo + '</b><small>' + esc(detalle.join(', ')) + '</small></li>';
       }).join('');
       $('historia').innerHTML =
-        '<b>Padrón ' + esc(v.nro_renta || '—') + '</b> · Nomenclatura ' + esc(v.nomencla || '—') +
-        ' · ' + (v.vigente ? '<span class="tag ok">vigente</span>' : '<span class="tag">histórica</span>') +
-        '<div class="tl">' + eventos + '</div>';
+        '<h2>Padrón ' + esc(v.nro_renta || 'sin dato') +
+        (v.vigente ? '<span class="estadop ok">Vigente</span>' : '<span class="estadop">No vigente</span>') + '</h2>' +
+        '<ol class="tl">' + eventos + '</ol>';
     } catch (e) { $('historia').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
   }
 
@@ -191,24 +214,31 @@
       const e = await api('/api/admin/estado');
       $('eVig').textContent = fmt(e.vigentes); $('eVer').textContent = fmt(e.versiones);
       $('eCargas').textContent = fmt(e.cargas); $('eRev').textContent = fmt(e.revisar);
-      $('estadoDetalle').innerHTML =
-        '<span class="mini"><span class="dot"></span> Base del plano (PostgreSQL + PostGIS) — conectada</span>' +
-        '<span class="mini"><span class="dot"></span> Última carga: ' + (e.ultima_carga || 'todavía ninguna') + '</span>';
-      $('estadoBase').classList.add('ok');
-      $('estadoBase').innerHTML = '<span class="d"></span> base del plano · conectada';
+      $('eUltima').textContent = $('vUltima').textContent = e.ultima_carga || 'Ninguna';
+      $('vParcelas').textContent = fmt(e.vigentes); $('vRevisar').textContent = fmt(e.revisar);
+      $('navRev').textContent = e.revisar ? fmt(e.revisar) : '';
+      $('errEstado').classList.add('hide');
+      conexion('ok', 'Conectada');
     } catch (err) {
-      $('estadoBase').innerHTML = '<span class="d"></span> base del plano · ' + (err.status === 503 ? 'sin configurar' : 'error');
-      if ($('estadoDetalle')) $('estadoDetalle').innerHTML = '<div class="err">' + esc(err.message) + '</div>';
+      ['eVig', 'eVer', 'eCargas', 'eRev', 'eUltima', 'vParcelas', 'vUltima', 'vRevisar'].forEach((id) => { $(id).textContent = 'Sin datos'; });
+      conexion('mal', err.status === 503 ? 'Sin configurar' : 'Sin conexión');
+      $('errEstado').textContent = err.message; $('errEstado').classList.remove('hide');
     }
+  }
+
+  function conexion(clase, texto) {
+    $('estadoBase').className = 'conexion ' + clase;
+    $('estadoBase').textContent = 'Base del plano: ' + texto.toLowerCase();
+    $('eBase').textContent = texto;
   }
 
   // -------- util ------------------------------------------------------------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function celda(n, clase) { return '<td class="n' + (n && clase ? ' ' + clase : '') + '">' + fmt(n) + '</td>'; }
   function fechaDe(iso) { if (!iso) return '—'; const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleDateString('es-AR'); }
   function errTabla(id, cols, e) { $(id).innerHTML = '<tr><td colspan="' + cols + '"><div class="err">' + esc(e.message) + '</div></td></tr>'; }
 
-  $('btnEntrar').addEventListener('click', login);
-  $('clave').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+  $('formClave').addEventListener('submit', (e) => { e.preventDefault(); login(); });
   $('salir').addEventListener('click', async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} location.reload(); });
 
   arrancar();

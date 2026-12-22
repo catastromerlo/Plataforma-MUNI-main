@@ -54,12 +54,30 @@
                 if (!r.ok) return;
                 const { usuario } = await r.json();
                 const el = document.getElementById('usuario-actual');
-                if (el && usuario) el.textContent = usuario;
+                if (el && usuario) {
+                    el.textContent = usuario;
+                    document.getElementById('menu-usuario-nombre').textContent = usuario;
+                }
             } catch (err) {
                 // Sin usuario visible el visor sigue funcionando igual.
             }
         }
         document.addEventListener('DOMContentLoaded', mostrarUsuarioActual);
+
+        function alternarMenuUsuario(mostrar) {
+            const lista = document.getElementById('menu-usuario');
+            const abrir = mostrar === undefined ? lista.hidden : mostrar;
+            lista.hidden = !abrir;
+            document.getElementById('boton-usuario').setAttribute('aria-expanded', String(abrir));
+        }
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.usuario-menu')) alternarMenuUsuario(false);
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' || document.getElementById('menu-usuario').hidden) return;
+            alternarMenuUsuario(false);
+            document.getElementById('boton-usuario').focus();
+        });
 
         // ====================================================================
         // MAPAS BASE

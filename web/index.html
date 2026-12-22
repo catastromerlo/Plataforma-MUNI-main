@@ -33,7 +33,7 @@
          El ?v= es control de version: al desplegar un cambio se sube el
          numero para que ningun navegador siga usando la copia vieja.
          ================================================================== -->
-    <link rel="stylesheet" href="css/app.css?v=21">
+    <link rel="stylesheet" href="css/app.css?v=22">
 </head>
 <body class="bg-slate-50 flex flex-col">
 
@@ -60,16 +60,21 @@
                 class="px-3 sm:px-4 py-2 rounded-none bg-emerald-900 border border-emerald-800 text-sm focus:outline-none w-full min-w-0 sm:w-48 focus:ring-2 focus:ring-emerald-500 transition-all">
             <button onclick="buscarPadron()" class="shrink-0 bg-emerald-600 hover:bg-emerald-500 px-3 sm:px-5 py-2 rounded-none text-xs font-black uppercase transition-colors shadow-lg">Buscar</button>
             <div class="shrink-0 border-l border-emerald-800 pl-1 sm:pl-3 flex items-center gap-1 sm:gap-2">
-                <span id="usuario-actual" class="hidden md:inline text-[10px] text-emerald-400 uppercase font-bold tracking-widest"></span>
                 <button id="boton-apariencia" onclick="alternarApariencia()" title="Apariencia: colores y paletas" aria-label="Apariencia" aria-expanded="false" class="p-1.5 sm:p-2 hover:bg-emerald-800 rounded-none transition-colors">
                     <span class="material-icons">palette</span>
                 </button>
-                <a href="/cambiar-clave" title="Cambiar contraseña" aria-label="Cambiar contraseña" class="hidden sm:block p-2 hover:bg-emerald-800 rounded-none transition-colors">
-                    <span class="material-icons">key</span>
-                </a>
-                <button onclick="cerrarSesion()" title="Cerrar sesión" aria-label="Cerrar sesión" class="p-1.5 sm:p-2 hover:bg-emerald-800 rounded-none transition-colors">
-                    <span class="material-icons">logout</span>
-                </button>
+                <div class="usuario-menu">
+                    <button id="boton-usuario" type="button" onclick="alternarMenuUsuario()" title="Tu cuenta" aria-label="Tu cuenta" aria-haspopup="true" aria-expanded="false" aria-controls="menu-usuario">
+                        <span class="material-icons" aria-hidden="true">account_circle</span>
+                        <span id="usuario-actual" class="usuario-nombre"></span>
+                        <span class="material-icons usuario-flecha" aria-hidden="true">expand_more</span>
+                    </button>
+                    <div id="menu-usuario" class="usuario-lista" hidden>
+                        <p class="usuario-sesion">Sesión de <strong id="menu-usuario-nombre"></strong></p>
+                        <a href="/cambiar-clave"><span class="material-icons" aria-hidden="true">key</span>Cambiar contraseña</a>
+                        <button type="button" onclick="cerrarSesion()"><span class="material-icons" aria-hidden="true">logout</span>Cerrar sesión</button>
+                    </div>
+                </div>
             </div>
         </div>
     </header>
@@ -463,6 +468,6 @@
     <!-- Logica del visor: mapa, ficha, plancheta y filtros -->
     <!-- config.js va primero: define a qué servidor le pide los datos app.js -->
     <script src="js/config.js?v=24"></script>
-    <script src="js/app.js?v=45"></script>
+    <script src="js/app.js?v=46"></script>
 </body>
 </html>

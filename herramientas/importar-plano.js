@@ -9,7 +9,8 @@
 //   node herramientas/importar-plano.js --init                    crea el esquema
 //   node herramientas/importar-plano.js <archivo.json>            simula
 //   node herramientas/importar-plano.js <archivo.json> --aplicar  guarda el cambio
-//   node herramientas/importar-plano.js --exportar <salida.json>  vuelca el vigente
+//   node herramientas/importar-plano.js --exportar <parcelas.json> <puntos.json>
+//                                                                 vuelca el vigente
 //
 // CÓDIGO DE SALIDA
 //   0 = ok   1 = error   2 = archivo inválido   3 = base no configurada
@@ -42,9 +43,17 @@ async function main() {
         if (args.includes('--exportar')) {
             const salida = args[args.indexOf('--exportar') + 1];
             if (!salida) { console.error('\n  Falta la ruta de salida.\n'); process.exit(2); }
-            const features = await imp.exportarVigentes(cli);
-            fs.writeFileSync(path.resolve(salida), JSON.stringify({ type: 'FeatureCollection', features }));
-            console.log(`\n  Exportadas ${features.length} parcelas vigentes a ${salida}\n`);
+            const salidaPuntos = args[args.indexOf('--exportar') + 2];
+            const { parcelas, puntos } = await imp.exportarVigentes(cli);
+            const escribir = (ruta, features) =>
+                fs.writeFileSync(path.resolve(ruta), JSON.stringify({ type: 'FeatureCollection', features }));
+            escribir(salida, parcelas);
+            console.log(`\n  Exportadas ${parcelas.length} parcelas vigentes a ${salida}`);
+            if (salidaPuntos) {
+                escribir(salidaPuntos, puntos);
+                console.log(`  Exportados ${puntos.length} puntos con claves a ${salidaPuntos}`);
+            }
+            console.log('');
             return;
         }
 

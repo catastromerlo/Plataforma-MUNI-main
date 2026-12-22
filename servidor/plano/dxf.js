@@ -9,8 +9,7 @@
 //     punto, que cae adentro del polígono
 //
 // Por eso cada polígono se cruza con el bloque que tiene ADENTRO (punto en
-// polígono), no con el más cercano. El "más cercano" es lo que venía dejando
-// parcelas con la nomenclatura del vecino.
+// polígono), que es la misma regla que usa el visor al hacer clic.
 //
 // Las coordenadas del DXF están en POSGAR 98 / Argentina faja 3 (EPSG:22173),
 // medidas en metros. El visor necesita WGS84 (EPSG:4326), así que se
@@ -46,6 +45,28 @@ const ES_CAPA_PARCELA = (capa) => /^SECCION/i.test(capa);
 const ES_BLOQUE_PARCELA = (nombre) => /^parcela-merlo/i.test(nombre);
 
 // ---------------------------------------------------------------------------
+// Sistema de coordenadas del objeto (OCS). AutoCAD guarda cada LWPOLYLINE e
+// INSERT en los ejes propios del objeto, definidos por su vector normal
+// (códigos 210/220/230). Si la normal es (0,0,1) coinciden con los del plano.
+// En el dibujo de Catastro hay cientos de objetos con la normal apenas
+// inclinada, y ahí las coordenadas crudas caen lejos de donde se ven.
+// Es el "algoritmo del eje arbitrario" de la referencia de DXF.
+// ---------------------------------------------------------------------------
+const EJE_NORMAL = { 210: 0, 220: 1, 230: 2 };
+
+function aCoordenadasDelPlano(x, y, z, normal) {
+    const [nx0, ny0, nz0] = normal;
+    if (nx0 === 0 && ny0 === 0 && nz0 > 0) return [x, y];
+    const unit = (v) => { const m = Math.hypot(...v); return v.map((c) => c / m); };
+    const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const n = unit([nx0, ny0, nz0]);
+    const cercaDeZ = Math.abs(n[0]) < 1 / 64 && Math.abs(n[1]) < 1 / 64;
+    const ax = unit(cruz(cercaDeZ ? [0, 1, 0] : [0, 0, 1], n));
+    const ay = unit(cruz(n, ax));
+    return [x * ax[0] + y * ay[0] + z * n[0], x * ax[1] + y * ay[1] + z * n[1]];
+}
+
+// ---------------------------------------------------------------------------
 // Lectura del DXF. El formato son pares de líneas: código y valor. Se lee en
 // streaming porque el archivo ronda los 250 MB.
 // ---------------------------------------------------------------------------
@@ -66,13 +87,25 @@ async function leerDxf(archivo) {
 
     const cerrarEntidad = () => {
         if (pol) {
-            if (pol.puntos.length >= 3 && ES_CAPA_PARCELA(pol.capa)) poligonos.push(pol);
+            if (pol.puntos.length >= 3 && ES_CAPA_PARCELA(pol.capa)) {
+                pol.puntos = pol.puntos.map(([x, y]) => aCoordenadasDelPlano(x, y, pol.z, pol.normal));
+                poligonos.push(pol);
+            }
             pol = null;
         }
         if (attrib && ins) {
             if (attrib.tag) ins.attrs[attrib.tag] = attrib.valor;
             attrib = null;
         }
+    };
+
+    const cerrarBloque = () => {
+        if (!ins) return;
+        if (ins.x !== null && ins.y !== null) {
+            [ins.x, ins.y] = aCoordenadasDelPlano(ins.x, ins.y, ins.z, ins.normal);
+        }
+        bloques.push(ins);
+        ins = null;
     };
 
     const rl = readline.createInterface({
@@ -95,13 +128,13 @@ async function leerDxf(archivo) {
             if (tipo === 'SEQEND' || (ins && tipo !== 'ATTRIB')) {
                 // El INSERT termina cuando aparece algo que no es uno de sus
                 // atributos. Recién ahí se guarda, ya con todo adentro.
-                if (ins) { bloques.push(ins); ins = null; }
+                cerrarBloque();
             }
             ent = tipo;
 
             if (seccion === 'ENTITIES') {
-                if (tipo === 'LWPOLYLINE') pol = { capa: '', cerrado: false, bulge: false, puntos: [] };
-                else if (tipo === 'INSERT') ins = { capa: '', nombre: '', x: null, y: null, attrs: {} };
+                if (tipo === 'LWPOLYLINE') pol = { capa: '', cerrado: false, bulge: false, puntos: [], z: 0, normal: [0, 0, 1] };
+                else if (tipo === 'INSERT') ins = { capa: '', nombre: '', x: null, y: null, z: 0, normal: [0, 0, 1], attrs: {} };
                 else if (tipo === 'ATTRIB' && ins) attrib = { tag: null, valor: '' };
             }
             continue;
@@ -114,6 +147,8 @@ async function leerDxf(archivo) {
             if (codigo === '8') pol.capa = valor.trim();
             else if (codigo === '70') pol.cerrado = (parseInt(valor.trim(), 10) & 1) === 1;
             else if (codigo === '42') pol.bulge = true;
+            else if (codigo === '38') pol.z = parseFloat(valor);
+            else if (EJE_NORMAL[codigo] !== undefined) pol.normal[EJE_NORMAL[codigo]] = parseFloat(valor);
             else if (codigo === '10') pol.puntos.push([parseFloat(valor), NaN]);
             else if (codigo === '20') {
                 const ultimo = pol.puntos[pol.puntos.length - 1];
@@ -124,6 +159,8 @@ async function leerDxf(archivo) {
             else if (codigo === '2') ins.nombre = valor.trim();
             else if (codigo === '10' && ins.x === null) ins.x = parseFloat(valor);
             else if (codigo === '20' && ins.y === null) ins.y = parseFloat(valor);
+            else if (codigo === '30') ins.z = parseFloat(valor);
+            else if (EJE_NORMAL[codigo] !== undefined) ins.normal[EJE_NORMAL[codigo]] = parseFloat(valor);
         } else if (ent === 'ATTRIB' && attrib) {
             // Ojo al orden: en DXF el valor (1) viene ANTES del tag (2).
             if (codigo === '1') attrib.valor = valor;
@@ -131,7 +168,7 @@ async function leerDxf(archivo) {
         }
     }
     cerrarEntidad();
-    if (ins) bloques.push(ins);
+    cerrarBloque();
 
     return { poligonos, bloques };
 }
@@ -206,24 +243,57 @@ function clavesDelBloque(attrs) {
     // Una propiedad horizontal (bloque "parcela-merlo-VARIOS") NO los trae: el
     // polígono es la parcela ORIGINAL y adentro viven las unidades, cada una
     // con su padrón y su nomenclatura. Entonces:
-    //   - la nomenclatura del polígono se arma como la de la parcela madre,
-    //     con las seis cifras de unidad en cero (circ + secc + mza + parcela);
+    //   - la nomenclatura del polígono es la de la parcela madre: la de la
+    //     primera unidad con las seis cifras de unidad en cero. No se arma con
+    //     los atributos MANZANA y PARCELA-MERLO porque en decenas de bloques
+    //     están incompletos o no coinciden con la nomenclatura de las unidades;
     //   - el padrón se toma de la primera unidad, porque la parcela madre no
     //     tiene uno propio y sin padrón la parcela quedaría muda al clickearla.
     let nomencla = limpio(attrs.NOMENCLATURA);
-    if (!nomencla && unidades.length) {
-        const circ = limpio(attrs.CIRCUNSCRIPCION);
-        const secc = limpio(attrs.SECCION);
-        const mza = limpio(attrs.MANZANA);
-        const parc = limpio(attrs['PARCELA-MERLO']);
-        if (circ && secc && mza && parc) nomencla = circ + secc + mza + parc + '000000';
-        else if (unidades[0].nomencla && unidades[0].nomencla.length === 22) {
-            nomencla = unidades[0].nomencla.slice(0, 16) + '000000';
-        }
+    const primera = unidades.find((u) => u.nomencla);
+    if (!nomencla && primera && primera.nomencla.length > 6) {
+        nomencla = primera.nomencla.slice(0, -6) + '000000';
     }
     const padron = limpio(attrs.PADRON) || (unidades[0] ? unidades[0].padron : null);
 
     return { padron, nomencla, unidades: unidades.map(({ padron: p, nomencla: n }) => ({ padron: p, nomencla: n })) };
+}
+
+// El visor no lee las claves del polígono sino de un segundo archivo de puntos,
+// con estos nombres de campo (recortados a 10 caracteres, herencia del
+// shapefile). En una propiedad horizontal PADRON y NOMENCLATU no van: así es
+// como el visor sabe que tiene que mostrar la lista de unidades.
+function propiedadesDelPunto(attrs) {
+    const props = {};
+    const poner = (campo, tag) => {
+        const v = String(attrs[tag] == null ? '' : attrs[tag]).trim();
+        if (v) props[campo] = v;
+    };
+    poner('PARCELA', 'PARCELA');
+    poner('PADRON', 'PADRON');
+    poner('CIRCUNSCRI', 'CIRCUNSCRIPCION');
+    poner('SECCION', 'SECCION');
+    poner('MANZANA', 'MANZANA');
+    poner('PARCELA_ME', 'PARCELA-MERLO');
+    poner('NOMENCLATU', 'NOMENCLATURA');
+    poner('T_BIEN', 'T-BIEN');
+    poner('T_BIN', 'T-BIN');
+    for (const tag of Object.keys(attrs)) {
+        const m = /^(PADRON|NOMENCLATURA)-(\d+)$/.exec(tag);
+        if (!m) continue;
+        if (m[1] === 'PADRON') poner('PADRON_' + m[2], tag);
+        else poner(('NOMENCLATURA'.slice(0, 10 - m[2].length)) + m[2], tag);
+    }
+    return props;
+}
+
+function area(puntos) {
+    const [ox, oy] = puntos[0];
+    let a = 0;
+    for (let i = 0, j = puntos.length - 1; i < puntos.length; j = i++) {
+        a += (puntos[j][0] - ox) * (puntos[i][1] - oy) - (puntos[i][0] - ox) * (puntos[j][1] - oy);
+    }
+    return Math.abs(a / 2);
 }
 
 
@@ -244,19 +314,32 @@ function convertir(poligonos, bloques) {
     const LADO = 200; // metros
     const celdas = armarGrilla(poligonos, LADO);
     const asignados = poligonos.map(() => []);
+    const contenedores = [];
     let bloquesHuerfanos = 0;
 
     for (const b of conClave) {
-        const candidatos = celdas.get(Math.floor(b.x / LADO) + ':' + Math.floor(b.y / LADO));
-        if (!candidatos) { bloquesHuerfanos++; continue; }
-        let encontrado = false;
-        for (const i of candidatos) {
-            const p = poligonos[i];
-            const c = p.caja;
-            if (b.x < c.minx || b.x > c.maxx || b.y < c.miny || b.y > c.maxy) continue;
-            if (puntoEnPoligono(b.x, b.y, p.puntos)) { asignados[i].push(b); encontrado = true; break; }
+        const candidatos = celdas.get(Math.floor(b.x / LADO) + ':' + Math.floor(b.y / LADO)) || [];
+        const adentro = candidatos.filter((i) => {
+            const c = poligonos[i].caja;
+            return b.x >= c.minx && b.x <= c.maxx && b.y >= c.miny && b.y <= c.maxy &&
+                puntoEnPoligono(b.x, b.y, poligonos[i].puntos);
+        });
+        if (!adentro.length) { bloquesHuerfanos++; continue; }
+        // Si hay polígonos encimados, la clave es del más chico.
+        adentro.sort((i, j) => area(poligonos[i].puntos) - area(poligonos[j].puntos));
+        asignados[adentro[0]].push(b);
+        contenedores.push([b, adentro]);
+    }
+
+    // Un polígono encimado que quedó sin clave propia toma la que tiene adentro,
+    // que es lo que resuelve el visor al hacerle clic. Queda marcado.
+    const compartidos = new Set();
+    for (const [b, adentro] of contenedores) {
+        for (const i of adentro.slice(1)) {
+            if (asignados[i].length) continue;
+            asignados[i].push(b);
+            compartidos.add(i);
         }
-        if (!encontrado) bloquesHuerfanos++;
     }
 
     const features = [];
@@ -265,6 +348,7 @@ function convertir(poligonos, bloques) {
         bloques: bloques.length,
         bloquesConClave: conClave.length,
         bloquesHuerfanos,
+        encimados: compartidos.size,
         conUnaClave: 0, sinClave: 0, conVariasClaves: 0,
         abiertos: 0, conLadosCurvos: 0, fueraDeMerlo: 0, propiedadHorizontal: 0,
     };
@@ -297,9 +381,13 @@ function convertir(poligonos, bloques) {
             const c = bs[0].claves;
             props.NRO_RENTA = c.padron;
             props.NOMENCLA = c.nomencla;
+            props.PUNTOS = bs.map((b) => ({
+                c: aWGS84.forward([b.x, b.y]).map(r6), p: propiedadesDelPunto(b.attrs),
+            }));
             if (c.unidades.length) { informe.propiedadHorizontal++; props.UNIDADES = c.unidades; }
         }
         if (bs.length > 1) props.CLAVES_EXTRA = bs.length - 1;
+        if (compartidos.has(i)) props.ENCIMADO = true;
 
         features.push({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [anillo] } });
     });

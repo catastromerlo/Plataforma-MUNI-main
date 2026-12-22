@@ -52,6 +52,7 @@ async function main() {
     console.log(`  con una sola clave : ${informe.conUnaClave}`);
     console.log(`  sin ninguna clave  : ${informe.sinClave}`);
     console.log(`  con varias claves  : ${informe.conVariasClaves}`);
+    console.log(`  encimados con otro (comparten clave)     : ${informe.encimados}`);
     console.log(`  bloques que no cayeron en ningún polígono: ${informe.bloquesHuerfanos}`);
 
     console.log('\n--- CALIDAD ---');

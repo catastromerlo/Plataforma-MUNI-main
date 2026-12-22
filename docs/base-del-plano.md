@@ -121,13 +121,23 @@ node herramientas/importar-plano.js "C:\ruta\PlanoNuevo.json" --aplicar
 
 ---
 
+### Limitación conocida
+
+La comparación mira la forma. Si una parcela mantiene la forma pero le cambian
+el padrón o la nomenclatura, hoy figura como "sin cambios" y **el dato nuevo no
+se guarda**. Hay que resolverlo antes de usar la carga semanal.
+
+---
+
 ## Exportar el plano vigente
 
 Para comprobar que la base reproduce el archivo, o como fuente del GeoJSON del
 visor:
 
 ```bash
-node herramientas/importar-plano.js --exportar "C:\ruta\salida.json"
+node herramientas/importar-plano.js --exportar web/datos/Merlo2026Parcelas-V1.json web/datos/MerloPuntosNomeclaParcelasV2.json
 ```
 
-Devuelve un GeoJSON con la misma forma que el que usa el visor.
+Escribe los **dos** archivos que usa el visor: los polígonos y los puntos con
+las claves. **Pisa los que haya**: en producción, copiar antes los actuales. Los
+puntos solo salen si el plano se convirtió con `dxf-a-geojson.js`.

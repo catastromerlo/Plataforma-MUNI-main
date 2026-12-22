@@ -4,10 +4,10 @@ Catastro entrega el plano como un archivo de AutoCAD. El visor dibuja desde un
 GeoJSON. Esta herramienta hace ese pasaje, sin pasar por QGIS.
 
 ```bash
-node herramientas/dxf-a-geojson.js "C:\ruta\Plano.dxf" -o web/datos/PlanoNuevo.json
+node herramientas/dxf-a-geojson.js "C:\ruta\Plano.dxf" -o PlanoNuevo.json
 ```
 
-Tarda unos segundos. Un DXF de 240 MB da un GeoJSON de unos 5 MB.
+Tarda unos segundos. Un DXF de 240 MB da un GeoJSON de unos 9 MB.
 
 ---
 
@@ -25,8 +25,6 @@ sin abrir la ventana del programa.
 
 ## Qué busca adentro del DXF
 
-Esto es lo importante de entender, porque explica un error viejo del visor.
-
 La forma de la parcela y sus claves **son dos cosas separadas**:
 
 | Qué | Dónde está |
@@ -36,11 +34,15 @@ La forma de la parcela y sus claves **son dos cosas separadas**:
 
 Entonces, para saber qué padrón le toca a cada polígono, hay que cruzarlos.
 
-**La herramienta cruza por "el punto que cae adentro del polígono".** El método
-viejo cruzaba por "el punto más cercano", y el más cercano no siempre es el de
-adentro: en parcelas chicas o alargadas el punto del vecino queda más cerca que
-el propio. Eso dejaba parcelas con la nomenclatura equivocada, a veces
-intercambiada entre dos vecinas.
+**La herramienta cruza por "el punto que cae adentro del polígono"**, la misma
+regla que usa el visor al hacer clic. Si hay dos polígonos encimados, la clave
+va al más chico; el otro, si no tiene una propia, la comparte y queda marcado
+con `ENCIMADO`.
+
+Un detalle del formato: cientos de objetos del dibujo están guardados en un
+plano apenas inclinado, y sus coordenadas crudas no son las que se ven en
+pantalla. La herramienta las corrige (en DXF se llama OCS). Sin eso, unas 350
+parcelas pierden su clave.
 
 ### Propiedad horizontal
 
@@ -48,8 +50,8 @@ Un edificio de departamentos es **un solo polígono** con varias unidades
 adentro. Esos vienen en un bloque llamado `parcela-merlo-VARIOS`, que en lugar
 de un padrón trae `PADRON-1`, `PADRON-2`, y así, con su nomenclatura cada uno.
 
-La herramienta le pone al polígono la nomenclatura de la parcela madre (la que
-termina en seis ceros) y guarda la lista de unidades en la propiedad
+La herramienta le pone al polígono la nomenclatura de la parcela madre (la de
+la primera unidad, terminada en seis ceros) y guarda la lista de unidades en la propiedad
 `UNIDADES`, para que no se pierda ninguna.
 
 ---
@@ -60,13 +62,13 @@ Al terminar imprime qué encontró. Conviene leerlo antes de cargar el resultado
 
 ```
 --- CRUCE POLÍGONO <-> CLAVE ---
-  con una sola clave : 17073
-  sin ninguna clave  : 544
-  con varias claves  : 71
+  con una sola clave : 17522
+  sin ninguna clave  : 160
+  con varias claves  : 6
 ```
 
 - **Sin ninguna clave**: el polígono está dibujado pero no tiene ningún bloque
-  adentro con padrón. Se dibuja igual, pero al hacerle clic no trae nada. Salen
+  adentro con padrón. Se dibuja igual, pero no tiene datos propios. Salen
   listadas en el panel, en "Para revisar".
 - **Con varias claves**: hay más de un bloque adentro del mismo polígono. Se usa
   el primero y queda anotado en `CLAVES_EXTRA`.
@@ -75,14 +77,14 @@ Al terminar imprime qué encontró. Conviene leerlo antes de cargar el resultado
 --- CALIDAD ---
   sin cerrar (se cierran solos)        : 29
   con lados curvos (se aproximan rectos): 249
-  descartados por caer fuera de Merlo  : 14
+  descartados por caer fuera de Merlo  : 0
 ```
 
 - **Sin cerrar**: polígonos que en el DXF no cierran. Se cierran solos uniendo
   el último punto con el primero.
 - **Lados curvos**: el DXF puede traer lados con curvatura. Se aproximan como
   rectos, que es lo que ya hacía el plano anterior.
-- **Fuera de Merlo**: coordenadas imposibles, por ejemplo con el signo cambiado.
+- **Fuera de Merlo**: coordenadas imposibles.
   Se descartan para que no aparezca una parcela en medio del océano.
 
 ---
@@ -105,7 +107,7 @@ El GeoJSON que sale se carga en la base del plano desde el panel (`/admin`) o
 por terminal:
 
 ```bash
-node herramientas/importar-plano.js "web/datos/PlanoNuevo.json"
+node herramientas/importar-plano.js "PlanoNuevo.json"
 ```
 
 Eso primero simula y muestra qué cambiaría. Ver

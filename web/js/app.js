@@ -81,6 +81,40 @@
         });
 
         // ====================================================================
+        // MOVIMIENTO
+        // --------------------------------------------------------------------
+        // Las animaciones viven en app.css (sección MOVIMIENTO). Acá está lo
+        // que el CSS no puede hacer solo: esperar a que una ventana termine de
+        // salir y animar contenido que se reemplaza. Si el sistema operativo
+        // pide reducir el movimiento, todo pasa de golpe.
+        // ====================================================================
+        const REDUCIR_MOVIMIENTO = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const SALIDA_MS = 140; // igual que --mov-rapido
+        const salidas = new WeakMap();
+
+        function animar(el, cuadros, duracion) {
+            if (REDUCIR_MOVIMIENTO.matches || !el.animate) return null;
+            return el.animate(cuadros, { duration: duracion, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+        }
+
+        function mostrarVentana(ventana) {
+            clearTimeout(salidas.get(ventana));
+            ventana.classList.remove('hidden', 'saliendo');
+            ventana.classList.add('flex');
+        }
+
+        function ocultarVentana(ventana) {
+            if (ventana.classList.contains('hidden') || ventana.classList.contains('saliendo')) return;
+            const terminar = () => {
+                ventana.classList.add('hidden');
+                ventana.classList.remove('flex', 'saliendo');
+            };
+            if (REDUCIR_MOVIMIENTO.matches) return terminar();
+            ventana.classList.add('saliendo');
+            salidas.set(ventana, setTimeout(terminar, SALIDA_MS));
+        }
+
+        // ====================================================================
         // MAPAS BASE
         // --------------------------------------------------------------------
         // POR QUE NO SE USAN LOS SERVIDORES DE OPENSTREETMAP
@@ -329,7 +363,10 @@
             preferCanvas: true,
             zoomSnap: 0.25,          
             zoomDelta: 0.5,          
-            wheelPxPerZoomLevel: 120 
+            wheelPxPerZoomLevel: 120,
+            zoomAnimation: !REDUCIR_MOVIMIENTO.matches,
+            fadeAnimation: !REDUCIR_MOVIMIENTO.matches,
+            markerZoomAnimation: !REDUCIR_MOVIMIENTO.matches
         }).setView([-32.3435, -65.0112], 15);
         
         L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -727,6 +764,50 @@
             });
         }
 
+        // ====================================================================
+        // TRAZO DE LA PARCELA ELEGIDA
+        // --------------------------------------------------------------------
+        // Al elegir una parcela, su contorno se dibuja una vez, para que el ojo
+        // la encuentre después del salto del mapa. Va en un SVG propio con un
+        // único polígono: animarlo sobre el lienzo de las parcelas obligaría a
+        // redibujar el plano en cada cuadro.
+        // ====================================================================
+        let trazo = null;
+        let trazoPendiente = null;
+        let lienzoTrazo = null;
+
+        function quitarTrazo() {
+            if (trazoPendiente) { map.off('moveend', trazoPendiente); trazoPendiente = null; }
+            if (trazo) { trazo.remove(); trazo = null; }
+        }
+
+        function trazarContorno(capa) {
+            quitarTrazo();
+            if (!lienzoTrazo) {
+                map.createPane('trazo');
+                lienzoTrazo = L.svg({ pane: 'trazo' });
+            }
+            trazo = L.polygon(capa.getLatLngs(), {
+                renderer: lienzoTrazo, pane: 'trazo', interactive: false, fill: false, smoothFactor: 0,
+                color: ESTILO_SELECCION.color, weight: 7, className: 'trazo-parcela'
+            }).addTo(map);
+            const linea = trazo.getElement();
+            linea.setAttribute('pathLength', '1');
+            linea.addEventListener('animationend', (e) => { if (e.animationName === 'desaparece') quitarTrazo(); });
+        }
+
+        // Hay que llamarla ANTES de mover el mapa: si el encuadre no cambia,
+        // Leaflet avisa que terminó dentro de la misma llamada.
+        function trazarAlLlegar(capa) {
+            quitarTrazo();
+            if (REDUCIR_MOVIMIENTO.matches || !capa.getLatLngs) return;
+            trazoPendiente = () => {
+                trazoPendiente = null;
+                requestAnimationFrame(() => { if (selectedLayer === capa) trazarContorno(capa); });
+            };
+            map.once('moveend', trazoPendiente);
+        }
+
         // Recupera el punto exacto asociado al polígono haciendo un análisis topológico espacial
         function getPointInLayer(layer, features) {
             if (!features || features.length === 0) return null;
@@ -850,29 +931,34 @@
         function showModalLoading(title) {
             const modal = document.getElementById('parcel-modal');
             document.getElementById('modal-title').innerText = title || 'Cargando...';
-            document.getElementById('modal-geo-info').innerHTML = `
-                <div class="bg-blue-900 border border-blue-600/50 px-3 py-1.5 rounded-none font-semibold text-blue-200">SECCIÓN: <strong class="text-white font-black text-[11px]">-</strong></div>
-                <div class="bg-blue-900 border border-blue-600/50 px-3 py-1.5 rounded-none font-semibold text-blue-200">MANZANA: <strong class="text-white font-black text-[11px]">-</strong></div>
-                <div class="bg-blue-900 border border-blue-600/50 px-3 py-1.5 rounded-none font-semibold text-blue-200">PARCELA: <strong class="text-white font-black text-[11px]">-</strong></div>
-            `;
+            document.getElementById('modal-geo-info').innerHTML = ['SECCIÓN', 'MANZANA', 'PARCELA']
+                .map((nombre) => `<div class="chip-geo"><span>${nombre}</span><strong>…</strong></div>`).join('');
+            // La forma de la ficha que va a venir, para que al llegar los datos
+            // no salte todo de lugar.
+            const bloque = (campos) => `
+                <div class="bloque" aria-hidden="true">
+                    <div class="bloque-cab"></div>
+                    <div class="bloque-cuerpo">${campos}</div>
+                </div>`;
+            const campo = '<div class="campo"></div>';
+            const ancho = '<div class="campo campo-ancho"></div>';
             document.getElementById('modal-content').innerHTML = `
-                <div class="flex flex-col items-center justify-center h-48 text-slate-400">
-                    <div class="animate-spin rounded-full h-12 w-12 border-4 border-emerald-600 border-t-transparent mb-4"></div>
-                    <p class="text-xs font-bold uppercase tracking-widest pulse-loading">Consultando Base de Datos...</p>
+                <div class="espera">
+                    <p class="espera-aviso" role="status">Consultando la base de datos…</p>
+                    ${bloque(ancho + ancho)}
+                    ${bloque(ancho + campo.repeat(6))}
                 </div>
             `;
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            mostrarVentana(modal);
         }
 
         function closeModal() {
             cerrarMenuDocumentos();
-            const modal = document.getElementById('parcel-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            ocultarVentana(document.getElementById('parcel-modal'));
         }
 
         function deseleccionarParcela() {
+            quitarTrazo();
             limpiarResaltadoManzana();
             if (selectedLayer && selectedLayer.setStyle) {
                 try { selectedLayer.setStyle(ESTILO_BASE); } catch (e) { /* capa ya removida */ }
@@ -1080,6 +1166,7 @@
         const PROPORCION_MARCO_MAPA = 146 / 135;
 
         async function capturarMapaLimpio() {
+            quitarTrazo(); // que no salga en la plancheta
             const contenedor = document.getElementById('map');
             const aOcultar = contenedor.querySelectorAll(
                 '.leaflet-control-container, .leaflet-control-zoom, .leaflet-control-attribution'
@@ -2555,6 +2642,8 @@ ${p._DEMO ? `
             currentFeatureProps.PH_SIN_NOMENCLATURA = subSinNomenclatura && sinTitular;
 
             showModalData(currentFeatureProps);
+            animar(document.getElementById('modal-content'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 220);
+            trazarAlLlegar(l);
             // Encuadre con contexto: la parcela dentro de su manzana, con las
             // calles del entorno visibles (ver encuadrarParcela).
             encuadrarParcela(l, f);
@@ -2590,8 +2679,7 @@ ${p._DEMO ? `
             window.currentPHContext = { f, l, propsAdicionales };
 
             container.innerHTML = html;
-            phModal.classList.remove('hidden');
-            phModal.classList.add('flex');
+            mostrarVentana(phModal);
         }
 
         window.seleccionarPH = function(padronId, subparcela) {
@@ -2610,14 +2698,11 @@ ${p._DEMO ? `
         }
 
         function closePhModal() {
-            document.getElementById('ph-modal').classList.add('hidden');
-            document.getElementById('ph-modal').classList.remove('flex');
+            ocultarVentana(document.getElementById('ph-modal'));
         }
 
         function closeFilterModal() {
-            const modal = document.getElementById('filter-table-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            ocultarVentana(document.getElementById('filter-table-modal'));
         }
 
         function abrirModalResultados(titulo, data, columnaValor, configPintado, tipoFiltro, opciones = {}) {
@@ -2712,9 +2797,7 @@ ${p._DEMO ? `
                 }, 50);
             };
 
-            const modal = document.getElementById('filter-table-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            mostrarVentana(document.getElementById('filter-table-modal'));
         }
 
         /**
@@ -4564,6 +4647,7 @@ ${p._DEMO ? `
         };
         function pintarParaRevisar(casos) {
             for (const c of casos) {
+                if (c.lat == null) continue; // contorno sin superficie: no hay dónde marcarlo
                 L.circleMarker([c.lat, c.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#be185d', fillOpacity: 0.95 })
                     .bindTooltip(escaparHtml([CASOS_PARA_REVISAR[c.tipo] || c.tipo, c.nro_renta, c.detalle].filter(Boolean).join('. ')))
                     .on('click', (e) => { L.DomEvent.stopPropagation(e); abrirParcelaEn(c.lat, c.lng); })
@@ -4792,7 +4876,14 @@ ${p._DEMO ? `
                 renderDynamicLabels();
                 irAlLugarPedido();
 
-            } catch (err) { console.error("Error cargando datos catastrales:", err); }
+            } catch (err) {
+                console.error("Error cargando datos catastrales:", err);
+            } finally {
+                document.getElementById('map').classList.add('plano-listo');
+                const carga = document.getElementById('carga-plano');
+                carga.classList.add('listo');
+                setTimeout(() => carga.remove(), 300);
+            }
         }
 
         function toggleLayers() { document.getElementById('layers-drawer').classList.toggle('active'); }
@@ -4811,9 +4902,11 @@ ${p._DEMO ? `
             if(type === 'sat') map.addLayer(sat);
             if(type === 'topo') map.addLayer(topo);
 
-            document.getElementById('btn-osm').classList.toggle('active', type === 'osm');
-            document.getElementById('btn-sat').classList.toggle('active', type === 'sat');
-            document.getElementById('btn-topo').classList.toggle('active', type === 'topo');
+            for (const tipo of ['osm', 'sat', 'topo']) {
+                const boton = document.getElementById(`btn-${tipo}`);
+                boton.classList.toggle('active', tipo === type);
+                boton.setAttribute('aria-pressed', String(tipo === type));
+            }
         }
 
         function buscarPadron() {
@@ -4961,6 +5054,8 @@ ${p._DEMO ? `
                 const input = document.getElementById('search-input');
                 input.classList.add('ring-2', 'ring-red-500');
                 setTimeout(() => input.classList.remove('ring-2', 'ring-red-500'), 2000);
+                input.classList.add('no-esta');
+                input.addEventListener('animationend', () => input.classList.remove('no-esta'), { once: true });
                 avisar(`No se encontró "${escaparHtml(val)}" en el plano.`, { tipo: 'advertencia', duracion: 5000 });
             }
         }
@@ -5063,13 +5158,10 @@ ${p._DEMO ? `
         function toggleFilter(contentId, iconId) {
             const content = document.getElementById(contentId);
             const icon = document.getElementById(iconId);
-            if (content.classList.contains('hidden')) {
-                content.classList.remove('hidden');
-                icon.style.transform = 'rotate(180deg)'; 
-            } else {
-                content.classList.add('hidden');
-                icon.style.transform = 'rotate(0deg)';   
-            }
+            const abrir = content.classList.contains('hidden');
+            content.classList.toggle('hidden', !abrir);
+            icon.style.transform = abrir ? 'rotate(180deg)' : 'rotate(0deg)';
+            if (abrir) animar(content, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 220);
         }
 
         let moveTimer;

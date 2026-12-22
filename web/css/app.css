@@ -6,6 +6,12 @@
     --acento-300: 110 231 183; --acento-400: 52 211 153; --acento-500: 16 185 129;
     --acento-600: 5 150 105; --acento-700: 4 120 87; --acento-800: 6 95 70;
     --acento-900: 6 78 59; --acento-950: 2 44 34;
+
+    /* Movimiento: dos duraciones y una curva para toda la interfaz. Ver la
+       sección MOVIMIENTO al final de este archivo. */
+    --mov-rapido: 140ms;
+    --mov-medio: 220ms;
+    --curva: cubic-bezier(.2, .8, .2, 1);
 }
 
  /* --- ESTILOS GLOBALES --- */
@@ -52,18 +58,21 @@
 
         .map-type-btn {
             width: 50px; height: 50px; border-radius: 0px; cursor: pointer;
-            overflow: hidden; border: 2px solid transparent; transition: all 0.2s;
+            overflow: hidden; border: 2px solid transparent; transition: border-color var(--mov-rapido);
         }
-        .map-type-btn.active { border-color: #3b82f6; }
+        .map-type-btn.active { border-color: rgb(var(--acento-600)); }
 
         /* Panel lateral izquierdo deslizable (Drawer) para las capas */
         #layers-drawer { 
-            position: fixed; top: 64px; left: -320px; width: 320px; 
+            position: fixed; top: 64px; left: 0; width: 320px; 
             height: calc(100vh - 64px); background: white; z-index: 1500; 
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border-right: 1px solid #e2e8f0; 
+            /* Se corre con transform y no con left: así lo mueve la placa de
+               video y no se recalcula la página en cada cuadro. */
+            transform: translateX(-100%); visibility: hidden;
+            transition: transform var(--mov-medio) var(--curva), visibility 0s linear var(--mov-medio); border-right: 1px solid #e2e8f0; 
             box-shadow: 10px 0 15px -3px rgba(0,0,0,0.05);
         }
-        #layers-drawer.active { left: 0; }
+        #layers-drawer.active { transform: none; visibility: visible; transition: transform var(--mov-medio) var(--curva); }
 
         /* Estilos del control de capas inyectado por Leaflet */
         .custom-layer-control .leaflet-control-layers { 
@@ -389,7 +398,7 @@
 
 @media (min-width: 768px) {
     #parcel-modal { align-items: stretch !important; justify-content: flex-end !important; }
-    #parcel-modal .modal-dialog { max-width: 460px; height: 100%; animation: ficha-entra-derecha .18s ease-out; }
+    #parcel-modal .modal-dialog { max-width: 460px; height: 100%; animation: ficha-entra-derecha var(--mov-medio) var(--curva); }
     #parcel-modal .modal-content {
         max-height: none; height: 100%;
         border-width: 0 0 0 1px; box-shadow: -12px 0 30px rgba(15, 23, 42, .18);
@@ -398,7 +407,7 @@
 
 @media (max-width: 767px) {
     #parcel-modal { align-items: flex-end !important; justify-content: center !important; }
-    #parcel-modal .modal-dialog { max-width: 100%; animation: ficha-entra-abajo .2s ease-out; }
+    #parcel-modal .modal-dialog { max-width: 100%; animation: ficha-entra-abajo var(--mov-medio) var(--curva); }
     #parcel-modal .modal-content {
         max-height: 62vh; border-width: 1px 0 0 0;
         border-radius: 14px 14px 0 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .25);
@@ -468,7 +477,7 @@
 @keyframes aviso-entra { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 /* Con la ficha abierta, los avisos se corren a su izquierda. */
 @media (min-width: 768px) {
-    body:has(#parcel-modal.flex) #pila-avisos { right: 476px; }
+    body:has(#parcel-modal.flex:not(.saliendo)) #pila-avisos { right: 476px; }
 }
 @media (max-width: 767px) {
     #pila-avisos { top: 72px; right: 8px; left: 8px; width: auto; }
@@ -478,6 +487,8 @@
    CABECERA
    Línea fina de luz abajo en lugar de la franja de colores.
    ========================================================================== */
+.marca { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+.marca-lugar { display: block; font-size: 12.5px; line-height: 1.4; color: rgb(var(--acento-400)); }
 .cabecera { box-shadow: inset 0 -1px 0 rgb(var(--acento-800) / .9), 0 4px 14px rgba(2, 6, 23, .18) !important; }
 
 /* Menú de la cuenta: se abre al tocar el nombre de usuario */
@@ -489,6 +500,7 @@
 .usuario-flecha { font-size: 18px; transition: transform .15s; }
 #boton-usuario[aria-expanded="true"] .usuario-flecha { transform: rotate(180deg); }
 .usuario-lista {
+    transform-origin: top right; animation: despliega var(--mov-rapido) var(--curva);
     position: absolute; top: calc(100% + 10px); right: 0; z-index: 3000; width: 230px;
     background: #fff; color: #0f172a; border: 1px solid #e2e8f0; box-shadow: 0 12px 28px rgba(15, 23, 42, .2);
 }
@@ -506,6 +518,7 @@
 
 /* Sugerencias del buscador (ver iniciarBuscador en app.js) */
 .sugerencias {
+    animation: aparece var(--mov-rapido) ease-out;
     position: absolute; top: calc(100% + 6px); left: 0; z-index: 3000;
     width: max(100%, 280px); margin: 0; padding: 4px 0; list-style: none;
     background: #fff; color: #0f172a; border: 1px solid #e2e8f0;
@@ -675,6 +688,7 @@
 #parcel-modal .docs-menu-flecha { margin-left: auto; transition: transform .15s; }
 #parcel-modal .docs-menu > [aria-expanded="false"] .docs-menu-flecha { transform: rotate(180deg); }
 .docs-menu-lista {
+    transform-origin: bottom left; animation: despliega var(--mov-rapido) var(--curva);
     position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20; min-width: 100%; width: max-content; max-width: 320px;
     background: #fff; border: 1px solid rgb(var(--acento-200)); box-shadow: 0 10px 24px rgba(15, 23, 42, .18);
     display: flex; flex-direction: column;
@@ -701,3 +715,100 @@
 
 /* Escudo de la cabecera: PNG sin fondo, apoyado directo sobre el color */
 .escudo { width: 40px; height: 50px; object-fit: contain; }
+
+/* ==========================================================================
+   MOVIMIENTO
+   --------------------------------------------------------------------------
+   El visor corre en computadoras viejas donde redibujar el plano ya cuesta.
+   Por eso acá solo se animan opacity y transform, que resuelve la placa de
+   video sin tocar el lienzo del mapa. Nada de animar left, height, sombras ni
+   desenfoques sobre el mapa, ni de llamar a setStyle() en cada cuadro.
+   ========================================================================== */
+@keyframes aparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes desaparece { from { opacity: 1; } to { opacity: 0; } }
+@keyframes despliega { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes ventana-entra { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes ficha-sale-derecha { to { transform: translateX(24px); opacity: 0; } }
+@keyframes ficha-sale-abajo { to { transform: translateY(40px); opacity: 0; } }
+
+/* --- Carga del plano: línea bajo la cabecera y aviso; el plano aparece entero --- */
+.carga-plano { position: absolute; inset: 0 0 auto; z-index: 1200; pointer-events: none; transition: opacity var(--mov-medio); }
+.carga-plano.listo { opacity: 0; }
+.carga-plano-linea { height: 3px; overflow: hidden; background: rgb(var(--acento-600) / .18); }
+.carga-plano-linea::before {
+    content: ''; display: block; width: 35%; height: 100%; background: rgb(var(--acento-600));
+    will-change: transform; animation: recorre 1.3s ease-in-out infinite;
+}
+@keyframes recorre { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.carga-plano p {
+    width: max-content; margin: 14px auto 0; padding: 8px 14px; background: #fff; border: 1px solid #e2e8f0;
+    font-size: 13px; font-weight: 600; color: #334155; box-shadow: 0 4px 14px rgba(15, 23, 42, .12);
+}
+#map .leaflet-overlay-pane { opacity: 0; }
+#map.plano-listo .leaflet-overlay-pane { opacity: 1; transition: opacity 400ms ease-out; }
+
+/* --- Trazo: al elegir una parcela, su contorno se dibuja una vez --- */
+.leaflet-trazo-pane { z-index: 450; pointer-events: none; }
+.trazo-parcela {
+    stroke-dasharray: 1; stroke-dashoffset: 1;
+    animation: trazar 650ms cubic-bezier(.5, 0, .2, 1) forwards, desaparece 260ms ease-in 650ms forwards;
+}
+@keyframes trazar { to { stroke-dashoffset: 0; } }
+
+/* --- Ventanas: entran y salen --- */
+.saliendo { pointer-events: none !important; }
+.saliendo * { pointer-events: none !important; }
+#ph-modal, #filter-table-modal { animation: aparece var(--mov-rapido) ease-out; }
+#ph-modal > div, #filter-table-modal > div { animation: ventana-entra var(--mov-medio) var(--curva); }
+#ph-modal.saliendo, #filter-table-modal.saliendo { animation: desaparece var(--mov-rapido) ease-in forwards; }
+#parcel-modal.saliendo .modal-dialog { animation: ficha-sale-derecha var(--mov-rapido) ease-in forwards; }
+@media (max-width: 767px) { #parcel-modal.saliendo .modal-dialog { animation-name: ficha-sale-abajo; } }
+#loader { animation: aparece var(--mov-rapido) ease-out; }
+
+/* --- Ficha mientras se consulta la base: la forma de lo que va a venir ---
+   Arranca invisible 120 ms: si la base contesta enseguida, no parpadea. */
+.espera { animation: aparece var(--mov-medio) ease-out 120ms backwards; }
+.espera-aviso { margin: 0 0 12px; font-size: 13px; color: #64748b; }
+.espera .campo::before, .espera .campo::after { content: ''; display: block; background: #e2e8f0; animation: pulse 1.5s ease-in-out infinite; }
+.espera .campo::before { width: 38%; height: 7px; margin: 3px 0 8px; }
+.espera .campo::after { width: 72%; height: 12px; margin-bottom: 4px; }
+.espera .bloque-cab::before { content: ''; width: 110px; height: 10px; margin: 3px 0; background: #dbe2ea; }
+
+/* --- Controles del mapa: con la ficha abierta se corren a su izquierda --- */
+#map .leaflet-bar { border: 1px solid #e2e8f0; border-radius: 0; box-shadow: 0 4px 14px rgba(15, 23, 42, .14); }
+#map .leaflet-bar a { width: 34px; height: 34px; line-height: 34px; border-radius: 0; border-color: #e2e8f0; color: #334155; transition: background var(--mov-rapido), color var(--mov-rapido); }
+#map .leaflet-bar a:hover { background: rgb(var(--acento-50)); color: rgb(var(--acento-800)); }
+#map .leaflet-bar a.leaflet-disabled { background: #f8fafc; color: #cbd5e1; }
+.leaflet-bottom.leaflet-right, .pie-sistema { transition: transform var(--mov-medio) var(--curva), opacity var(--mov-rapido); }
+@media (min-width: 768px) {
+    body:has(#parcel-modal.flex:not(.saliendo)) .leaflet-bottom.leaflet-right,
+    body:has(#parcel-modal.flex:not(.saliendo)) .pie-sistema { transform: translateX(-460px); }
+}
+@media (max-width: 1240px) { body:has(#parcel-modal.flex:not(.saliendo)) .pie-sistema { opacity: 0; } }
+
+/* --- Respuesta al tocar --- */
+.map-type-btn img { transition: transform var(--mov-medio) var(--curva); }
+.map-type-btn:hover img { transform: scale(1.08); }
+.map-type-btn:focus-visible { outline: 2px solid rgb(var(--acento-500)); outline-offset: 2px; }
+.boton-primario, .boton-secundario, .boton-buscar, .print-action, .paleta, .map-type-btn, .opcion-chip, #ph-list-container button {
+    transition: background-color var(--mov-rapido), border-color var(--mov-rapido), color var(--mov-rapido), transform var(--mov-rapido);
+}
+.boton-primario:active:not(:disabled), .boton-secundario:active, .boton-buscar:active, #parcel-modal .print-action:active,
+.paleta:active, .map-type-btn:active, .opcion-chip:active, #ph-list-container button:active { transform: scale(.97); }
+.boton-buscar { padding: 8px 18px; font-size: 13px; font-weight: 700; color: #fff; background: rgb(var(--acento-600)); }
+.boton-buscar:hover { background: rgb(var(--acento-500)); }
+.boton-buscar:focus-visible { outline: 2px solid rgb(var(--acento-300)); outline-offset: 2px; }
+@media (max-width: 639px) { .boton-buscar { padding: 8px 12px; } }
+
+/* La búsqueda que no encontró nada */
+.no-esta { animation: no-esta 280ms ease-in-out; }
+@keyframes no-esta { 25% { transform: translateX(-5px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+
+/* Quien pidió menos movimiento en el sistema operativo ve los cambios de golpe */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+    }
+    .carga-plano-linea::before { width: 100%; animation: none; }
+}

@@ -49,8 +49,8 @@
                 <img src="img/escudoMerlo.png" alt="Escudo Villa de Merlo" class="escudo" onerror="this.style.visibility='hidden'">
             </div>
             <div class="hidden md:block border-l border-emerald-800 pl-4">
-                <h1 class="text-sm font-black uppercase tracking-tight leading-none">Catastro Digital</h1>
-                <span class="text-[10px] text-emerald-400 uppercase font-bold tracking-widest">Villa de Merlo</span>
+                <h1 class="marca">Catastro Digital</h1>
+                <span class="marca-lugar">Villa de Merlo</span>
             </div>
         </div>
         
@@ -58,7 +58,7 @@
         <div class="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <input id="search-input" inputmode="search" type="text" placeholder="Padrón o nomenclatura" aria-label="Buscar por padrón o nomenclatura" 
                 class="px-3 sm:px-4 py-2 rounded-none bg-emerald-900 border border-emerald-800 text-sm focus:outline-none w-full min-w-0 sm:w-48 focus:ring-2 focus:ring-emerald-500 transition-all">
-            <button onclick="buscarPadron()" class="shrink-0 bg-emerald-600 hover:bg-emerald-500 px-3 sm:px-5 py-2 rounded-none text-xs font-black uppercase transition-colors shadow-lg">Buscar</button>
+            <button onclick="buscarPadron()" class="shrink-0 boton-buscar">Buscar</button>
             <div class="shrink-0 border-l border-emerald-800 pl-1 sm:pl-3 flex items-center gap-1 sm:gap-2">
                 <button id="boton-apariencia" onclick="alternarApariencia()" title="Apariencia: colores y paletas" aria-label="Apariencia" aria-expanded="false" class="p-1.5 sm:p-2 hover:bg-emerald-800 rounded-none transition-colors">
                     <span class="material-icons">palette</span>
@@ -311,27 +311,34 @@
         <main class="flex-1 relative w-full">
             <div id="loader" class="loading-overlay" style="display:none">
                 <div class="animate-spin rounded-full h-10 w-10 border-4 border-emerald-600 border-t-transparent mb-2"></div>
-                <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Procesando Operación...</p>
+                <p class="text-sm font-semibold text-slate-600">Procesando…</p>
             </div>
             
+            <!-- Se ve mientras se bajan y dibujan los archivos del plano. Lo saca
+                 loadData() al terminar, haya salido bien o mal. -->
+            <div id="carga-plano" class="carga-plano" role="status">
+                <div class="carga-plano-linea"></div>
+                <p>Cargando el plano…</p>
+            </div>
+
             <div class="map-type-control">
                 <div class="flex flex-col items-center gap-1">
-                    <div id="btn-osm" class="map-type-btn active cursor-pointer" onclick="switchBaseLayer('osm')">
-                        <img src="img/Predeterminado.jpg" class="w-full h-full object-cover">
-                    </div>
-                    <span class="text-[10px] font-bold uppercase">Calle</span>
+                    <button type="button" id="btn-osm" class="map-type-btn active" onclick="switchBaseLayer('osm')" aria-pressed="true" aria-label="Calle">
+                        <img src="img/Predeterminado.jpg" alt="" class="w-full h-full object-cover">
+                    </button>
+                    <span class="text-xs font-semibold">Calle</span>
                 </div>
                 <div class="flex flex-col items-center gap-1">
-                    <div id="btn-sat" class="map-type-btn cursor-pointer" onclick="switchBaseLayer('sat')">
-                        <img src="img/Satelital.jpg" class="w-full h-full object-cover">
-                    </div>
-                    <span class="text-[10px] font-bold uppercase">Satélite</span>
+                    <button type="button" id="btn-sat" class="map-type-btn" onclick="switchBaseLayer('sat')" aria-pressed="false" aria-label="Satélite">
+                        <img src="img/Satelital.jpg" alt="" class="w-full h-full object-cover">
+                    </button>
+                    <span class="text-xs font-semibold">Satélite</span>
                 </div>
                 <div class="flex flex-col items-center gap-1">
-                    <div id="btn-topo" class="map-type-btn cursor-pointer" onclick="switchBaseLayer('topo')">
-                        <img src="img/Topo.jpg" class="w-full h-full object-cover">
-                    </div>
-                    <span class="text-[10px] font-bold uppercase">Topografía</span>
+                    <button type="button" id="btn-topo" class="map-type-btn" onclick="switchBaseLayer('topo')" aria-pressed="false" aria-label="Topografía">
+                        <img src="img/Topo.jpg" alt="" class="w-full h-full object-cover">
+                    </button>
+                    <span class="text-xs font-semibold">Topografía</span>
                 </div>
             </div>
 
@@ -342,7 +349,7 @@
                  del programa está corriendo esta computadora: sin eso, una
                  instalación vieja parece actualizada y los problemas ya
                  corregidos parecen seguir sin solución. -->
-            <div class="absolute bottom-4 right-12 z-[1000] bg-white/90 backdrop-blur-sm p-2 rounded-none border border-slate-200 text-[10px] font-mono text-slate-600 shadow-sm">
+            <div class="pie-sistema absolute bottom-4 right-12 z-[1000] bg-white/90 p-2 rounded-none border border-slate-200 text-[10px] font-mono text-slate-600 shadow-sm">
                 SISTEMA: POSGAR 98 / ARGENTINA ZONA 3 (MERLO) &nbsp;·&nbsp; VERSIÓN <strong>__VERSION__</strong>
             </div>
         </main>
@@ -357,7 +364,7 @@
          1. Ficha de parcela: se abre al hacer clic o al buscar un padron.
             Su contenido lo genera showModalData() en app.js.
          ================================================================== -->
-    <div id="parcel-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4000] hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 transition-opacity">
+    <div id="parcel-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4000] hidden items-center justify-center bg-slate-900/40 p-4 transition-opacity">
         <div class="modal-dialog modal-dialog-centered w-full max-w-2xl my-auto">
             <div class="modal-content bg-white rounded-none shadow-2xl flex flex-col max-h-[85vh] relative overflow-hidden border border-slate-200">
                 
@@ -377,7 +384,6 @@
                             <!-- Inyectado dinámicamente -->
                         </div>
                     </div>
-                    <span class="material-icons absolute -bottom-2 -right-2 text-6xl opacity-10 pointer-events-none">map</span>
                 </div>
 
                 <div id="modal-content" class="modal-body p-5 overflow-y-auto flex-1 bg-slate-50 modal-scroll space-y-4 text-sm">         
@@ -407,7 +413,7 @@
 
     <!-- 2. Propiedad horizontal: cuando una parcela tiene varias unidades,
             deja elegir cual consultar antes de abrir la ficha. -->
-    <div id="ph-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4500] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 transition-opacity">
+    <div id="ph-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4500] hidden items-center justify-center bg-slate-900/60 p-4 transition-opacity">
         <div class="bg-white rounded-none shadow-2xl flex flex-col w-full max-w-lg border border-slate-200">
             <div class="bg-emerald-800 p-4 text-white flex justify-between items-center border-b border-emerald-900">
                 <h2 class="text-base font-black uppercase tracking-widest flex items-center gap-2">
@@ -428,7 +434,7 @@
 
     <!-- 3. Resultados de filtros: lista en tabla lo que devuelven las
             busquedas por superficie o por estado de edificacion. -->
-    <div id="filter-table-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4000] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 transition-opacity">
+    <div id="filter-table-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4000] hidden items-center justify-center bg-slate-900/60 p-4 transition-opacity">
         <div class="modal-dialog modal-dialog-centered w-full max-w-3xl my-auto">
             <div class="modal-content bg-white rounded-none shadow-2xl flex flex-col max-h-[85vh] relative overflow-hidden border border-slate-200">
                 <!-- Modal Header -->

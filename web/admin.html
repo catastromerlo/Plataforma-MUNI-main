@@ -24,6 +24,20 @@
   .material-icons{font-size:20px;flex:0 0 auto}
   .hide{display:none!important}
 
+  /* Movimiento: responde a lo que se toca o avisa que algo cambió. Solo
+     opacity y transform, y nada si el sistema pide reducir el movimiento. */
+  button,.btn,.drop,.barra a,tbody tr,input{transition:background-color .14s,border-color .14s,color .14s,box-shadow .14s,transform .14s}
+  .btn:active:not(:disabled),.filtros button:active,.resp button:active:not(:disabled){transform:scale(.97)}
+  section,.gate{animation:aparece .2s ease-out}
+  #resultado,#aplicado,.err,#historia>*,.publicar,.alerta{animation:entra .24s cubic-bezier(.2,.8,.2,1)}
+  .gate .caja{animation:entra .42s cubic-bezier(.2,.8,.2,1)}
+  @keyframes aparece{from{opacity:0}}
+  @keyframes entra{from{opacity:0;transform:translateY(8px)}}
+  @keyframes marca{from{opacity:0;transform:scale(.4)}60%{opacity:1;transform:scale(1.18)}}
+  @keyframes recorre{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+  @keyframes no-entra{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+  .no-entra{animation:no-entra .3s ease-in-out}
+
   /* Estructura */
   .app{display:grid;grid-template:64px minmax(0,1fr) / 248px minmax(0,1fr);height:100vh}
   .barra{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 24px;background:var(--noche);color:#fff}
@@ -70,7 +84,8 @@
   .paso{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 14px;padding:22px 24px}
   .paso + .paso{border-top:1px solid var(--linea)}
   .paso>.n{width:30px;height:30px;display:grid;place-items:center;border:2px solid var(--verde);border-radius:50%;color:var(--verde);font-weight:800;font-size:13px}
-  .paso.hecho>.n{background:var(--verde);color:#fff}
+  .paso.hecho>.n{background:var(--verde);color:#fff;font-size:0}
+  .paso.hecho>.n::before{content:"check";font:18px/1 "Material Icons";font-feature-settings:"liga";animation:marca .32s ease-out}
   .paso.espera>.n{border-color:#b6c3be;color:var(--gris)}
   .paso h2{line-height:30px}
   .paso .nota{margin-bottom:14px}
@@ -78,7 +93,9 @@
   .drop{display:flex;align-items:center;justify-content:center;gap:16px;width:100%;min-height:128px;padding:20px;border:2px dashed #a9b8b2;background:var(--papel);text-align:left}
   .drop:hover,.drop.encima{border-color:var(--verde);background:var(--velo)}
   .drop.hay{border-style:solid;border-width:1px;border-color:var(--verde);background:var(--velo);min-height:76px;justify-content:flex-start}
-  .drop .material-icons{font-size:34px;color:var(--verde)}
+  .drop .material-icons{font-size:34px;color:var(--verde);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+  .drop:not(.hay):hover .material-icons{transform:translateY(-3px)}
+  .drop.encima .material-icons{transform:translateY(-6px) scale(1.12)}
   .drop b{display:block;font-size:15px;overflow-wrap:anywhere}
   .drop small{font-size:13px;color:var(--gris)}
 
@@ -109,7 +126,9 @@
   code{font:12.5px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 
   .avance{margin-top:14px}
-  progress{width:100%;height:10px;accent-color:var(--verde)}
+  .riel{height:6px;overflow:hidden;background:#d8e6e0}
+  .riel i{display:block;height:100%;background:var(--verde);transform-origin:left;transform:scaleX(0);transition:transform .2s linear}
+  .riel.sin-medida i{width:35%;transform:none;transition:none;animation:recorre 1.3s ease-in-out infinite}
   .avance .nota{margin:6px 0 0}
   .alerta{margin:0 0 18px;padding:14px 16px;border-left:3px solid var(--cambio);background:#fffbeb}
   .alerta p{margin-bottom:8px}
@@ -148,6 +167,7 @@
   /* Buscar parcela */
   .buscar{display:flex;gap:10px;padding:20px 24px}
   .buscar input,.gate input{min-width:0;padding:10px 13px;border:1px solid #a9b8b2;background:#fff}
+  .buscar input:focus,.gate input:focus,.alerta input:focus{outline:none;border-color:var(--verde);box-shadow:0 0 0 3px #0478572e}
   .buscar input{flex:0 1 340px}
   #historia:not(:empty){padding:20px 24px;border-top:1px solid var(--linea)}
   .estadop{display:inline-block;margin-left:8px;padding:2px 9px;background:#e6ebe9;font-size:12px;font-weight:700}
@@ -170,6 +190,10 @@
   .gate .err{margin:0}
   .gate form>a{justify-self:center;font-size:13px}
 
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+    .riel.sin-medida i{width:100%;animation:none}
+  }
   @media (max-width:1080px){ .carga{grid-template-columns:minmax(0,1fr)} .carga .datos{display:grid;grid-template-columns:repeat(3,1fr)} }
   @media (max-width:760px){
     .app{grid-template:60px auto minmax(0,1fr) / minmax(0,1fr)}
@@ -233,7 +257,7 @@
                 <span><b id="dropTxt">Elegir el DXF</b><small id="dropNota">También podés arrastrarlo hasta acá</small></span>
               </button>
               <div class="avance hide" id="avance" role="status">
-                <progress id="avanceBarra" max="100"></progress>
+                <div class="riel" id="avanceBarra" role="progressbar" aria-label="Avance de la carga" aria-valuemin="0" aria-valuemax="100"><i></i></div>
                 <p class="nota" id="avanceTxt"></p>
               </div>
               <div class="err hide" id="errCarga" role="alert"></div>
@@ -351,6 +375,6 @@
   </div>
 </div>
 
-<script src="js/admin.js?v=4"></script>
+<script src="js/admin.js?v=5"></script>
 </body>
 </html>

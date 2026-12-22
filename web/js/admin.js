@@ -60,6 +60,7 @@
       entrar();
     } catch (e) {
       err.textContent = e.message; err.classList.remove('hide');
+      $('formClave').classList.add('no-entra');
       $('clave').select();
     }
   }
@@ -106,7 +107,11 @@
 
   function avance(texto, porcentaje) {
     $('avanceTxt').textContent = texto;
-    if (porcentaje == null) $('avanceBarra').removeAttribute('value'); else $('avanceBarra').value = porcentaje;
+    const riel = $('avanceBarra');
+    riel.classList.toggle('sin-medida', porcentaje == null);
+    if (porcentaje == null) { riel.removeAttribute('aria-valuenow'); riel.firstElementChild.style.transform = ''; return; }
+    riel.setAttribute('aria-valuenow', Math.round(porcentaje));
+    riel.firstElementChild.style.transform = 'scaleX(' + porcentaje / 100 + ')';
   }
 
   function trabajando(si) {
@@ -219,8 +224,7 @@
     mostrar('esperaResultado', false);
     mostrar('resultado', true);
     marcarPaso(1, 'hecho'); marcarPaso(2, '');
-    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $('paso2').scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'nearest' });
+    $('paso2').scrollIntoView({ behavior: quieto() ? 'auto' : 'smooth', block: 'nearest' });
   }
 
   $('btnAplicar').addEventListener('click', async () => {
@@ -296,7 +300,7 @@
     $('tbRevisar').innerHTML = filas.length ? filas.map((c) =>
       '<tr><td>' + esc(c.nro_renta || 'Sin padrón') + '</td><td>' + esc(c.nomencla || 'Sin dato') + '<small>' + fmt(c.area_m2) + ' m²</small></td>' +
       '<td class="que">' + esc(TIPOS[c.tipo] || c.tipo) + (c.detalle ? '<small>' + esc(c.detalle) + '</small>' : '') + '</td>' +
-      '<td><a href="/?ver=' + c.lat.toFixed(7) + ',' + c.lng.toFixed(7) + '" target="visor">Ver en el mapa</a></td>' +
+      '<td>' + (c.lat == null ? 'Sin ubicación' : '<a href="/?ver=' + c.lat.toFixed(7) + ',' + c.lng.toFixed(7) + '" target="visor">Ver en el mapa</a>') + '</td>' +
       '<td><div class="resp" data-i="' + casos.indexOf(c) + '">' +
       '<button type="button" data-e="bien" class="' + (c.estado === 'bien' ? 'si' : '') + '" aria-pressed="' + (c.estado === 'bien') + '">Está bien</button>' +
       '<button type="button" data-e="corregir" class="' + (c.estado === 'corregir' ? 'no' : '') + '" aria-pressed="' + (c.estado === 'corregir') + '">Corregir</button></div>' +
@@ -319,6 +323,11 @@
       await api('/api/admin/plano/revisar', { method: 'POST', body: JSON.stringify({ huella: c.huella, tipo: c.tipo, estado: nuevo }) });
       casos.filter((x) => x.huella === c.huella && x.tipo === c.tipo).forEach((x) => { x.estado = nuevo; x.usuario = nuevo ? usuario : ''; });
       error('errRevisar');
+      // Si la fila se va de la lista, se la ve salir antes de volver a pintarla.
+      if (nuevo && $('soloPendientes').checked && !quieto()) {
+        b.classList.add(nuevo === 'bien' ? 'si' : 'no');
+        await b.closest('tr').animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(16px)' }], { duration: 220, delay: 120, easing: 'ease-in', fill: 'forwards' }).finished;
+      }
       pintarRevisar();
     } catch (err) { b.disabled = false; error('errRevisar', err.message); }
   });
@@ -383,11 +392,13 @@
   });
 
   // -------- util ------------------------------------------------------------
+  function quieto() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function celda(n, clase) { return '<td class="n' + (n && clase ? ' ' + clase : '') + '">' + fmt(n) + '</td>'; }
   function fechaDe(iso) { if (!iso) return '—'; const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleDateString('es-AR'); }
   function errTabla(id, cols, e) { $(id).innerHTML = '<tr><td colspan="' + cols + '"><div class="err">' + esc(e.message) + '</div></td></tr>'; }
 
+  $('formClave').addEventListener('animationend', (e) => { if (e.target === e.currentTarget) e.target.classList.remove('no-entra'); });
   $('formClave').addEventListener('submit', (e) => { e.preventDefault(); login(); });
   $('salir').addEventListener('click', async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} location.reload(); });
 

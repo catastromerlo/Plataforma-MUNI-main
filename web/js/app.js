@@ -1021,6 +1021,23 @@
                 ? `Titulares <span class="contador">${listaTitulares.length}</span>`
                 : 'Titular';
 
+            // Solo si el servidor usa la copia diaria de Renta: de cuándo son
+            // los datos. Consultando en vivo, _COPIA no viene.
+            const avisoCopia = ({ _COPIA: copia, _DEMO: esPrueba }) => {
+                if (!copia || esPrueba) return '';
+                const cuando = new Date(copia.fecha).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+                if (!copia.atrasada) return `<p class="fecha-copia">Datos de Renta copiados el ${cuando}</p>`;
+                return `
+                    <div class="aviso-demo">
+                        <span class="material-icons">history</span>
+                        <div>
+                            <strong>Datos atrasados</strong>
+                            <span>La última copia de Renta es del ${cuando}. Antes de emitir un documento, confirmar los datos en Renta.</span>
+                        </div>
+                    </div>
+                `;
+            };
+
             const contenedorFicha = document.getElementById('modal-content');
             // Al abrir otra parcela el contenido se reemplaza pero el scroll se
             // queda donde estaba, así que la ficha nueva aparecía empezada por
@@ -1037,6 +1054,8 @@
                         </div>
                     </div>
                 ` : '') +
+
+                avisoCopia(props) +
 
                 bloque('person', tituloTitulares, htmlTitulares) +
 

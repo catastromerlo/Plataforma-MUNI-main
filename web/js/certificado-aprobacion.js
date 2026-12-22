@@ -14,6 +14,10 @@
     // (21/12/2026) que vaya en el repositorio aunque sea público.
     const FIRMA = 'img/documentos/firma-catastro.png';
     let firmaPng = null;
+    // Con datos inventados (MODO_DEMO) el certificado sale sin firma y con la
+    // leyenda PRUEBA, para que nadie pueda confundirlo con uno válido.
+    let esPrueba = false;
+    const LEYENDA_PRUEBA = 'PRUEBA - DATOS INVENTADOS - SIN VALIDEZ';
 
     // Imagen de la firma tal como estaba en el modelo oficial: misma posición
     // y tamaño. Va en el lugar del marcador FIRMA de la plantilla.
@@ -99,10 +103,11 @@
             const { nombres, documentos } = titulares(datos);
             poner('propietario', nombres.join(' y '));
             poner('dni', documentos.join(' / '));
-            const prueba = r.headers.get('X-Datos-De-Prueba') === 'true';
-            avisar(prueba
+            esPrueba = r.headers.get('X-Datos-De-Prueba') === 'true';
+            document.body.classList.toggle('es-prueba', esPrueba);
+            avisar(esPrueba
                 ? 'DATOS DE PRUEBA: no hay conexión con la base. No usar este certificado.'
-                : `Padrón ${padron}. Revisá los datos y completá los que faltan.`, prueba);
+                : `Padrón ${padron}. Revisá los datos y completá los que faltan.`, esPrueba);
         } catch (err) {
             avisar('No se pudieron traer los titulares de la base. Completalos a mano.', true);
         }
@@ -170,7 +175,10 @@
             const pPr = (original.match(/<w:pPr>[\s\S]*?<\/w:pPr>/) || [''])[0];
             const apertura = original.match(/^<w:p[^>]*>/)[0];
             const nuevo = apertura + pPr + partesDelParrafo().map(([t, b]) => corrida(t, b)).join('') + '</w:p>';
-            zip.file('word/document.xml', doc.replace(original, nuevo));
+            const leyenda = esPrueba
+                ? `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val="C00000"/><w:sz w:val="28"/></w:rPr><w:t>${xml(LEYENDA_PRUEBA)}</w:t></w:r></w:p>`
+                : '';
+            zip.file('word/document.xml', doc.replace(original, () => leyenda + nuevo));
 
             if (firmaPng) {
                 const conFirma = (await zip.file('word/document.xml').async('string'))
@@ -196,7 +204,7 @@
             const padron = campos.padron.value.trim() || 'sin-padron';
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `Certificado de aprobacion 13-${padron}.docx`;
+            a.download = `${esPrueba ? 'PRUEBA ' : ''}Certificado de aprobacion 13-${padron}.docx`;
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -208,7 +216,7 @@
         }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
         Object.values(campos).forEach((el) => {
             ajustarAncho(el);
             el.addEventListener('input', () => { el.classList.remove('auto'); ajustarAncho(el); });
@@ -230,7 +238,11 @@
         document.getElementById('imprimir').addEventListener('click', () => window.print());
         document.getElementById('word').addEventListener('click', descargarWord);
         document.getElementById('cerrar').addEventListener('click', () => window.close());
-        cargar();
-        cargarFirma();
+        const botones = [document.getElementById('imprimir'), document.getElementById('word')];
+        botones.forEach((b) => { b.disabled = true; });
+        // La firma se carga recién cuando se sabe si los datos son reales.
+        await cargar();
+        if (!esPrueba) await cargarFirma();
+        botones.forEach((b) => { b.disabled = false; });
     });
 })();

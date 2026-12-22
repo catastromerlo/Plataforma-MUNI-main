@@ -97,21 +97,44 @@
             return el.animate(cuadros, { duration: duracion, easing: 'cubic-bezier(.2, .8, .2, 1)' });
         }
 
+        // Sirven para las dos clases de ventana del visor: las que se muestran
+        // con clases (ficha, PH, resultados) y las <dialog> (tablero, atajos).
+        const esDialogo = (ventana) => ventana instanceof HTMLDialogElement;
+
         function mostrarVentana(ventana) {
             clearTimeout(salidas.get(ventana));
+            if (esDialogo(ventana)) {
+                ventana.classList.remove('saliendo');
+                if (!ventana.open) ventana.showModal();
+                return;
+            }
             ventana.classList.remove('hidden', 'saliendo');
             ventana.classList.add('flex');
         }
 
         function ocultarVentana(ventana) {
-            if (ventana.classList.contains('hidden') || ventana.classList.contains('saliendo')) return;
+            const cerrada = esDialogo(ventana) ? !ventana.open : ventana.classList.contains('hidden');
+            if (cerrada || ventana.classList.contains('saliendo')) return;
             const terminar = () => {
+                if (esDialogo(ventana)) {
+                    ventana.close();
+                    ventana.classList.remove('saliendo');
+                    return;
+                }
                 ventana.classList.add('hidden');
                 ventana.classList.remove('flex', 'saliendo');
             };
             if (REDUCIR_MOVIMIENTO.matches) return terminar();
             ventana.classList.add('saliendo');
             salidas.set(ventana, setTimeout(terminar, SALIDA_MS));
+        }
+
+        // Esc y el botón de cerrar de los <dialog> los cierra el navegador de
+        // golpe: se desvían para que también se los vea salir.
+        for (const dialogo of document.querySelectorAll('dialog.ventana')) {
+            const salir = (e) => { e.preventDefault(); ocultarVentana(dialogo); };
+            dialogo.addEventListener('cancel', salir);
+            dialogo.querySelector('form[method="dialog"]').addEventListener('submit', salir);
         }
 
         // ====================================================================
@@ -2560,6 +2583,9 @@ ${p._DEMO ? `
                 nomenclaturaId = `${sec}${manz}${parc}000000`;
             }
 
+            // Hasta que lleguen los datos, que no se pueda imprimir ni compartir
+            // con los de la parcela anterior.
+            currentFeatureProps = null;
             showModalLoading(padronId || nomenclaturaId);
 
             let datosSQL = {};
@@ -4656,12 +4682,22 @@ ${p._DEMO ? `
         }
 
         // "/?ver=lat,lng": lo usa el panel para mostrar una parcela puntual.
+        // "&padron=" lo agrega "Copiar enlace": elige bien si hay parcelas
+        // encimadas, abre la unidad justa en una PH y encuentra la parcela
+        // aunque un plano nuevo la haya corrido de lugar.
         function irAlLugarPedido() {
-            const m = /^(-?\d+\.?\d*),(-?\d+\.?\d*)$/.exec(new URLSearchParams(location.search).get('ver') || '');
+            const pedido = new URLSearchParams(location.search);
+            const m = /^(-?\d+\.?\d*),(-?\d+\.?\d*)$/.exec(pedido.get('ver') || '');
             if (!m) return;
             const lugar = [Number(m[1]), Number(m[2])];
             map.setView(lugar, 19);
-            abrirParcelaEn(...lugar);
+            const padron = (pedido.get('padron') || '').trim();
+            const delPadron = indicePadrones.get(normalizarPadron(padron)) || [];
+            const parcela = delPadron.find((l) => contienePunto(l, ...lugar)) || delPadron[0];
+            window._searchedPadron = padron || null;
+            const abierta = parcela ? parcela.fire('click') : abrirParcelaEn(...lugar);
+            window._searchedPadron = null;
+            if (!abierta) avisar('En el plano actual no hay ninguna parcela en el lugar de ese enlace.', { tipo: 'advertencia', duracion: 10000 });
         }
 
         async function loadData() {

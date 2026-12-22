@@ -33,7 +33,7 @@ const path = require('path');
 const RAIZ = path.join(__dirname, '..');
 const ORIGINAL = path.join(RAIZ, 'docs', 'Index-monolitico-original.html.bak');
 const HTML = path.join(RAIZ, 'web', 'index.html');
-const JS = path.join(RAIZ, 'web', 'js', 'app.js');
+const JS = ['app.js', 'herramientas.js', 'tablero.js'].map((f) => path.join(RAIZ, 'web', 'js', f));
 const SERVIDOR = path.join(RAIZ, 'servidor', 'server.js');
 
 /**
@@ -67,7 +67,11 @@ const CAPACIDADES = [
     ['Capa Hidrografía',             'Arroyos.json'],
     ['Capa Manzanas',                'MerloPuntosNomeclaManzanas'],
     ['Capa Parcelas',                'Merlo2026Parcelas-V1'],
-    ['Punto en polígono',            'isPointInPolygon']
+    ['Punto en polígono',            'isPointInPolygon'],
+    ['Medir en el mapa',             'alternarMedicion'],
+    ['Copiar enlace de la parcela',  'copiarEnlaceDeParcela'],
+    ['Google Maps y Street View',    'abrirEnGoogle'],
+    ['Tablero de números',           'abrirTablero']
 ];
 
 /** Endpoints del visor que deben seguir disponibles. */
@@ -80,7 +84,8 @@ const ENDPOINTS = [
     'api/informe/superficies',
     'api/informe/distribucion-zonas',
     'api/informe/mapa-superficies',
-    'api/informe/estados-edificacion'
+    'api/informe/estados-edificacion',
+    'api/tablero'
 ];
 
 function leer(ruta) {
@@ -93,7 +98,8 @@ function main() {
     console.log('  ============================================================\n');
 
     const html = leer(HTML);
-    const js = leer(JS);
+    const partes = JS.map(leer);
+    const js = partes.every(Boolean) ? partes.join('\n') : null;
     const servidor = leer(SERVIDOR);
 
     if (!html || !js || !servidor) {

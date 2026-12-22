@@ -109,7 +109,7 @@
                     entro = true;
                     // Se va mientras carga la página que sigue: no demora la entrada.
                     document.querySelector('.tarjeta').classList.add('adentro');
-                    window.location.replace(datos.debeCambiar ? '/cambiar-clave' : '/');
+                    window.location.replace(datos.debeCambiar ? '/cambiar-clave' : '/' + window.location.search);
                     return;
                 }
                 const datos = await r.json().catch(() => ({}));

@@ -34,6 +34,7 @@
          numero para que ningun navegador siga usando la copia vieja.
          ================================================================== -->
     <link rel="stylesheet" href="css/app.css?v=22">
+    <link rel="stylesheet" href="css/herramientas.css?v=1">
 </head>
 <body class="bg-slate-50 flex flex-col">
 
@@ -72,6 +73,7 @@
                     <div id="menu-usuario" class="usuario-lista" hidden>
                         <p class="usuario-sesion">Sesión de <strong id="menu-usuario-nombre"></strong></p>
                         <a href="/admin" id="menu-panel" hidden><span class="material-icons" aria-hidden="true">edit_location_alt</span>Panel de administración</a>
+                        <button type="button" class="solo-teclado" onclick="alternarAtajos()"><span class="material-icons" aria-hidden="true">keyboard</span>Atajos de teclado</button>
                         <a href="/cambiar-clave"><span class="material-icons" aria-hidden="true">key</span>Cambiar contraseña</a>
                         <button type="button" onclick="cerrarSesion()"><span class="material-icons" aria-hidden="true">logout</span>Cerrar sesión</button>
                     </div>
@@ -111,6 +113,14 @@
                 <!-- SISTEMA MODULAR DE FILTROS DESPLEGABLES -->
                 <div class="flex-shrink-0">
                     <span class="cajon-seccion">Herramientas</span>
+
+                <div class="acordeon">
+                    <button type="button" onclick="abrirTablero()" class="acordeon-cab">
+                        <span class="acordeon-icono material-icons" aria-hidden="true">bar_chart</span>
+                        <span class="acordeon-texto"><span class="acordeon-titulo">Tablero de números</span><span class="acordeon-detalle">Parcelas, baldíos y comercios</span></span>
+                        <span class="acordeon-flecha material-icons" aria-hidden="true">chevron_right</span>
+                    </button>
+                </div>
                     
                 <!-- ==============================================================
                      BÚSQUEDA POR FILTROS COMBINADOS
@@ -343,6 +353,28 @@
             </div>
 
             <div id="map"></div>
+
+            <!-- Medir distancia y superficie (js/herramientas.js) -->
+            <button type="button" id="boton-medir" class="boton-medir" onclick="alternarMedicion()" title="Medir distancia o superficie (tecla M)" aria-label="Medir" aria-pressed="false">
+                <span class="material-icons" aria-hidden="true">straighten</span><span>Medir</span>
+            </button>
+            <section id="panel-medir" class="panel-medir" aria-label="Medir en el mapa" hidden>
+                <header><strong>Medir</strong>
+                    <button type="button" onclick="alternarMedicion(false)" aria-label="Cerrar medición" title="Cerrar (Esc)"><span class="material-icons" aria-hidden="true">close</span></button>
+                </header>
+                <div class="medir-modos">
+                    <label><input type="radio" name="medir-modo" class="sr-only peer" onchange="elegirModoDeMedicion('distancia')" checked><span class="opcion-chip">Distancia</span></label>
+                    <label><input type="radio" name="medir-modo" class="sr-only peer" onchange="elegirModoDeMedicion('superficie')"><span class="opcion-chip">Superficie</span></label>
+                </div>
+                <div aria-live="polite"><strong id="medir-total"></strong><span id="medir-detalle"></span></div>
+                <p id="medir-ayuda"></p>
+                <label class="medir-enganche"><input type="checkbox" id="medir-enganche" checked>Pegarse a las esquinas de las parcelas</label>
+                <div class="medir-botones">
+                    <button type="button" id="medir-deshacer" class="boton-secundario" onclick="deshacerMedicion()">Deshacer</button>
+                    <button type="button" id="medir-borrar" class="boton-secundario" onclick="borrarMedicion()">Borrar</button>
+                </div>
+                <p class="medir-nota">Medida sobre el dibujo. No reemplaza a una mensura.</p>
+            </section>
             
             <!-- __VERSION__ lo reemplaza el servidor al entregar esta página.
                  Está a la vista para poder saber, de un vistazo, qué versión
@@ -384,6 +416,12 @@
                             <!-- Inyectado dinámicamente -->
                         </div>
                     </div>
+                </div>
+
+                <div class="ficha-acciones">
+                    <button type="button" onclick="copiarEnlaceDeParcela()" title="Copiar un enlace que abre esta parcela"><span class="material-icons" aria-hidden="true">link</span>Copiar enlace</button>
+                    <button type="button" onclick="abrirEnGoogle('mapa')" title="Ver el lugar en Google Maps"><span class="material-icons" aria-hidden="true">map</span>Google Maps</button>
+                    <button type="button" onclick="abrirEnGoogle('calle')" title="Ver la calle en Street View"><span class="material-icons" aria-hidden="true">streetview</span>Street View</button>
                 </div>
 
                 <div id="modal-content" class="modal-body p-5 overflow-y-auto flex-1 bg-slate-50 modal-scroll space-y-4 text-sm">         
@@ -478,9 +516,43 @@
     </div>
 
 
+    <!-- 4. Tablero de números (js/tablero.js) -->
+    <dialog id="tablero" class="ventana ventana-tablero" data-html2canvas-ignore="true" aria-labelledby="tablero-titulo">
+        <header>
+            <div><h2 id="tablero-titulo">Tablero de números</h2><p id="tablero-fecha"></p></div>
+            <button type="button" onclick="imprimirTablero()"><span class="material-icons" aria-hidden="true">print</span>Imprimir</button>
+            <form method="dialog"><button aria-label="Cerrar tablero"><span class="material-icons" aria-hidden="true">close</span></button></form>
+        </header>
+        <div class="tablero-cuerpo">
+            <h3>Del plano</h3>
+            <p>Contado sobre el dibujo que se ve en el mapa.</p>
+            <div id="tablero-plano"></div>
+            <h3>De Renta</h3>
+            <p>Lo que figura en la base municipal.</p>
+            <div id="tablero-renta"></div>
+        </div>
+    </dialog>
+
+    <!-- 5. Atajos de teclado (js/herramientas.js) -->
+    <dialog id="atajos" class="ventana ventana-atajos" data-html2canvas-ignore="true" aria-labelledby="atajos-titulo">
+        <header>
+            <div><h2 id="atajos-titulo">Atajos de teclado</h2></div>
+            <form method="dialog"><button aria-label="Cerrar atajos"><span class="material-icons" aria-hidden="true">close</span></button></form>
+        </header>
+        <dl>
+            <dt><kbd>/</kbd></dt><dd>Buscar un padrón o nomenclatura</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Cerrar lo que está abierto</dd>
+            <dt><kbd>M</kbd></dt><dd>Medir en el mapa</dd>
+            <dt><kbd>T</kbd></dt><dd>Tablero de números</dd>
+            <dt><kbd>?</kbd></dt><dd>Ver esta lista</dd>
+        </dl>
+    </dialog>
+
     <!-- Logica del visor: mapa, ficha, plancheta y filtros -->
     <!-- config.js va primero: define a qué servidor le pide los datos app.js -->
     <script src="js/config.js?v=24"></script>
     <script src="js/app.js?v=46"></script>
+    <script src="js/herramientas.js?v=1"></script>
+    <script src="js/tablero.js?v=1"></script>
 </body>
 </html>

@@ -763,6 +763,11 @@
 #ph-modal.saliendo, #filter-table-modal.saliendo { animation: desaparece var(--mov-rapido) ease-in forwards; }
 #parcel-modal.saliendo .modal-dialog { animation: ficha-sale-derecha var(--mov-rapido) ease-in forwards; }
 @media (max-width: 767px) { #parcel-modal.saliendo .modal-dialog { animation-name: ficha-sale-abajo; } }
+/* Las <dialog>. El fondo no hereda las variables en navegadores viejos: va con números. */
+.ventana[open] { animation: ventana-entra var(--mov-medio) var(--curva); }
+.ventana[open]::backdrop { animation: aparece 140ms ease-out; }
+.ventana.saliendo, .ventana.saliendo::backdrop { animation: desaparece 140ms ease-in forwards; }
+.panel-medir { animation: despliega var(--mov-rapido) var(--curva); transform-origin: top left; }
 #loader { animation: aparece var(--mov-rapido) ease-out; }
 
 /* --- Ficha mientras se consulta la base: la forma de lo que va a venir ---
@@ -790,10 +795,10 @@
 .map-type-btn img { transition: transform var(--mov-medio) var(--curva); }
 .map-type-btn:hover img { transform: scale(1.08); }
 .map-type-btn:focus-visible { outline: 2px solid rgb(var(--acento-500)); outline-offset: 2px; }
-.boton-primario, .boton-secundario, .boton-buscar, .print-action, .paleta, .map-type-btn, .opcion-chip, #ph-list-container button {
+.boton-medir, .boton-primario, .boton-secundario, .boton-buscar, .print-action, .paleta, .map-type-btn, .opcion-chip, #ph-list-container button {
     transition: background-color var(--mov-rapido), border-color var(--mov-rapido), color var(--mov-rapido), transform var(--mov-rapido);
 }
-.boton-primario:active:not(:disabled), .boton-secundario:active, .boton-buscar:active, #parcel-modal .print-action:active,
+.boton-medir:active, .boton-primario:active:not(:disabled), .boton-secundario:active, .boton-buscar:active, #parcel-modal .print-action:active,
 .paleta:active, .map-type-btn:active, .opcion-chip:active, #ph-list-container button:active { transform: scale(.97); }
 .boton-buscar { padding: 8px 18px; font-size: 13px; font-weight: 700; color: #fff; background: rgb(var(--acento-600)); }
 .boton-buscar:hover { background: rgb(var(--acento-500)); }

@@ -4,193 +4,315 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Panel de administración · Catastro Digital</title>
+<link rel="icon" href="img/escudoMerlo.jpg">
 <link rel="stylesheet" href="vendor/inter/inter.css">
+<link rel="stylesheet" href="vendor/material-icons/material-icons.css">
 <style>
   :root{
-    --verde:#047857; --acento:#10b981; --ink:#0f172a; --muted:#64748b; --linea:#e2e8f0;
-    --alta:#16a34a; --baja:#dc2626; --cambio:#ea7317; --bg:#f1f5f9;
+    --noche:#022c22; --bosque:#064e3b; --verde:#047857; --brote:#34d399; --papel:#f3f6f5; --velo:#ecfdf5;
+    --tinta:#10201b; --gris:#56665f; --linea:#d8e0dd;
+    --alta:#15803d; --baja:#b91c1c; --cambio:#b45309;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
-  .app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
-  header{background:var(--verde);color:#fff;display:flex;align-items:center;gap:14px;padding:0 18px;height:56px;flex:0 0 auto}
-  .logo{width:32px;height:32px;border:2px solid #ffffff55;border-radius:7px;display:grid;place-items:center}
-  .marca b{display:block;font-size:14px;letter-spacing:.06em}
-  .marca span{display:block;font-size:10px;color:#a7f3d0;letter-spacing:.14em}
-  .spacer{flex:1}
-  .pill{font-size:11px;background:#ffffff1f;border:1px solid #ffffff33;padding:5px 10px;border-radius:999px}
-  .pill .d{display:inline-block;width:8px;height:8px;border-radius:50%;background:#facc15;margin-right:5px;vertical-align:middle}
-  .pill.ok .d{background:#4ade80}
-  a.lnk{color:#a7f3d0;font-size:12px;text-decoration:none;cursor:pointer}
-  .cuerpo{flex:1;min-height:0;display:flex}
-  nav{width:210px;flex:0 0 auto;background:#fff;border-right:1px solid var(--linea);padding:16px 10px}
-  nav .grp{font-size:10px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin:6px 10px 8px}
-  nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:14px;cursor:pointer}
-  nav a .i{width:20px;text-align:center}
-  nav a.act{background:#ecfdf5;color:var(--verde);font-weight:600}
-  nav a:hover:not(.act){background:#f8fafc}
-  main{flex:1;overflow:auto;padding:24px 28px}
-  h1{font-size:22px;margin:0 0 3px}
-  .sub{color:var(--muted);font-size:13px;margin:0 0 20px}
-  .card{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:20px;margin-bottom:18px}
-  .drop{border:2px dashed #cbd5e1;border-radius:12px;padding:26px;text-align:center;color:var(--muted);background:#f8fafc;cursor:pointer}
-  .drop.hay{border-color:var(--acento);background:#ecfdf5;color:var(--ink)}
-  .drop b{color:var(--ink)}
-  .btn{border:0;border-radius:9px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer}
-  .btn:disabled{opacity:.5;cursor:default}
-  .btn.p{background:var(--acento);color:#042f2e}
-  .btn.g{background:#fff;border:1px solid var(--linea);color:var(--ink)}
-  .btn.d{background:var(--verde);color:#fff}
-  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-  .delta{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:4px 0 2px}
-  .kpi{border:1px solid var(--linea);border-radius:12px;padding:14px;text-align:center}
-  .kpi .n{font-size:26px;font-weight:700}
-  .kpi .l{font-size:12px;color:var(--muted)}
-  .kpi.alta .n{color:var(--alta)} .kpi.baja .n{color:var(--baja)} .kpi.cambio .n{color:var(--cambio)} .kpi.rev .n{color:#b45309}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--linea)}
-  th{font-size:11px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
-  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-  .tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
-  .tag.ok{background:#dcfce7;color:#166534} .tag.sim{background:#fef9c3;color:#854d0e}
-  .mini{display:block;font-size:13px;color:var(--muted);margin:4px 0}
-  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--alta)}
+  html,body{margin:0;height:100%}
+  body{font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:var(--papel)}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  a{color:var(--verde)}
+  p{margin:0}
+  :focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+  .material-icons{font-size:20px;flex:0 0 auto}
   .hide{display:none!important}
-  .hint{font-size:12px;color:var(--muted);margin-top:8px}
-  .err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px 14px;font-size:13px;margin:10px 0}
-  .banner{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 14px;font-size:13px;color:#065f46;margin-bottom:16px}
-  .tl{margin:6px 0 0 6px;padding-left:16px;border-left:2px solid var(--linea)}
-  .tl .ev{position:relative;padding:4px 0 12px}
-  .tl .ev::before{content:"";position:absolute;left:-23px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--muted);border:2px solid #fff}
-  .tl .ev.alta::before{background:var(--alta)} .tl .ev.cambio::before{background:var(--cambio)} .tl .ev.baja::before{background:var(--baja)}
-  .tl .ev b{font-size:13px} .tl .ev small{display:block;color:var(--muted);font-size:12px}
-  input.txt{padding:9px 12px;border:1px solid var(--linea);border-radius:9px;font-size:14px}
-  /* puerta de la clave */
-  .gate{position:fixed;inset:0;background:#0f172a;display:grid;place-items:center;z-index:50}
-  .gate .box{background:#fff;border-radius:16px;padding:28px;width:340px;text-align:center;box-shadow:0 24px 60px #0006}
-  .gate h2{margin:6px 0 4px;font-size:19px}
-  .gate p{color:var(--muted);font-size:13px;margin:0 0 18px}
-  .gate input{width:100%;padding:11px 12px;border:1px solid var(--linea);border-radius:10px;font-size:15px;margin-bottom:12px}
-  .gate .btn{width:100%}
+
+  /* Estructura */
+  .app{display:grid;grid-template:64px minmax(0,1fr) / 248px minmax(0,1fr);height:100vh}
+  .barra{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 24px;background:var(--noche);color:#fff}
+  .barra img{width:44px;height:44px;padding:4px;object-fit:contain;background:#059669}
+  .marca b{display:block;font-size:15px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+  .marca span{font-size:12.5px;color:var(--brote)}
+  .barra .derecha{margin-left:auto;display:flex;align-items:center;gap:4px}
+  .barra a,.barra button{display:flex;align-items:center;gap:8px;padding:9px 12px;border:0;background:none;color:#fff;font-size:13px;font-weight:500;text-decoration:none}
+  .barra a:hover,.barra button:hover{background:var(--bosque)}
+  .barra :focus-visible{outline-color:var(--brote);outline-offset:-2px}
+
+  nav{display:flex;flex-direction:column;padding:16px 0;background:#fff;border-right:1px solid var(--linea)}
+  nav button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 20px 12px 21px;border:0;border-left:3px solid transparent;background:none;text-align:left;font-weight:500}
+  nav button .material-icons{color:var(--gris)}
+  nav button:hover{background:var(--papel)}
+  nav button.act{border-left-color:var(--verde);background:var(--velo);color:var(--bosque);font-weight:700}
+  nav button.act .material-icons{color:var(--verde)}
+  nav button:focus-visible{outline-offset:-2px}
+  nav .corte{margin-top:9px;box-shadow:0 -5px 0 #fff,0 -6px 0 var(--linea)}
+  nav .cuenta{margin-left:auto;font-size:12px;font-weight:700;color:var(--cambio);font-variant-numeric:tabular-nums}
+  .conexion{display:flex;align-items:center;gap:9px;margin-top:auto;padding:14px 24px 0;border-top:1px solid var(--linea);font-size:12.5px;color:var(--gris)}
+  .conexion::before{content:"";width:9px;height:9px;border-radius:50%;background:#eab308}
+  .conexion.ok::before{background:#16a34a}
+  .conexion.mal::before{background:var(--baja)}
+
+  main{overflow:auto;padding:32px 36px 48px}
+  section{max-width:1160px}
+  h1{margin:0 0 4px;font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+  h2{margin:0;font-size:15px;font-weight:700}
+  .bajada{max-width:68ch;margin-bottom:24px;color:var(--gris)}
+  .hoja{background:#fff;border:1px solid var(--linea)}
+  .nota{font-size:13px;color:var(--gris)}
+
+  /* Botones */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border:1px solid var(--verde);background:var(--verde);color:#fff;font-weight:700}
+  .btn:hover:not(:disabled){background:var(--bosque);border-color:var(--bosque)}
+  .btn:disabled{background:#e6ebe9;border-color:#c9d3cf;color:#52615b;cursor:not-allowed}
+
+  .paso.hecho .btn{background:#fff;color:var(--verde)}
+  .paso.hecho .btn:hover:not(:disabled){background:var(--velo);border-color:var(--verde)}
+
+  /* Carga */
+  .carga{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:24px;align-items:start}
+  .paso{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 14px;padding:22px 24px}
+  .paso + .paso{border-top:1px solid var(--linea)}
+  .paso>.n{width:30px;height:30px;display:grid;place-items:center;border:2px solid var(--verde);border-radius:50%;color:var(--verde);font-weight:800;font-size:13px}
+  .paso.hecho>.n{background:var(--verde);color:#fff}
+  .paso.espera>.n{border-color:#b6c3be;color:var(--gris)}
+  .paso h2{line-height:30px}
+  .paso .nota{margin-bottom:14px}
+  .paso.espera .nota{margin:0}
+  .drop{display:flex;align-items:center;justify-content:center;gap:16px;width:100%;min-height:128px;padding:20px;border:2px dashed #a9b8b2;background:var(--papel);text-align:left}
+  .drop:hover,.drop.encima{border-color:var(--verde);background:var(--velo)}
+  .drop.hay{border-style:solid;border-width:1px;border-color:var(--verde);background:var(--velo);min-height:76px;justify-content:flex-start}
+  .drop .material-icons{font-size:34px;color:var(--verde)}
+  .drop b{display:block;font-size:15px;overflow-wrap:anywhere}
+  .drop small{font-size:13px;color:var(--gris)}
+
+  .delta{width:100%;margin:0 0 18px;border-top:1px solid var(--linea)}
+  .delta div{display:grid;grid-template-columns:90px 160px minmax(0,1fr);gap:16px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--linea)}
+  .delta dd{margin:0}
+  .delta .k{order:-1;text-align:right;font-size:20px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .delta dt{font-weight:600}
+  .delta .que{color:var(--gris);font-size:13px}
+  .delta .cero .k{color:#7b8a84;font-weight:500}
+  .alta .k,.v-alta{color:var(--alta)} .baja .k,.v-baja{color:var(--baja)} .cambio .k,.v-cambio{color:var(--cambio)}
+
+  .vigente{border-top:3px solid var(--verde)}
+  .vigente h2{padding:16px 18px 10px}
+  .datos{margin:0}
+  .datos div{padding:10px 18px;border-top:1px solid var(--linea)}
+  .datos dt{font-size:13px;color:var(--gris)}
+  .datos dd{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+  .datos.ancho{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--linea)}
+  .datos.ancho div{padding:18px 22px;border:0;background:#fff}
+  .datos.ancho dd{font-size:26px}
+
+  /* Avisos */
+  .err,.hecha{display:block;padding:12px 16px;margin-top:14px;border-left:3px solid}
+  .err{background:#fef2f2;border-color:var(--baja);color:#7f1d1d}
+  .hecha{background:var(--velo);border-color:var(--verde)}
+  .hecha p + p{margin-top:6px}
+  code{font:12.5px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+
+  /* Tablas */
+  .tabla{overflow:auto;max-height:calc(100vh - 230px)}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:11px 18px;border-bottom:1px solid var(--linea);text-align:left;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:var(--papel)}
+  th{position:sticky;top:0;background:#fff;box-shadow:inset 0 -1px 0 var(--linea);font-size:13px;font-weight:600;color:var(--gris)}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  td.vacio{padding:28px 18px;color:var(--gris);white-space:normal}
+
+  /* Buscar parcela */
+  .buscar{display:flex;gap:10px;padding:20px 24px}
+  .buscar input,.gate input{min-width:0;padding:10px 13px;border:1px solid #a9b8b2;background:#fff}
+  .buscar input{flex:0 1 340px}
+  #historia:not(:empty){padding:20px 24px;border-top:1px solid var(--linea)}
+  .estadop{display:inline-block;margin-left:8px;padding:2px 9px;background:#e6ebe9;font-size:12px;font-weight:700}
+  .estadop.ok{background:#d1fae5;color:var(--bosque)}
+  .tl{list-style:none;margin:18px 0 0 5px;padding:0;border-left:2px solid var(--linea)}
+  .tl li{position:relative;padding:0 0 18px 22px}
+  .tl li:last-child{padding-bottom:0}
+  .tl li::before{content:"";position:absolute;left:-7px;top:5px;width:12px;height:12px;border-radius:50%;background:#94a39d;border:2px solid #fff}
+  .tl li.vig::before{background:var(--verde)}
+  .tl small{display:block;font-size:13px;color:var(--gris)}
+
+  /* Entrada con clave: misma pantalla que el ingreso al visor */
+  .gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:linear-gradient(#022c22d9,#022c22d9),url(img/fondo-login.jpg) center/cover var(--noche)}
+  .gate .caja{width:100%;max-width:380px;background:#fff;box-shadow:0 24px 60px #0007}
+  .gate .cab{display:flex;align-items:center;gap:14px;padding:20px 24px;background:var(--noche);color:#fff}
+  .gate .cab img{width:44px;height:44px;padding:4px;object-fit:contain;background:#059669}
+  .gate form{display:grid;gap:14px;padding:24px}
+  .gate label{display:grid;gap:6px;font-weight:600}
+  .gate .err{margin:0}
+  .gate form>a{justify-self:center;font-size:13px}
+
+  @media (max-width:1080px){ .carga{grid-template-columns:minmax(0,1fr)} .carga .datos{display:grid;grid-template-columns:repeat(3,1fr)} }
+  @media (max-width:760px){
+    .app{grid-template:60px auto minmax(0,1fr) / minmax(0,1fr)}
+    .barra{padding:0 12px}
+    .barra .texto{display:none}
+    nav{flex-direction:row;overflow-x:auto;padding:0;border-right:0;border-bottom:1px solid var(--linea)}
+    nav button{width:auto;gap:8px;padding:12px 14px;border-left:0;border-bottom:3px solid transparent;white-space:nowrap}
+    nav button.act{border-bottom-color:var(--verde)}
+    nav .corte{margin:0;box-shadow:none}
+    .conexion{display:none}
+    main{padding:22px 16px 40px}
+    .paso{grid-template-columns:minmax(0,1fr);padding:18px 16px}
+    .paso>.n{display:none}
+    .delta div{grid-template-columns:64px minmax(0,1fr);gap:0 14px}
+    .delta .que{grid-column:2}
+    .carga .datos div{padding:10px 14px}
+    .carga .datos dd{font-size:16px}
+    .buscar{padding:16px}
+    .datos.ancho{grid-template-columns:repeat(2,1fr)}
+    .datos.ancho div{padding:14px 16px}
+    .datos.ancho dd{font-size:20px}
+    .tabla{max-height:none}
+    th,td{padding:10px 12px}
+  }
 </style>
 </head>
 <body>
 <div class="app hide" id="app">
-  <header>
-    <div class="logo">▦</div>
-    <div class="marca"><b>CATASTRO DIGITAL</b><span>PANEL DE ADMINISTRACIÓN</span></div>
-    <div class="spacer"></div>
-    <span class="pill" id="estadoBase"><span class="d"></span> base del plano</span>
-    <a class="lnk" href="/">← Volver al visor</a>
-    <a class="lnk" id="salir" style="margin-left:14px">Salir del panel</a>
+  <header class="barra">
+    <img src="img/escudoMerlo.jpg" alt="Escudo de Villa de Merlo">
+    <div class="marca"><b>Catastro Digital</b><span>Administración del plano</span></div>
+    <div class="derecha">
+      <a href="/" title="Volver al visor"><span class="material-icons" aria-hidden="true">map</span><span class="texto">Volver al visor</span></a>
+      <button type="button" id="salir" title="Salir del panel"><span class="material-icons" aria-hidden="true">logout</span><span class="texto">Salir del panel</span></button>
+    </div>
   </header>
-  <div class="cuerpo">
-    <nav>
-      <div class="grp">PLANO</div>
-      <a class="act" data-v="carga"><span class="i">⬆</span> Cargar plano nuevo</a>
-      <a data-v="historial"><span class="i">🗂</span> Historial de cargas</a>
-      <a data-v="revisar"><span class="i">⚠</span> Para revisar</a>
-      <div class="grp">BASE</div>
-      <a data-v="explorar"><span class="i">🔎</span> Explorar parcelas</a>
-      <a data-v="estado"><span class="i">◉</span> Estado del sistema</a>
-    </nav>
-    <main>
-      <section data-view="carga">
-        <h1>Cargar plano nuevo</h1>
-        <p class="sub">Subí el GeoJSON que exportaste del AutoCAD. Primero se simula: no se guarda nada hasta que lo apliques.</p>
-        <div class="card">
-          <input type="file" id="file" accept=".json,.geojson,application/json" class="hide">
-          <div class="drop" id="drop">
-            <div style="font-size:30px">⬆</div>
-            <span id="dropTxt"><b>Elegí el archivo</b> del plano (.json / .geojson)</span>
-            <div class="hint">Arrastralo acá o tocá para elegirlo.</div>
+
+  <nav aria-label="Secciones del panel">
+    <button type="button" class="act" data-v="carga" aria-current="page"><span class="material-icons" aria-hidden="true">upload_file</span>Cargar plano nuevo</button>
+    <button type="button" data-v="historial"><span class="material-icons" aria-hidden="true">history</span>Historial de cargas</button>
+    <button type="button" data-v="revisar"><span class="material-icons" aria-hidden="true">rule</span>Para revisar<span class="cuenta" id="navRev"></span></button>
+    <button type="button" class="corte" data-v="explorar"><span class="material-icons" aria-hidden="true">search</span>Explorar parcelas</button>
+    <button type="button" data-v="estado"><span class="material-icons" aria-hidden="true">storage</span>Estado del sistema</button>
+    <div class="conexion" id="estadoBase">Conectando con la base</div>
+  </nav>
+
+  <main>
+    <section data-view="carga">
+      <h1>Cargar plano nuevo</h1>
+      <p class="bajada">Se compara el plano nuevo con el vigente y se guardan solo las diferencias.</p>
+      <div class="carga">
+        <div class="hoja">
+          <div class="paso" id="paso1">
+            <span class="n" aria-hidden="true">1</span>
+            <div>
+              <h2>Elegir el archivo</h2>
+              <p class="nota">Es el .json que sale de convertir el DXF de Catastro. El DXF no se sube directo.</p>
+              <input type="file" id="file" accept=".json,.geojson,application/json" class="hide">
+              <button type="button" class="drop" id="drop">
+                <span class="material-icons" id="dropIcono" aria-hidden="true">upload_file</span>
+                <span><b id="dropTxt">Elegir el plano convertido</b><small id="dropNota">También podés arrastrarlo hasta acá</small></span>
+              </button>
+            </div>
           </div>
-          <div class="row" style="margin-top:14px">
-            <button class="btn p" id="btnSimular" disabled>Simular cambios</button>
-            <span class="hint">No modifica nada. Te muestra qué entraría.</span>
+          <div class="paso espera" id="paso2">
+            <span class="n" aria-hidden="true">2</span>
+            <div>
+              <h2>Simular</h2>
+              <p class="nota" style="margin-bottom:14px">Muestra qué cambiaría. El plano vigente no se toca.</p>
+              <button type="button" class="btn" id="btnSimular" disabled>Simular cambios</button>
+              <div class="err hide" id="errCarga" role="alert"></div>
+            </div>
           </div>
-          <div class="err hide" id="errCarga"></div>
+          <div class="paso espera" id="paso3">
+            <span class="n" aria-hidden="true">3</span>
+            <div>
+              <h2>Revisar y aplicar</h2>
+              <p class="nota" id="esperaResultado">Acá vas a ver las diferencias antes de guardarlas.</p>
+              <div class="hide" id="resultado">
+                <p class="nota" id="tituloResultado">Diferencias con el plano vigente. Todavía no se guardó nada.</p>
+                <dl class="delta">
+                  <div class="alta"><dt>Altas</dt><dd class="k" id="kAlta">0</dd><dd class="que">Parcelas que no estaban</dd></div>
+                  <div class="baja"><dt>Bajas</dt><dd class="k" id="kBaja">0</dd><dd class="que">Ya no vienen en el archivo</dd></div>
+                  <div class="cambio"><dt>Cambios de forma</dt><dd class="k" id="kCambio">0</dd><dd class="que">La misma parcela con otro dibujo</dd></div>
+                  <div class="cambio"><dt>Cambios de datos</dt><dd class="k" id="kDatos">0</dd><dd class="que">Otro padrón, nomenclatura u otro dato</dd></div>
+                  <div><dt>Sin cambios</dt><dd class="k" id="kSin">0</dd><dd class="que">Quedan igual que antes</dd></div>
+                  <div><dt>Para revisar</dt><dd class="k" id="kRev">0</dd><dd class="que">Sin padrón, o reconocidas solo por su ubicación</dd></div>
+                </dl>
+                <button type="button" class="btn" id="btnAplicar">Aplicar estos cambios</button>
+                <div class="err hide" id="errAplicar" role="alert"></div>
+                <div class="hecha hide" id="aplicado" role="status"></div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="card hide" id="resultado">
-          <div class="row" style="justify-content:space-between">
-            <div><b>Qué cambiaría</b> · comparado con el plano vigente</div>
-            <span class="tag sim" id="tagSim">SIMULACIÓN</span>
-          </div>
-          <div class="delta" style="margin-top:14px">
-            <div class="kpi alta"><div class="n" id="kAlta">0</div><div class="l">Altas</div></div>
-            <div class="kpi cambio"><div class="n" id="kCambio">0</div><div class="l">Cambios de forma</div></div>
-            <div class="kpi"><div class="n" id="kSin">0</div><div class="l">Sin cambios</div></div>
-            <div class="kpi baja"><div class="n" id="kBaja">0</div><div class="l">Bajas</div></div>
-            <div class="kpi rev"><div class="n" id="kRev">0</div><div class="l">Para revisar</div></div>
-          </div>
-          <div class="hint" id="revHint" style="margin:14px 0"></div>
-          <div class="row">
-            <button class="btn d" id="btnAplicar">Aplicar estos cambios</button>
-            <span class="hint">Se guarda todo junto o nada.</span>
-          </div>
-        </div>
-        <div class="banner hide" id="aplicado"></div>
-      </section>
+        <aside class="hoja vigente">
+          <h2>Plano vigente</h2>
+          <dl class="datos">
+            <div><dt>Parcelas</dt><dd id="vParcelas">…</dd></div>
+            <div><dt>Última carga</dt><dd id="vUltima">…</dd></div>
+            <div><dt>Sin padrón</dt><dd id="vRevisar">…</dd></div>
+          </dl>
+        </aside>
+      </div>
+    </section>
 
-      <section data-view="historial" class="hide">
-        <h1>Historial de cargas</h1>
-        <p class="sub">Cada versión del plano que se cargó. Nada se borra: todo queda registrado.</p>
-        <div class="card" style="padding:4px 8px"><table>
-          <thead><tr><th>Lote</th><th>Fecha</th><th>Archivo</th><th class="n">Altas</th><th class="n">Bajas</th><th class="n">Cambios</th><th class="n">Revisar</th></tr></thead>
-          <tbody id="tbLotes"><tr><td colspan="7" style="color:var(--muted)">Cargando…</td></tr></tbody>
-        </table></div>
-      </section>
+    <section data-view="historial" class="hide">
+      <h1>Historial de cargas</h1>
+      <p class="bajada">Las versiones del plano que se aplicaron, de la más nueva a la más vieja. Cargar un plano no borra los anteriores.</p>
+      <div class="hoja tabla"><table>
+        <thead><tr><th>Lote</th><th>Fecha</th><th>Archivo</th><th class="n">Altas</th><th class="n">Bajas</th><th class="n">Forma</th><th class="n">Datos</th><th class="n">Para revisar</th></tr></thead>
+        <tbody id="tbLotes"><tr><td colspan="8" class="vacio">Cargando…</td></tr></tbody>
+      </table></div>
+    </section>
 
-      <section data-view="revisar" class="hide">
-        <h1>Para revisar</h1>
-        <p class="sub">Parcelas vigentes sin padrón. Están dibujadas, pero sin padrón no se las puede consultar ni pintar al filtrar. Conviene completarlas o avisarle a Catastro.</p>
-        <div class="card" style="padding:4px 8px"><table>
-          <thead><tr><th>Nomenclatura</th><th class="n">Lote de alta</th><th>Desde</th></tr></thead>
-          <tbody id="tbRevisar"><tr><td colspan="3" style="color:var(--muted)">Cargando…</td></tr></tbody>
-        </table></div>
-      </section>
+    <section data-view="revisar" class="hide">
+      <h1>Para revisar</h1>
+      <p class="bajada">Parcelas vigentes sin padrón. Se ven en el mapa, pero no se pueden consultar por padrón. Se corrigen en AutoCAD y entran con el próximo plano.</p>
+      <div class="hoja tabla"><table>
+        <thead><tr><th>Nomenclatura</th><th class="n">Lote de alta</th><th>Desde</th></tr></thead>
+        <tbody id="tbRevisar"><tr><td colspan="3" class="vacio">Cargando…</td></tr></tbody>
+      </table></div>
+    </section>
 
-      <section data-view="explorar" class="hide">
-        <h1>Explorar parcelas</h1>
-        <p class="sub">Buscar una parcela por padrón o nomenclatura y ver su historia completa en la base.</p>
-        <div class="card">
-          <div class="row">
-            <input class="txt" id="qParcela" placeholder="Ej: 13-104872" style="width:260px">
-            <button class="btn p" id="btnBuscar">Buscar</button>
-          </div>
-          <div id="historia" style="margin-top:16px"></div>
-        </div>
-      </section>
+    <section data-view="explorar" class="hide">
+      <h1>Explorar parcelas</h1>
+      <p class="bajada">Buscá una parcela por padrón o nomenclatura para ver todas sus versiones.</p>
+      <div class="hoja">
+        <form class="buscar" id="formBuscar">
+          <input id="qParcela" placeholder="Por ejemplo, 13-104872" aria-label="Padrón o nomenclatura" autocomplete="off">
+          <button type="submit" class="btn">Buscar</button>
+        </form>
+        <div id="historia" aria-live="polite"></div>
+      </div>
+    </section>
 
-      <section data-view="estado" class="hide">
-        <h1>Estado del sistema</h1>
-        <p class="sub">De un vistazo: la base, el plano vigente y la última carga.</p>
-        <div class="delta" style="grid-template-columns:repeat(4,1fr)">
-          <div class="kpi"><div class="n" id="eVig">—</div><div class="l">Parcelas vigentes</div></div>
-          <div class="kpi"><div class="n" id="eVer">—</div><div class="l">Versiones (historia)</div></div>
-          <div class="kpi"><div class="n" id="eCargas">—</div><div class="l">Cargas hechas</div></div>
-          <div class="kpi"><div class="n" id="eRev">—</div><div class="l">Para revisar</div></div>
-        </div>
-        <div class="card" style="margin-top:4px" id="estadoDetalle"></div>
-      </section>
-    </main>
-  </div>
+    <section data-view="estado" class="hide">
+      <h1>Estado del sistema</h1>
+      <p class="bajada">La base del plano y lo que tiene guardado.</p>
+      <div class="hoja"><dl class="datos ancho">
+        <div><dt>Parcelas vigentes</dt><dd id="eVig">…</dd></div>
+        <div><dt>Versiones guardadas</dt><dd id="eVer">…</dd></div>
+        <div><dt>Cargas aplicadas</dt><dd id="eCargas">…</dd></div>
+        <div><dt>Parcelas sin padrón</dt><dd id="eRev">…</dd></div>
+        <div><dt>Última carga</dt><dd id="eUltima">…</dd></div>
+        <div><dt>Base del plano</dt><dd id="eBase">…</dd></div>
+      </dl></div>
+      <div class="err hide" id="errEstado" role="alert"></div>
+    </section>
+  </main>
 </div>
 
-<!-- Puerta: clave de administración -->
 <div class="gate hide" id="gate">
-  <div class="box">
-    <div style="font-size:30px">🔒</div>
-    <h2>Panel de administración</h2>
-    <p id="gateMsg">Ingresá la clave de administración del catastro.</p>
-    <input type="password" id="clave" placeholder="Clave de administración" autocomplete="off">
-    <div class="err hide" id="gateErr"></div>
-    <button class="btn p" id="btnEntrar">Entrar</button>
-    <p style="margin-top:14px"><a class="lnk" href="/" style="color:var(--muted)">Volver al visor</a></p>
+  <div class="caja">
+    <div class="cab">
+      <img src="img/escudoMerlo.jpg" alt="Escudo de Villa de Merlo">
+      <div class="marca"><b>Catastro Digital</b><span>Administración del plano</span></div>
+    </div>
+    <form id="formClave">
+      <p class="err hide" id="gateMsg"></p>
+      <label id="campoClave">Clave del panel
+        <input type="password" id="clave" autocomplete="off">
+      </label>
+      <p class="err hide" id="gateErr" role="alert"></p>
+      <button type="submit" class="btn" id="btnEntrar">Entrar al panel</button>
+      <a href="/">Volver al visor</a>
+    </form>
   </div>
 </div>
 
-<script src="js/admin.js?v=1"></script>
+<script src="js/admin.js?v=2"></script>
 </body>
 </html>

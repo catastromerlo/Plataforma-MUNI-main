@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS lote_import (
     para_revisar    integer     NOT NULL DEFAULT 0,
     nota            text
 );
+-- Misma forma, pero con otro padrón, nomenclatura o dato del bloque.
+ALTER TABLE lote_import ADD COLUMN IF NOT EXISTS cambios_datos integer NOT NULL DEFAULT 0;
 
 -- --------------------------------------------------------------------------
 -- parcela_version: el corazón. Una fila por cada VERSIÓN de cada polígono.
@@ -108,8 +110,10 @@ $$ LANGUAGE sql IMMUTABLE;
 -- generen cambios fantasma.
 --
 --   1. Forma idéntica (mismo hash): es la MISMA parcela, no cambió. Se emparejan
---      por hash, y si hay varias iguales, una contra una por orden. Esto hace
---      que reimportar el mismo archivo dé "sin cambios" en todo.
+--      por hash, y si hay varias iguales, una contra una ordenadas por clave.
+--      Reimportar el mismo archivo da "sin cambios" en todo. Si la forma es la
+--      misma pero cambió el padrón, la nomenclatura u otro dato, es un cambio
+--      de datos (lo decide calcular_delta).
 --   2. De lo que queda, misma clave (NRO_RENTA) y la clave identifica a una sola
 --      de cada lado: es un cambio de forma de esa parcela.
 --   3. De lo que todavía queda, mayor superposición (>90% del área en común):
@@ -130,11 +134,11 @@ BEGIN
 
     -- Paso 1: forma idéntica, una contra una por orden dentro de cada hash.
     WITH s AS (
-        SELECT fid, hash_geom, row_number() OVER (PARTITION BY hash_geom ORDER BY fid) AS rn
+        SELECT fid, hash_geom, row_number() OVER (PARTITION BY hash_geom ORDER BY clave_norm, nomencla, props::text, fid) AS rn
           FROM staging
     ),
     v AS (
-        SELECT id, hash_geom, row_number() OVER (PARTITION BY hash_geom ORDER BY id) AS rn
+        SELECT id, hash_geom, row_number() OVER (PARTITION BY hash_geom ORDER BY clave_norm, nomencla, props::text, id) AS rn
           FROM parcela_version WHERE vigente_hasta IS NULL
     )
     INSERT INTO _mapa (sfid, vid, motivo)
@@ -197,7 +201,8 @@ $$ LANGUAGE plpgsql;
 -- --------------------------------------------------------------------------
 -- calcular_delta(lote): simula. NO modifica nada. Una fila por polígono de
 -- entrada y una por baja, con su estado.
---   'sin_cambio'   forma idéntica ya vigente
+--   'sin_cambio'   forma y datos idénticos a lo vigente
+--   'cambio_datos' misma forma, otro padrón, nomenclatura o dato del bloque
 --   'alta'         parcela nueva
 --   'cambio_forma' misma parcela, otra forma (emparejada por clave o superpos.)
 --   'baja'         vigente que ya no viene en el archivo
@@ -209,6 +214,8 @@ BEGIN
     RETURN QUERY
     SELECT m.sfid, m.vid,
            CASE
+               WHEN m.motivo = 'hash' AND (s.nro_renta, s.nomencla, s.props)
+                    IS DISTINCT FROM (v.nro_renta, v.nomencla, v.props) THEN 'cambio_datos'
                WHEN m.motivo = 'hash'                       THEN 'sin_cambio'
                WHEN m.motivo = 'alta'                       THEN 'alta'
                WHEN m.motivo = 'baja'                       THEN 'baja'
@@ -230,41 +237,42 @@ $$ LANGUAGE plpgsql;
 -- transacción: o entra todo o nada. Devuelve los conteos.
 -- --------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION aplicar_delta(p_lote bigint)
-RETURNS TABLE (altas int, bajas int, cambios_forma int, sin_cambio int, para_revisar int) AS $$
+RETURNS TABLE (altas int, bajas int, cambios_forma int, cambios_datos int, sin_cambio int, para_revisar int) AS $$
 DECLARE
-    v_altas int; v_bajas int; v_cambios int; v_sin int; v_rev int;
+    v_altas int; v_bajas int; v_cambios int; v_datos int; v_sin int; v_rev int;
 BEGIN
     CREATE TEMP TABLE _delta ON COMMIT DROP AS SELECT * FROM calcular_delta(p_lote);
 
-    -- Cierra las versiones vigentes que se reemplazan (cambio de forma) o que
+    -- Cierra las versiones vigentes que se reemplazan (cambio de forma o datos) o que
     -- se dan de baja.
     UPDATE parcela_version v
        SET vigente_hasta = now(), lote_baja = p_lote
       FROM _delta d
      WHERE d.vid = v.id AND v.vigente_hasta IS NULL
-       AND d.estado IN ('cambio_forma', 'baja');
+       AND d.estado IN ('cambio_forma', 'cambio_datos', 'baja');
 
-    -- Inserta las versiones nuevas (altas y cambios de forma).
+    -- Inserta las versiones nuevas (altas y cambios).
     INSERT INTO parcela_version (clave_norm, nro_renta, nomencla, geom, hash_geom, props, lote_alta)
     SELECT s.clave_norm, s.nro_renta, s.nomencla, s.geom, s.hash_geom, s.props, p_lote
       FROM staging s JOIN _delta d ON d.sfid = s.fid
-     WHERE d.estado IN ('alta', 'cambio_forma');
+     WHERE d.estado IN ('alta', 'cambio_forma', 'cambio_datos');
 
     SELECT count(*) FILTER (WHERE estado = 'alta'),
            count(*) FILTER (WHERE estado = 'baja'),
            count(*) FILTER (WHERE estado = 'cambio_forma'),
+           count(*) FILTER (WHERE estado = 'cambio_datos'),
            count(*) FILTER (WHERE estado = 'sin_cambio'),
            count(*) FILTER (WHERE revisar)
-      INTO v_altas, v_bajas, v_cambios, v_sin, v_rev
+      INTO v_altas, v_bajas, v_cambios, v_datos, v_sin, v_rev
       FROM _delta;
 
     UPDATE lote_import
        SET aplicado = true, aplicado_en = now(),
-           altas = v_altas, bajas = v_bajas, cambios_forma = v_cambios,
+           altas = v_altas, bajas = v_bajas, cambios_forma = v_cambios, cambios_datos = v_datos,
            sin_cambio = v_sin, para_revisar = v_rev
      WHERE id = p_lote;
 
-    RETURN QUERY SELECT v_altas, v_bajas, v_cambios, v_sin, v_rev;
+    RETURN QUERY SELECT v_altas, v_bajas, v_cambios, v_datos, v_sin, v_rev;
 END;
 $$ LANGUAGE plpgsql;
 

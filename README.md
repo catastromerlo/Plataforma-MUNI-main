@@ -159,7 +159,7 @@ node herramientas/usuarios.js listar             # estado de cada uno
 las 72 horas. Con ella la persona entra y el visor la obliga a elegir la suya
 antes de ver nada; nadie más la conoce. La temporal se entrega en persona o por
 un canal distinto al del nombre de usuario. Cada uno puede cambiar su contraseña
-después con el ícono de llave de la cabecera.
+después tocando su nombre en la cabecera, **Cambiar contraseña**.
 
 Los cambios valen en el acto, sin reiniciar. Cinco intentos fallidos seguidos
 bloquean ese usuario 15 minutos. Cada ingreso, salida, cambio de contraseña e

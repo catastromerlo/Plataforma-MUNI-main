@@ -75,6 +75,7 @@ async function simular(cli, loteId) {
     return {
         altas: por.alta || 0,
         cambios_forma: por.cambio_forma || 0,
+        cambios_datos: por.cambio_datos || 0,
         sin_cambio: por.sin_cambio || 0,
         bajas: por.baja || 0,
         para_revisar: rows.reduce((a, r) => a + r.rev, 0)
@@ -88,7 +89,7 @@ async function aplicar(cli, loteId) {
         const { rows: [c] } = await cli.query('SELECT * FROM aplicar_delta($1)', [loteId]);
         await cli.query('COMMIT');
         return {
-            altas: c.altas, bajas: c.bajas, cambios_forma: c.cambios_forma,
+            altas: c.altas, bajas: c.bajas, cambios_forma: c.cambios_forma, cambios_datos: c.cambios_datos,
             sin_cambio: c.sin_cambio, para_revisar: c.para_revisar
         };
     } catch (err) {
@@ -127,7 +128,7 @@ async function exportarVigentes(cli) {
 async function historialLotes(cli) {
     const { rows } = await cli.query(
         `SELECT id, archivo, creado_en, aplicado, aplicado_en,
-                total_entrada, altas, bajas, cambios_forma, sin_cambio, para_revisar
+                total_entrada, altas, bajas, cambios_forma, cambios_datos, sin_cambio, para_revisar
            FROM lote_import WHERE aplicado = true ORDER BY id DESC LIMIT 100`
     );
     return rows;

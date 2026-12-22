@@ -480,6 +480,29 @@
    ========================================================================== */
 .cabecera { box-shadow: inset 0 -1px 0 rgb(var(--acento-800) / .9), 0 4px 14px rgba(2, 6, 23, .18) !important; }
 
+/* Menú de la cuenta: se abre al tocar el nombre de usuario */
+.usuario-menu { position: relative; }
+#boton-usuario { display: flex; align-items: center; gap: 6px; padding: 8px; transition: background .15s; }
+#boton-usuario:hover, #boton-usuario[aria-expanded="true"] { background: rgb(var(--acento-800)); }
+#boton-usuario:focus-visible { outline: 2px solid rgb(var(--acento-400)); outline-offset: -2px; }
+.usuario-nombre { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.usuario-flecha { font-size: 18px; transition: transform .15s; }
+#boton-usuario[aria-expanded="true"] .usuario-flecha { transform: rotate(180deg); }
+.usuario-lista {
+    position: absolute; top: calc(100% + 10px); right: 0; z-index: 3000; width: 230px;
+    background: #fff; color: #0f172a; border: 1px solid #e2e8f0; box-shadow: 0 12px 28px rgba(15, 23, 42, .2);
+}
+.usuario-lista[hidden] { display: none; }
+.usuario-sesion { margin: 0; padding: 12px 14px; border-bottom: 1px solid #e2e8f0; font-size: 12px; color: #64748b; overflow-wrap: anywhere; }
+.usuario-sesion strong { color: #0f172a; }
+.usuario-lista a, .usuario-lista button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; font-size: 13.5px; font-weight: 500; text-align: left; }
+.usuario-lista a:hover, .usuario-lista a:focus-visible, .usuario-lista button:hover, .usuario-lista button:focus-visible { background: rgb(var(--acento-50)); outline: none; }
+.usuario-lista .material-icons { font-size: 19px; color: rgb(var(--acento-700)); }
+@media (max-width: 767px) {
+    #boton-usuario { padding: 6px; }
+    .usuario-nombre, .usuario-flecha { display: none; }
+}
+
 /* Sugerencias del buscador (ver iniciarBuscador en app.js) */
 .sugerencias {
     position: absolute; top: calc(100% + 6px); left: 0; z-index: 3000;
@@ -643,3 +666,23 @@
 .boton-primario:disabled { background: #cbd5e1; border-color: #cbd5e1; cursor: not-allowed; }
 .boton-secundario { color: #334155; background: #fff; border: 1px solid #d9dfe7; }
 .boton-secundario:hover { background: #f4f6f9; border-color: #c3cbd6; }
+
+/* Menú "Documentos" de la ficha: se despliega hacia arriba, sobre el cuerpo
+   de la ficha, para no quedar cortado por el borde de la hoja. */
+#parcel-modal .docs-menu { position: relative; flex: 1 1 0; display: flex; }
+#parcel-modal .docs-menu > .print-action { flex: 1 1 auto; }
+#parcel-modal .docs-menu-flecha { margin-left: auto; transition: transform .15s; }
+#parcel-modal .docs-menu > [aria-expanded="false"] .docs-menu-flecha { transform: rotate(180deg); }
+.docs-menu-lista {
+    position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20; min-width: 100%; width: max-content; max-width: 320px;
+    background: #fff; border: 1px solid rgb(var(--acento-200)); box-shadow: 0 10px 24px rgba(15, 23, 42, .18);
+    display: flex; flex-direction: column;
+}
+.docs-menu-lista[hidden] { display: none; }
+.docs-menu-lista button {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 0; background: #fff; cursor: pointer;
+    text-align: left; font: 600 13px 'Inter', system-ui, sans-serif; color: #0f172a; border-bottom: 1px solid #f1f5f9;
+}
+.docs-menu-lista button:last-child { border-bottom: 0; }
+.docs-menu-lista button:hover, .docs-menu-lista button:focus-visible { background: rgb(var(--acento-50)); outline: none; }
+.docs-menu-lista .material-icons { font-size: 18px; color: rgb(var(--acento-700)); }

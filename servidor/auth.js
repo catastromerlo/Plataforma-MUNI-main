@@ -219,6 +219,21 @@ function pideHtml(req) {
     return req.method === 'GET' && !req.path.startsWith('/api/') && String(req.headers.accept || '').includes('text/html');
 }
 
+/**
+ * Un enlace a una parcela ("/?ver=...&padron=...") tiene que seguir sirviendo
+ * después de pasar por el login. Se arrastran solo esos dos datos y siempre se
+ * vuelve a "/": nunca una dirección que venga en el enlace.
+ */
+function lugarPedido(req) {
+    const params = new URLSearchParams();
+    for (const clave of ['ver', 'padron']) {
+        const valor = req.query[clave];
+        if (typeof valor === 'string' && valor && valor.length <= 60) params.set(clave, valor);
+    }
+    const texto = params.toString();
+    return texto ? `?${texto}` : '';
+}
+
 function requiereSesion(req, res, next) {
     if (RUTAS_PUBLICAS.has(req.path)) return next();
     const sesion = sesionDe(req);
@@ -232,14 +247,14 @@ function requiereSesion(req, res, next) {
         req.sesion = sesion;
         return next();
     }
-    if (pideHtml(req)) return res.redirect(302, '/login');
+    if (pideHtml(req)) return res.redirect(302, `/login${req.path === '/' ? lugarPedido(req) : ''}`);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(401).json({ error: 'Sesión no iniciada o vencida.' });
 }
 
 function montar(app, express) {
     app.get('/login', (req, res) => {
-        if (sesionDe(req)) return res.redirect(302, '/');
+        if (sesionDe(req)) return res.redirect(302, `/${lugarPedido(req)}`);
         res.setHeader('Cache-Control', 'no-store');
         res.sendFile(path.join(DIR_WEB, 'login.html'));
     });

@@ -1342,6 +1342,83 @@ app.get('/api/opciones', async (req, res) => {
 });
 
 // ============================================================================
+// ENDPOINT: NÚMEROS DE RENTA PARA EL TABLERO
+// ----------------------------------------------------------------------------
+// Solo devuelve cantidades: ningún padrón, titular ni cuenta. Los números que
+// salen del plano los cuenta el navegador (web/js/tablero.js).
+// ============================================================================
+function tableroDePrueba() {
+    const padrones = new Set(cargarPadronesDePrueba().map((p) => p.PADRON));
+    let baldios = 0;
+    for (const padron of padrones) if (atributosDePrueba(padron).BAL_EDIF === 'BALDIO') baldios++;
+    const rubros = ['ALMACEN', 'GASTRONOMIA', 'ALOJAMIENTO', 'INDUMENTARIA', 'FERRETERIA', 'FARMACIA']
+        .map((rubro, i) => ({ rubro: `${rubro} (DEMO)`, cantidad: 120 - i * 18 }));
+    return {
+        _DEMO: true,
+        parcelas: { baldios, edificados: padrones.size - baldios, sinDato: 0 },
+        comercios: { total: rubros.reduce((s, r) => s + r.cantidad, 0), rubros }
+    };
+}
+
+app.get('/api/tablero', async (req, res) => {
+    const activePool = getPool();
+    if (!activePool) {
+        if (MODO_DEMO) {
+            res.setHeader('X-Datos-De-Prueba', 'true');
+            return res.json(tableroDePrueba());
+        }
+        return res.status(503).json({ error: 'Base de datos municipal no disponible en este momento.' });
+    }
+
+    try {
+        const [parcelas, comercios] = await Promise.all([
+            // Un padrón puede venir en varias filas. Si se contradicen, no se
+            // cuenta ni como baldío ni como edificado (igual que el informe).
+            activePool.request().query(`
+                WITH PorPadron AS (
+                    SELECT
+                        MAX(CASE WHEN UPPER(LTRIM(RTRIM(BAL_EDIF))) IN ('BALDIO', 'BALDÍO') THEN 1 ELSE 0 END) AS BALDIO,
+                        MAX(CASE WHEN UPPER(LTRIM(RTRIM(BAL_EDIF))) = 'EDIFICADO' THEN 1 ELSE 0 END) AS EDIFICADO
+                    FROM PROGRAM.dbo.VI_GIS_CATASTRO_PADRON
+                    WHERE ACTIVO = 1
+                      AND NRO_RENTA IS NOT NULL
+                      AND LTRIM(RTRIM(NRO_RENTA)) <> ''
+                    GROUP BY LTRIM(RTRIM(NRO_RENTA))
+                )
+                SELECT BALDIO, EDIFICADO, COUNT(*) AS CANTIDAD
+                FROM PorPadron
+                GROUP BY BALDIO, EDIFICADO
+            `),
+            // Si fallan los comercios, el resto del tablero sirve igual.
+            activePool.request().query(`
+                SELECT UPPER(LTRIM(RTRIM(RUBRO))) AS RUBRO, COUNT(DISTINCT CTA_COMERCIO) AS CANTIDAD
+                FROM PROGRAM.dbo.VI_GIS_CATASTRO_COMERCIO
+                WHERE RUBRO IS NOT NULL AND LTRIM(RTRIM(RUBRO)) <> ''
+                GROUP BY UPPER(LTRIM(RTRIM(RUBRO)))
+                ORDER BY CANTIDAD DESC;
+                SELECT COUNT(DISTINCT CTA_COMERCIO) AS TOTAL
+                FROM PROGRAM.dbo.VI_GIS_CATASTRO_COMERCIO;
+            `).catch((err) => { console.error('❌ Tablero: no se pudieron contar los comercios:', err); return null; })
+        ]);
+
+        const conteo = { baldios: 0, edificados: 0, sinDato: 0 };
+        for (const f of parcelas.recordset) {
+            conteo[f.BALDIO === f.EDIFICADO ? 'sinDato' : f.BALDIO ? 'baldios' : 'edificados'] += f.CANTIDAD;
+        }
+        res.json({
+            parcelas: conteo,
+            comercios: comercios && {
+                total: comercios.recordsets[1][0].TOTAL,
+                rubros: comercios.recordsets[0].map((f) => ({ rubro: f.RUBRO, cantidad: f.CANTIDAD }))
+            }
+        });
+    } catch (err) {
+        console.error('❌ Error al contar para el tablero:', err);
+        res.status(500).json({ error: 'No se pudieron contar los datos de Renta.' });
+    }
+});
+
+// ============================================================================
 // Ruta raíz: sirve el visor.
 // ----------------------------------------------------------------------------
 // Dos detalles que importan y que no se ven a simple vista:
@@ -1386,9 +1463,7 @@ app.get('/', (req, res) => {
 
     try {
         const html = fs.readFileSync(rutaHtml, 'utf8')
-            .replace(/(css\/app\.css)\?v=[^"']*/g, `$1?v=${version('css/app.css')}`)
-            .replace(/(js\/config\.js)\?v=[^"']*/g, `$1?v=${version('js/config.js')}`)
-            .replace(/(js\/app\.js)\?v=[^"']*/g,    `$1?v=${version('js/app.js')}`)
+            .replace(/((?:css|js)\/[\w-]+\.(?:css|js))\?v=[^"']*/g, (_, archivo) => `${archivo}?v=${version(archivo)}`)
             .replace(/__VERSION__/g, VERSION);
 
         res.type('html').send(html);

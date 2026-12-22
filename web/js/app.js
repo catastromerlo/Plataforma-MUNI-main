@@ -2473,6 +2473,9 @@ ${p._DEMO ? `
                 nomenclaturaId = `${sec}${manz}${parc}000000`;
             }
 
+            // Hasta que lleguen los datos, que no se pueda imprimir ni compartir
+            // con los de la parcela anterior.
+            currentFeatureProps = null;
             showModalLoading(padronId || nomenclaturaId);
 
             let datosSQL = {};
@@ -4572,12 +4575,22 @@ ${p._DEMO ? `
         }
 
         // "/?ver=lat,lng": lo usa el panel para mostrar una parcela puntual.
+        // "&padron=" lo agrega "Copiar enlace": elige bien si hay parcelas
+        // encimadas, abre la unidad justa en una PH y encuentra la parcela
+        // aunque un plano nuevo la haya corrido de lugar.
         function irAlLugarPedido() {
-            const m = /^(-?\d+\.?\d*),(-?\d+\.?\d*)$/.exec(new URLSearchParams(location.search).get('ver') || '');
+            const pedido = new URLSearchParams(location.search);
+            const m = /^(-?\d+\.?\d*),(-?\d+\.?\d*)$/.exec(pedido.get('ver') || '');
             if (!m) return;
             const lugar = [Number(m[1]), Number(m[2])];
             map.setView(lugar, 19);
-            abrirParcelaEn(...lugar);
+            const padron = (pedido.get('padron') || '').trim();
+            const delPadron = indicePadrones.get(normalizarPadron(padron)) || [];
+            const parcela = delPadron.find((l) => contienePunto(l, ...lugar)) || delPadron[0];
+            window._searchedPadron = padron || null;
+            const abierta = parcela ? parcela.fire('click') : abrirParcelaEn(...lugar);
+            window._searchedPadron = null;
+            if (!abierta) avisar('En el plano actual no hay ninguna parcela en el lugar de ese enlace.', { tipo: 'advertencia', duracion: 10000 });
         }
 
         async function loadData() {

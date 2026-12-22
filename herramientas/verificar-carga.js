@@ -10,7 +10,8 @@
 //   node herramientas/verificar-carga.js
 //
 // Crea una base aparte (plano_verificar), la usa y la borra. No toca la base
-// del plano. El usuario de PLANO_DB_* necesita permiso para crear bases.
+// del plano. Necesita un usuario que pueda crear bases: si el visor ya
+// tiene el suyo propio, correrlo con PLANO_DB_USER=postgres y su contraseña.
 //
 // CÓDIGO DE SALIDA
 //   0 = todo bien   1 = algo falló   3 = base no configurada
@@ -112,6 +113,43 @@ async function main() {
             f[1] = parcela(1, null, rect(x0, y0, x0 + M * 0.97, y0 + M));
             const d = await cargar(f);
             assert.deepStrictEqual([d.altas, d.bajas, d.cambios_forma], [0, 0, 1]);
+        });
+        await probar('la capa de cambios separa altas, bajas y retoques', async () => {
+            const f = base(), [x0, y0] = f[3].geometry.coordinates[0][0];
+            await cargar(f);
+            f[2] = parcela(2, '13-7777');
+            f[3] = parcela(3, '13-5003', rect(x0, y0, x0 + M * 0.5, y0 + M));
+            f.splice(10, 1);
+            await cargar(f);
+            const { lotes, lote, features } = await imp.cambiosDelPlano(a);
+            const tipos = features.map((x) => x.properties.tipo).sort();
+            assert.deepStrictEqual(tipos, ['baja', 'cambio_datos', 'cambio_forma']);
+            assert.strictEqual(lotes[0].id, lote);
+            // Una base vieja, sin los motivos guardados, tiene que dar lo mismo.
+            await a.query('UPDATE parcela_version SET motivo_alta = NULL, motivo_baja = NULL');
+            await a.query(esquema);
+            assert.deepStrictEqual((await imp.cambiosDelPlano(a)).features.map((x) => x.properties.tipo).sort(), tipos);
+        });
+        await probar('la lista para revisar encuentra los casos y recuerda la respuesta', async () => {
+            const f = base();
+            f[20] = parcela(20, null);
+            f[21] = parcela(21, '13-5022');
+            await cargar(f);
+            const casos = await imp.paraRevisar(a);
+            assert.deepStrictEqual(casos.map((c) => c.tipo).sort(), ['padron_repetido', 'padron_repetido', 'sin_padron']);
+            const c = casos.find((x) => x.tipo === 'sin_padron');
+            await imp.guardarRevision(a, { huella: c.huella, tipo: c.tipo, estado: 'bien', usuario: 'ana' });
+            f.splice(500, 1);
+            await cargar(f);
+            assert.strictEqual((await imp.paraRevisar(a)).find((x) => x.tipo === 'sin_padron').estado, 'bien');
+        });
+        await probar('sin puntos no se publica, y el mapa anterior queda como estaba', async () => {
+            const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'publicar-'));
+            const rutas = { parcelas: path.join(dir, 'a.json'), puntos: path.join(dir, 'b.json') };
+            fs.writeFileSync(rutas.parcelas, 'anterior');
+            await assert.rejects(imp.publicar(a, rutas), codigo(409));
+            assert.strictEqual(fs.readFileSync(rutas.parcelas, 'utf8'), 'anterior');
+            fs.rmSync(dir, { recursive: true });
         });
     } finally {
         a.release(); b.release();

@@ -2,7 +2,8 @@
 // LOGIN DEL VISOR
 // ----------------------------------------------------------------------------
 // Un solo nivel de acceso: quien tiene usuario y contraseña entra, quien no,
-// no ve nada (ni la página, ni la API, ni los GeoJSON). No hay roles todavía.
+// no ve nada (ni la página, ni la API, ni los GeoJSON). El único permiso
+// aparte es el del panel del plano ("panel": true en usuarios.json).
 //
 // USUARIOS
 //   Viven en servidor/usuarios.json, que NO se versiona. Se administran con
@@ -338,8 +339,18 @@ function montar(app, express) {
 
     app.get('/api/sesion', (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
-        res.json({ usuario: req.usuario, debeCambiar: Boolean(req.sesion && req.sesion.debeCambiar) });
+        res.json({ usuario: req.usuario, debeCambiar: Boolean(req.sesion && req.sesion.debeCambiar), panel: puedeUsarPanel(req.usuario) });
     });
+}
+
+// Quién puede administrar el plano (/admin).
+function puedeUsarPanel(usuario) {
+    const registro = leerUsuarios().usuarios[usuario];
+    return Boolean(registro && registro.panel === true);
+}
+
+function hayUsuariosDePanel() {
+    return Object.values(leerUsuarios().usuarios).some((r) => r.panel === true);
 }
 
 function cantidadDeUsuarios() {
@@ -349,6 +360,9 @@ function cantidadDeUsuarios() {
 module.exports = {
     montar,
     cantidadDeUsuarios,
+    puedeUsarPanel,
+    hayUsuariosDePanel,
+    registrar,
     // Para herramientas/usuarios.js
     hashearClave,
     generarClaveTemporal,

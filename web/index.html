@@ -71,6 +71,7 @@
                     </button>
                     <div id="menu-usuario" class="usuario-lista" hidden>
                         <p class="usuario-sesion">Sesión de <strong id="menu-usuario-nombre"></strong></p>
+                        <a href="/admin" id="menu-panel" hidden><span class="material-icons" aria-hidden="true">edit_location_alt</span>Administrar el plano</a>
                         <a href="/cambiar-clave"><span class="material-icons" aria-hidden="true">key</span>Cambiar contraseña</a>
                         <button type="button" onclick="cerrarSesion()"><span class="material-icons" aria-hidden="true">logout</span>Cerrar sesión</button>
                     </div>
@@ -100,6 +101,12 @@
                 <span class="cajon-seccion flex-shrink-0">Capas del mapa</span>
                 <!-- Contenedor del control de capas de Leaflet -->
                 <div id="layer-control-container" class="custom-layer-control flex-shrink-0"></div>
+                <div id="cambios-detalle" class="cambios-detalle flex-shrink-0" hidden>
+                    <label for="cambios-fecha">Cambios del plano cargado el</label>
+                    <select id="cambios-fecha" class="campo w-full"></select>
+                    <ul id="cambios-leyenda"></ul>
+                </div>
+                <p id="plano-fecha" class="plano-fecha flex-shrink-0" hidden></p>
 
                 <!-- SISTEMA MODULAR DE FILTROS DESPLEGABLES -->
                 <div class="flex-shrink-0">

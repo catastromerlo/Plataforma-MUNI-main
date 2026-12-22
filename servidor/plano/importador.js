@@ -8,6 +8,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const fs = require('fs');
 
 function normalizarClave(v) {
     const s = String(v == null ? '' : v).trim();
@@ -106,10 +107,10 @@ async function revisarDelta(cli, tabla) {
     const limite = Math.max(LIMITE_MINIMO, Math.floor(n.vigentes * LIMITE_PORCENTAJE / 100));
     const alertas = [];
     if (n.bajas > limite) {
-        alertas.push({ tipo: 'bajas', n: n.bajas, texto: `Se darían de baja ${n.bajas} de ${n.vigentes} parcelas. Lo más probable es que el plano esté incompleto.` });
+        alertas.push({ tipo: 'bajas', n: n.bajas, texto: `Se darían de baja ${n.bajas.toLocaleString('es-AR')} de ${n.vigentes.toLocaleString('es-AR')} parcelas. Lo más probable es que el plano esté incompleto.` });
     }
     if (n.pierden > limite) {
-        alertas.push({ tipo: 'sin_padron', n: n.pierden, texto: `${n.pierden} parcelas perderían su padrón. Lo más probable es que al plano le falten los bloques con los datos.` });
+        alertas.push({ tipo: 'sin_padron', n: n.pierden, texto: `${n.pierden.toLocaleString('es-AR')} parcelas perderían su padrón. Lo más probable es que al plano le falten los bloques con los datos.` });
     }
     return alertas;
 }
@@ -157,7 +158,7 @@ async function prepararLote(cli, { archivo, contenido, geojson }) {
 
 // Aplica el lote: o entra todo o nada. Si el plano tiene alertas, exige que
 // `confirmar` sea el número que se mostró al simular.
-async function aplicar(cli, loteId, { confirmar } = {}) {
+async function aplicar(cli, loteId, { confirmar, usuario } = {}) {
     return enExclusiva(cli, async () => {
         const { rows: [lote] } = await cli.query('SELECT aplicado FROM lote_import WHERE id = $1', [loteId]);
         if (!lote) throw new ErrorDeCarga('Después de simular este plano se cargó otro. Volvé a simularlo para aplicarlo.', 409);
@@ -170,6 +171,7 @@ async function aplicar(cli, loteId, { confirmar } = {}) {
         if (necesario !== null && Number(confirmar) !== necesario) {
             throw new ErrorDeCarga(alertas.map((a) => a.texto).join(' '), 422, { alertas, confirmar: necesario });
         }
+        await cli.query('UPDATE lote_import SET aplicado_por = $2 WHERE id = $1', [loteId, usuario || null]);
         return {
             altas: c.altas, bajas: c.bajas, cambios_forma: c.cambios_forma, cambios_datos: c.cambios_datos,
             sin_cambio: c.sin_cambio, para_revisar: c.para_revisar
@@ -209,23 +211,136 @@ async function exportarVigentes(cli) {
 
 async function historialLotes(cli) {
     const { rows } = await cli.query(
-        `SELECT id, archivo, creado_en, aplicado, aplicado_en,
+        `SELECT id, archivo, creado_en, aplicado, aplicado_en, aplicado_por, publicado_en,
                 total_entrada, altas, bajas, cambios_forma, cambios_datos, sin_cambio, para_revisar
            FROM lote_import WHERE aplicado = true ORDER BY id DESC LIMIT 100`
     );
     return rows;
 }
 
+// Deja en el visor el plano vigente. Primero escribe los dos archivos al lado
+// y recién después los cambia de nombre: nadie llega a leer uno por la mitad.
+async function publicar(cli, { parcelas: rutaParcelas, puntos: rutaPuntos }) {
+    const { parcelas, puntos } = await exportarVigentes(cli);
+    if (!parcelas.length) throw new ErrorDeCarga('La base no tiene ninguna parcela vigente. No se tocó el mapa.', 409);
+    if (!puntos.length) throw new ErrorDeCarga('El plano vigente no trae los puntos con las claves. Hay que volver a cargarlo desde el DXF. No se tocó el mapa.', 409);
+    const rutas = [[rutaParcelas, parcelas], [rutaPuntos, puntos]].map(([ruta, features]) => {
+        fs.writeFileSync(ruta + '.tmp', JSON.stringify({ type: 'FeatureCollection', features }));
+        return ruta;
+    });
+    for (const ruta of rutas) fs.renameSync(ruta + '.tmp', ruta);
+    await cli.query(`UPDATE lote_import SET publicado_en = now()
+                      WHERE id = (SELECT max(id) FROM lote_import WHERE aplicado)`);
+    return { parcelas: parcelas.length, puntos: puntos.length };
+}
+
+// Lo que cambió en una carga, como GeoJSON para pintarlo en el mapa. La primera
+// carga no cuenta como cambio: ahí todo es alta.
+async function cambiosDelPlano(cli, loteId) {
+    const { rows: lotes } = await cli.query(
+        `SELECT id, aplicado_en AS fecha, altas, bajas, cambios_forma, cambios_datos
+           FROM lote_import
+          WHERE aplicado AND id > (SELECT min(id) FROM lote_import WHERE aplicado)
+            AND altas + bajas + cambios_forma + cambios_datos > 0
+          ORDER BY id DESC LIMIT 20`
+    );
+    const lote = lotes.find((l) => Number(l.id) === Number(loteId)) || lotes[0];
+    if (!lote) return { lotes: [], lote: null, features: [] };
+    const { rows } = await cli.query(
+        `SELECT jsonb_build_object('type', 'Feature',
+                    'geometry', ST_AsGeoJSON(geom, 6)::jsonb,
+                    'properties', jsonb_build_object('tipo', tipo, 'padron', nro_renta, 'nomencla', nomencla)) AS f
+           FROM (SELECT geom, nro_renta, nomencla, motivo_alta AS tipo FROM parcela_version WHERE lote_alta = $1
+                 UNION ALL
+                 SELECT geom, nro_renta, nomencla, 'baja' FROM parcela_version WHERE lote_baja = $1 AND motivo_baja = 'baja') x
+          ORDER BY tipo = 'baja' DESC, ST_Area(geom) DESC`,
+        [lote.id]
+    );
+    return { lotes, lote: lote.id, features: rows.map((r) => r.f) };
+}
+
+// ----------------------------------------------------------------------------
+// Para revisar: lo que parece raro en el plano vigente. No todo es un error (un
+// cantero no lleva padrón), por eso cada caso se puede marcar como que está bien.
+// Las propiedades horizontales reconocidas (UNIDADES) no cuentan como problema.
+// ----------------------------------------------------------------------------
+const SQL_PROBLEMAS = `
+WITH v AS (
+    SELECT id, nro_renta, nomencla, geom, hash_geom, props, ST_Area(geom::geography) AS area
+      FROM parcela_version WHERE vigente_hasta IS NULL
+),
+con_numero AS (
+    SELECT * FROM v WHERE nro_renta ~ '-.*[0-9]' AND NOT props ? 'ENCIMADO'
+),
+casos AS (
+    SELECT id, CASE WHEN 4 * pi() * area / GREATEST(ST_Perimeter(geom::geography) ^ 2, 0.01) < 0.3
+                    THEN 'franja' ELSE 'sin_padron' END AS tipo, '' AS detalle
+      FROM v WHERE nro_renta IS NULL
+    UNION ALL
+    SELECT id, 'padron_incompleto', 'Dice "' || nro_renta || '"'
+      FROM v WHERE nro_renta IS NOT NULL AND (nro_renta !~ '-.*[0-9]' OR nro_renta ~ '[[:space:]]')
+    UNION ALL
+    SELECT c.id, 'padron_repetido', 'También está en ' || (n - 1) || CASE WHEN n = 2 THEN ' parcela más' ELSE ' parcelas más' END
+      FROM con_numero c JOIN (SELECT nro_renta, count(*) AS n FROM con_numero GROUP BY 1 HAVING count(*) > 1) r USING (nro_renta)
+    UNION ALL
+    SELECT c.id, 'nomenclatura_repetida', 'También la tiene ' || (SELECT string_agg(DISTINCT o.nro_renta, ', ') FROM v o
+                WHERE o.nomencla = c.nomencla AND o.nro_renta <> c.nro_renta AND NOT o.props ? 'ENCIMADO')
+      FROM v c JOIN (SELECT nomencla FROM v WHERE nomencla IS NOT NULL AND NOT props ? 'ENCIMADO'
+                      GROUP BY 1 HAVING count(DISTINCT nro_renta) > 1) r USING (nomencla)
+     WHERE c.nro_renta IS NOT NULL AND NOT c.props ? 'ENCIMADO'
+    UNION ALL
+    SELECT id, 'nomenclatura_rara', CASE WHEN nomencla IS NULL THEN 'Le falta la nomenclatura'
+                ELSE 'Tiene ' || length(nomencla) || ' caracteres, van 22' END
+      FROM v WHERE nro_renta IS NOT NULL AND length(coalesce(nomencla, '')) <> 22
+    UNION ALL
+    SELECT id, 'varias_claves', 'Hay ' || ((props->>'CLAVES_EXTRA')::int + 1) || ' bloques con datos en un solo contorno'
+      FROM v WHERE props ? 'CLAVES_EXTRA'
+    UNION ALL
+    SELECT id, 'encimada', 'Queda encima de ' || string_agg(otra, ', ')
+      FROM (SELECT a.id, coalesce(b.nro_renta, 'un contorno sin padrón') AS otra
+              -- Va contra la tabla, y no contra v, para aprovechar su índice espacial.
+              FROM parcela_version a JOIN parcela_version b
+                ON a.geom && b.geom AND a.id <> b.id
+               AND (ST_Area(a.geom), b.id) < (ST_Area(b.geom), a.id)
+             WHERE a.vigente_hasta IS NULL AND b.vigente_hasta IS NULL
+               AND ST_Area(ST_Intersection(a.geom, b.geom)::geography) > GREATEST(10, 0.05 * ST_Area(a.geom::geography))) e
+     GROUP BY id
+)
+SELECT c.tipo, c.detalle, v.nro_renta, v.nomencla, v.hash_geom AS huella, round(v.area::numeric)::int AS area_m2,
+       ST_Y(p) AS lat, ST_X(p) AS lng
+  FROM casos c JOIN v USING (id), LATERAL ST_PointOnSurface(v.geom) p
+ ORDER BY v.nomencla NULLS LAST, v.nro_renta, v.id`;
+
+// El cálculo tarda un par de segundos y solo cambia cuando entra un plano.
+let problemasEnMemoria = { lote: null, casos: null };
+
+
 // "Para revisar" estable: parcelas vigentes sin clave (NRO_RENTA). Son las que
 // hay que completar o avisarle a Catastro.
 async function paraRevisar(cli) {
-    const { rows } = await cli.query(
-        `SELECT id, nomencla, lote_alta, vigente_desde
-           FROM parcela_version
-          WHERE vigente_hasta IS NULL AND clave_norm IS NULL
-          ORDER BY id LIMIT 500`
+    const { rows: [{ lote }] } = await cli.query('SELECT max(id) AS lote FROM lote_import WHERE aplicado');
+    if (!problemasEnMemoria.casos || problemasEnMemoria.lote !== lote) {
+        problemasEnMemoria = { lote, casos: (await cli.query(SQL_PROBLEMAS)).rows };
+    }
+    const { rows } = await cli.query('SELECT huella, tipo, estado, nota, usuario FROM revision');
+    const hechas = new Map(rows.map((r) => [r.huella + r.tipo, r]));
+    return problemasEnMemoria.casos.map((c) => {
+        const r = hechas.get(c.huella + c.tipo);
+        return r ? { ...c, estado: r.estado, nota: r.nota, usuario: r.usuario } : c;
+    });
+}
+
+// Marca un caso como revisado. Sin estado, lo vuelve a dejar pendiente.
+async function guardarRevision(cli, { huella, tipo, estado: est, nota, usuario }) {
+    if (!est) {
+        await cli.query('DELETE FROM revision WHERE huella = $1 AND tipo = $2', [huella, tipo]);
+        return;
+    }
+    await cli.query(
+        `INSERT INTO revision (huella, tipo, estado, nota, usuario) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (huella, tipo) DO UPDATE SET estado = $3, nota = $4, usuario = $5, fecha = now()`,
+        [huella, tipo, est, nota || null, usuario || null]
     );
-    return rows;
 }
 
 // Una ocupa más de la mitad de la otra. Los vecinos que apenas se pisan no
@@ -263,12 +378,15 @@ async function estado(cli) {
             (SELECT count(*) FROM parcela_version)::int AS versiones,
             (SELECT count(*) FROM lote_import WHERE aplicado)::int AS cargas,
             (SELECT count(*) FROM parcela_vigente WHERE clave_norm IS NULL)::int AS revisar,
-            (SELECT to_char(max(aplicado_en), 'DD/MM/YYYY') FROM lote_import WHERE aplicado) AS ultima_carga`
+            (SELECT to_char(max(aplicado_en), 'DD/MM/YYYY') FROM lote_import WHERE aplicado) AS ultima_carga,
+            (SELECT to_char(max(publicado_en), 'DD/MM/YYYY') FROM lote_import) AS ultima_publicacion,
+            EXISTS (SELECT 1 FROM lote_import WHERE aplicado AND altas + bajas + cambios_forma + cambios_datos > 0
+                       AND id > coalesce((SELECT max(id) FROM lote_import WHERE publicado_en IS NOT NULL), 0)) AS falta_publicar`
     );
     return r;
 }
 
 module.exports = {
     ErrorDeCarga, normalizarClave, prepararLote, aplicar, descartarLote,
-    exportarVigentes, historialLotes, paraRevisar, historiaParcela, estado
+    exportarVigentes, publicar, historialLotes, cambiosDelPlano, paraRevisar, guardarRevision, historiaParcela, estado
 };

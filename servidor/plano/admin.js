@@ -2,26 +2,36 @@
 // PANEL DE ADMINISTRACIÓN DEL PLANO
 // ----------------------------------------------------------------------------
 // Monta /admin (la página) y /api/admin/* (las acciones) sobre el mismo visor.
-// Está detrás del login de usuario (como todo el sitio) y además pide una
-// CLAVE DE ADMINISTRACIÓN propia (PLANO_ADMIN_CLAVE en .env). Sin esa clave no
-// se entra, aunque se tenga sesión de usuario.
+// Está detrás del login de usuario, como todo el sitio, y además pide permiso:
 //
-// Simple a propósito: una sola clave compartida para Catastro, guardada en
-// memoria como token con vencimiento, igual que el login de usuarios. No hay
-// roles por usuario todavía.
+//   - Lo normal: entra quien tiene el permiso "panel" en su usuario. Se da con
+//     node herramientas/usuarios.js panel <nombre.apellido> si
+//     Así queda registrado quién aplicó cada plano.
+//   - Mientras ningún usuario tenga ese permiso, sigue valiendo la clave
+//     compartida PLANO_ADMIN_CLAVE del .env. Con el primer permiso que se da,
+//     la clave compartida deja de funcionar.
 // ============================================================================
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
 const { pool, configurada } = require('./db');
 const imp = require('./importador');
+const subida = require('./subida');
+const auth = require('../auth');
 
 const NOMBRE_COOKIE = 'visor_admin';
 const HORAS = Number(process.env.PLANO_ADMIN_HORAS) > 0 ? Number(process.env.PLANO_ADMIN_HORAS) : 8;
 const DURACION_MS = HORAS * 60 * 60 * 1000;
 const DIR_WEB = path.join(__dirname, '..', '..', 'web');
+
+// Los dos archivos que lee el visor (ver PLANO en web/js/app.js).
+const PUBLICADOS = {
+    parcelas: path.join(DIR_WEB, 'datos', 'Merlo2026Parcelas-V1.json'),
+    puntos: path.join(DIR_WEB, 'datos', 'MerloPuntosNomeclaParcelasV2.json')
+};
 
 const tokens = new Map(); // token -> vence
 setInterval(() => {
@@ -62,6 +72,7 @@ function leerCookie(req, nombre) {
 }
 
 function adminDe(req) {
+    if (auth.hayUsuariosDePanel()) return auth.puedeUsarPanel(req.usuario);
     const t = leerCookie(req, NOMBRE_COOKIE);
     if (!t) return null;
     const vence = tokens.get(t);
@@ -85,7 +96,25 @@ function escribirCookie(res, req, valor, maxAgeSeg) {
 function requiereAdmin(req, res, next) {
     res.setHeader('Cache-Control', 'no-store');
     if (adminDe(req)) return next();
-    return res.status(401).json({ error: 'Falta la clave de administración.', necesitaClave: true });
+    if (auth.hayUsuariosDePanel()) return res.status(403).json({ error: 'Tu usuario no tiene permiso para administrar el plano.' });
+    return res.status(401).json({ error: 'Falta la clave de administración.' });
+}
+
+// Pone el esquema al día la primera vez que se usa la base. Así, después de
+// actualizar el programa no hace falta correr ningún comando.
+let esquemaListo = null;
+function ponerAlDia() {
+    if (!esquemaListo) {
+        esquemaListo = pool().query(fs.readFileSync(path.join(__dirname, 'esquema.sql'), 'utf8'))
+            .catch((err) => { esquemaListo = null; throw err; });
+    }
+    return esquemaListo;
+}
+
+async function conCliente(fn) {
+    await ponerAlDia();
+    const cli = await pool().connect();
+    try { return await fn(cli); } finally { cli.release(); }
 }
 
 // Corre una acción con un cliente de la base, o 503 si no está configurada.
@@ -93,15 +122,12 @@ async function conBase(res, fn) {
     if (!configurada()) {
         return res.status(503).json({ error: 'La base del plano no está configurada en el servidor (.env).' });
     }
-    const cli = await pool().connect();
     try {
-        return await fn(cli);
+        return await conCliente(fn);
     } catch (err) {
         if (err instanceof imp.ErrorDeCarga) return res.status(err.codigo).json({ error: err.message, ...err.datos });
         console.error('Error en el panel del plano:', err.message);
         return res.status(500).json({ error: 'Error en la base del plano: ' + err.message });
-    } finally {
-        cli.release();
     }
 }
 
@@ -115,11 +141,15 @@ function montar(app, express) {
 
     app.get('/api/admin/sesion', (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
-        res.json({ admin: Boolean(adminDe(req)), configurada: configurada(), claveConfigurada: claveConfigurada() });
+        const porUsuario = auth.hayUsuariosDePanel();
+        res.json({ admin: Boolean(adminDe(req)), usuario: req.usuario, porUsuario, claveConfigurada: !porUsuario && claveConfigurada() });
     });
 
     app.post('/api/admin/login', express.json({ limit: '2kb' }), (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
+        if (auth.hayUsuariosDePanel()) {
+            return res.status(403).json({ error: 'La clave compartida ya no se usa. Tu usuario necesita permiso para el panel.' });
+        }
         if (!claveConfigurada()) {
             return res.status(503).json({ error: 'No hay clave de administración configurada en el servidor (PLANO_ADMIN_CLAVE).' });
         }
@@ -146,30 +176,62 @@ function montar(app, express) {
         res.json({ ok: true });
     });
 
-    // De acá para abajo, todo pide la clave de administración.
+    // Lo que cambió en cada carga, para la capa del visor. La ve cualquiera que
+    // haya entrado, no hace falta el panel. Sin base configurada no hay capa.
+    app.get('/api/plano/cambios', async (req, res) => {
+        res.setHeader('Cache-Control', 'no-store');
+        if (!configurada()) return res.json({ lotes: [], lote: null, features: [], publicado: null });
+        return conBase(res, async (cli) => {
+            const { ultima_publicacion: publicado } = await imp.estado(cli);
+            res.json({ ...await imp.cambiosDelPlano(cli, req.query.lote), publicado });
+        });
+    });
+
+    // De acá para abajo, todo pide permiso de administración.
     app.use('/api/admin', requiereAdmin);
 
-    // Simular: recibe el GeoJSON como cuerpo JSON. Carga staging, registra el
-    // lote y devuelve el delta, SIN aplicar. Devuelve el loteId para aplicar.
-    app.post('/api/admin/plano/simular', express.json({ limit: '60mb' }), (req, res) => conBase(res, async (cli) => {
-        const archivo = String(req.query.archivo || 'plano.json').slice(0, 200);
-        const geojson = req.body;
-        if (!geojson || !Array.isArray(geojson.features)) {
-            return res.status(400).json({ error: 'El archivo no es un GeoJSON con features.' });
+    // Subir un plano: el DXF tal cual, o el .json ya convertido. Responde apenas
+    // termina de recibirlo; el resto se sigue con /trabajo.
+    app.post('/api/admin/plano/subir', async (req, res) => {
+        if (!configurada()) return res.status(503).json({ error: 'La base del plano no está configurada en el servidor (.env).' });
+        try {
+            const archivo = path.basename(String(req.query.archivo || 'plano')).slice(0, 200);
+            return res.status(202).json(await subida.recibir(req, { archivo, usuario: req.usuario, conCliente }));
+        } catch (err) {
+            const codigo = err instanceof imp.ErrorDeCarga ? err.codigo : 500;
+            if (codigo === 500) console.error('Error al recibir el plano:', err.message);
+            return res.headersSent || req.destroyed ? undefined : res.status(codigo).set('Connection', 'close').json({ error: err.message });
         }
-        res.json(await imp.prepararLote(cli, { archivo, contenido: JSON.stringify(geojson), geojson }));
-    }));
+    });
 
+    app.get('/api/admin/plano/trabajo', (req, res) => res.json({ trabajo: subida.estado() }));
+
+    // Aplica lo simulado y, si salió bien, lo deja en el mapa. Si falla solo la
+    // publicación, los cambios quedan guardados y se puede volver a publicar.
     app.post('/api/admin/plano/aplicar', express.json({ limit: '2kb' }), (req, res) => conBase(res, async (cli) => {
         const loteId = Number(req.body && req.body.loteId);
         if (!loteId) return res.status(400).json({ error: 'Falta el loteId.' });
-        const resultado = await imp.aplicar(cli, loteId, { confirmar: req.body.confirmar });
-        res.json({ ok: true, loteId, resultado });
+        const resultado = await imp.aplicar(cli, loteId, { confirmar: req.body.confirmar, usuario: req.usuario });
+        subida.olvidar(loteId);
+        auth.registrar('plano_aplicado', req.usuario, req);
+        let publicado = null, errorPublicar = null;
+        try { publicado = await imp.publicar(cli, PUBLICADOS); } catch (err) {
+            console.error('Se aplicó el plano pero no se pudo publicar:', err.message);
+            errorPublicar = err.message;
+        }
+        res.json({ ok: true, loteId, resultado, publicado, errorPublicar });
+    }));
+
+    app.post('/api/admin/plano/publicar', (req, res) => conBase(res, async (cli) => {
+        const publicado = await imp.publicar(cli, PUBLICADOS);
+        auth.registrar('plano_publicado', req.usuario, req);
+        res.json({ ok: true, publicado });
     }));
 
     app.post('/api/admin/plano/descartar', express.json({ limit: '2kb' }), (req, res) => conBase(res, async (cli) => {
         const loteId = Number(req.body && req.body.loteId);
         if (loteId) await imp.descartarLote(cli, loteId);
+        subida.olvidar(loteId);
         res.json({ ok: true });
     }));
 
@@ -179,6 +241,15 @@ function montar(app, express) {
 
     app.get('/api/admin/plano/revisar', (req, res) => conBase(res, async (cli) => {
         res.json({ revisar: await imp.paraRevisar(cli) });
+    }));
+
+    app.post('/api/admin/plano/revisar', express.json({ limit: '4kb' }), (req, res) => conBase(res, async (cli) => {
+        const { huella, tipo, estado, nota } = req.body || {};
+        if (!/^[0-9a-f]{32}$/.test(huella) || !/^[a-z_]{3,40}$/.test(tipo) || !['', 'bien', 'corregir'].includes(estado)) {
+            return res.status(400).json({ error: 'Faltan datos para guardar la revisión.' });
+        }
+        await imp.guardarRevision(cli, { huella, tipo, estado, nota: String(nota || '').trim().slice(0, 500), usuario: req.usuario });
+        res.json({ ok: true });
     }));
 
     app.get('/api/admin/plano/parcela', (req, res) => conBase(res, async (cli) => {

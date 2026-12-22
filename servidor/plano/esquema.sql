@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS lote_import (
 );
 -- Misma forma, pero con otro padrón, nomenclatura o dato del bloque.
 ALTER TABLE lote_import ADD COLUMN IF NOT EXISTS cambios_datos integer NOT NULL DEFAULT 0;
+ALTER TABLE lote_import ADD COLUMN IF NOT EXISTS aplicado_por text;          -- usuario del visor
+ALTER TABLE lote_import ADD COLUMN IF NOT EXISTS publicado_en timestamptz;   -- cuándo pasó al mapa
 
 -- --------------------------------------------------------------------------
 -- parcela_version: el corazón. Una fila por cada VERSIÓN de cada polígono.
@@ -68,6 +70,11 @@ CREATE TABLE IF NOT EXISTS parcela_version (
     vigente_desde   timestamptz NOT NULL DEFAULT now(),
     vigente_hasta   timestamptz                             -- NULL = vigente
 );
+
+-- Por qué se abrió esta versión: 'alta', 'cambio_forma' o 'cambio_datos'. Y por
+-- qué se cerró: 'baja', o el mismo motivo que la versión que la reemplazó.
+ALTER TABLE parcela_version ADD COLUMN IF NOT EXISTS motivo_alta text;
+ALTER TABLE parcela_version ADD COLUMN IF NOT EXISTS motivo_baja text;
 
 CREATE INDEX IF NOT EXISTS ix_pv_vigente   ON parcela_version (clave_norm) WHERE vigente_hasta IS NULL;
 CREATE INDEX IF NOT EXISTS ix_pv_hash      ON parcela_version (hash_geom)  WHERE vigente_hasta IS NULL;
@@ -256,14 +263,14 @@ BEGIN
     -- Cierra las versiones vigentes que se reemplazan (cambio de forma o datos) o que
     -- se dan de baja.
     UPDATE parcela_version v
-       SET vigente_hasta = now(), lote_baja = p_lote
+       SET vigente_hasta = now(), lote_baja = p_lote, motivo_baja = d.estado
       FROM _delta d
      WHERE d.vid = v.id AND v.vigente_hasta IS NULL
        AND d.estado IN ('cambio_forma', 'cambio_datos', 'baja');
 
     -- Inserta las versiones nuevas (altas y cambios).
-    INSERT INTO parcela_version (clave_norm, nro_renta, nomencla, geom, hash_geom, props, lote_alta)
-    SELECT s.clave_norm, s.nro_renta, s.nomencla, s.geom, s.hash_geom, s.props, p_lote
+    INSERT INTO parcela_version (clave_norm, nro_renta, nomencla, geom, hash_geom, props, lote_alta, motivo_alta)
+    SELECT s.clave_norm, s.nro_renta, s.nomencla, s.geom, s.hash_geom, s.props, p_lote, d.estado
       FROM staging s JOIN _delta d ON d.sfid = s.fid
      WHERE d.estado IN ('alta', 'cambio_forma', 'cambio_datos');
 
@@ -293,3 +300,39 @@ CREATE OR REPLACE VIEW parcela_vigente AS
     SELECT id, clave_norm, nro_renta, nomencla, geom, props
       FROM parcela_version
      WHERE vigente_hasta IS NULL;
+
+-- --------------------------------------------------------------------------
+-- Versiones guardadas antes de que existiera el motivo: se deduce comparando
+-- con lo que se cerró en la misma carga.
+-- --------------------------------------------------------------------------
+UPDATE parcela_version n
+   SET motivo_alta = CASE
+       WHEN EXISTS (SELECT 1 FROM parcela_version o WHERE o.lote_baja = n.lote_alta AND o.hash_geom = n.hash_geom) THEN 'cambio_datos'
+       WHEN EXISTS (SELECT 1 FROM parcela_version o WHERE o.lote_baja = n.lote_alta AND o.clave_norm = n.clave_norm) THEN 'cambio_forma'
+       WHEN EXISTS (SELECT 1 FROM parcela_version o WHERE o.lote_baja = n.lote_alta AND o.geom && n.geom
+                       AND ST_Area(ST_Intersection(ST_MakeValid(o.geom), ST_MakeValid(n.geom))) > 0.9 * GREATEST(ST_Area(n.geom), ST_Area(o.geom))) THEN 'cambio_forma'
+       ELSE 'alta' END
+ WHERE n.motivo_alta IS NULL;
+UPDATE parcela_version o
+   SET motivo_baja = CASE
+       WHEN EXISTS (SELECT 1 FROM parcela_version n WHERE n.lote_alta = o.lote_baja AND n.hash_geom = o.hash_geom) THEN 'cambio_datos'
+       WHEN EXISTS (SELECT 1 FROM parcela_version n WHERE n.lote_alta = o.lote_baja AND n.clave_norm = o.clave_norm) THEN 'cambio_forma'
+       WHEN EXISTS (SELECT 1 FROM parcela_version n WHERE n.lote_alta = o.lote_baja AND n.geom && o.geom
+                       AND ST_Area(ST_Intersection(ST_MakeValid(o.geom), ST_MakeValid(n.geom))) > 0.9 * GREATEST(ST_Area(n.geom), ST_Area(o.geom))) THEN 'cambio_forma'
+       ELSE 'baja' END
+ WHERE o.vigente_hasta IS NOT NULL AND o.motivo_baja IS NULL;
+
+-- --------------------------------------------------------------------------
+-- revision: lo que Catastro ya miró de la lista "Para revisar". Se guarda por
+-- la huella de la forma, así la respuesta sigue valiendo en el plano de la
+-- semana siguiente mientras la parcela no cambie.
+-- --------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS revision (
+    huella    text        NOT NULL,
+    tipo      text        NOT NULL,
+    estado    text        NOT NULL CHECK (estado IN ('bien', 'corregir')),
+    nota      text,
+    usuario   text,
+    fecha     timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (huella, tipo)
+);

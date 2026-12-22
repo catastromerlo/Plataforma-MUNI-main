@@ -205,6 +205,14 @@ function Guardar-Configuracion {
         if (-not $puestos.ContainsKey($clave)) { $salida += "$clave=$($nuevos[$clave])" }
     }
 
+    # La plantilla no trae activas las opciones de la base del plano (PLANO_...).
+    # Se conservan las que ya estaban, para no desconectarla al configurar Renta.
+    if (Test-Path $rutaEnv) {
+        foreach ($linea in (Get-Content $rutaEnv -Encoding UTF8)) {
+            if ($linea -match '^\s*PLANO_\w+\s*=' -and $salida -notcontains $linea) { $salida += $linea }
+        }
+    }
+
     # Sin BOM: Node lee el .env como texto plano, y un BOM le ensucia la primera
     # variable, que suele ser justamente el nombre del servidor.
     $sinBom = New-Object System.Text.UTF8Encoding($false)

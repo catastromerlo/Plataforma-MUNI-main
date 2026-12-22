@@ -108,6 +108,33 @@
   .hecha p + p{margin-top:6px}
   code{font:12.5px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 
+  .avance{margin-top:14px}
+  progress{width:100%;height:10px;accent-color:var(--verde)}
+  .avance .nota{margin:6px 0 0}
+  .alerta{margin:0 0 18px;padding:14px 16px;border-left:3px solid var(--cambio);background:#fffbeb}
+  .alerta p{margin-bottom:8px}
+  .alerta label{display:block;margin-bottom:6px;font-weight:600}
+  .alerta input{width:150px;padding:9px 12px;border:1px solid #a9b8b2;background:#fff}
+  .publicar{padding:16px 18px;border-top:1px solid var(--linea);background:#fffbeb}
+  .publicar .btn{width:100%;margin-top:12px}
+
+  /* Para revisar */
+  .filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .filtros button{padding:7px 12px;border:1px solid #b6c3be;background:#fff;font-size:13px}
+  .filtros button:hover{border-color:var(--verde)}
+  .filtros button[aria-pressed=true]{background:var(--bosque);border-color:var(--bosque);color:#fff}
+  .filtros b{margin-left:6px;font-variant-numeric:tabular-nums}
+  .solo{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px}
+  .solo input{width:16px;height:16px;accent-color:var(--verde)}
+  #tbRevisar td{vertical-align:top}
+  #tbRevisar td.que{white-space:normal;min-width:220px}
+  #tbRevisar small{display:block;color:var(--gris)}
+  .resp{display:flex;gap:6px}
+  .resp button{padding:5px 10px;border:1px solid #b6c3be;background:#fff;font-size:13px}
+  .resp button:hover{border-color:var(--verde)}
+  .resp button.si{background:#d1fae5;border-color:var(--verde);font-weight:700}
+  .resp button.no{background:#fef3c7;border-color:var(--cambio);font-weight:700}
+
   /* Tablas */
   .tabla{overflow:auto;max-height:calc(100vh - 230px)}
   table{width:100%;border-collapse:collapse}
@@ -130,6 +157,7 @@
   .tl li:last-child{padding-bottom:0}
   .tl li::before{content:"";position:absolute;left:-7px;top:5px;width:12px;height:12px;border-radius:50%;background:#94a39d;border:2px solid #fff}
   .tl li.vig::before{background:var(--verde)}
+  .ir{padding:0;border:0;background:none;color:var(--verde);text-decoration:underline}
   .tl small{display:block;font-size:13px;color:var(--gris)}
 
   /* Entrada con clave: misma pantalla que el ingreso al visor */
@@ -197,40 +225,41 @@
           <div class="paso" id="paso1">
             <span class="n" aria-hidden="true">1</span>
             <div>
-              <h2>Elegir el archivo</h2>
-              <p class="nota">Es el .json que sale de convertir el DXF de Catastro. El DXF no se sube directo.</p>
-              <input type="file" id="file" accept=".json,.geojson,application/json" class="hide">
+              <h2>Elegir el plano</h2>
+              <p class="nota">El DXF de Catastro tal como sale de AutoCAD (Guardar como, DXF). También sirve un plano ya convertido (.json).</p>
+              <input type="file" id="file" accept=".dxf,.json,.geojson" class="hide">
               <button type="button" class="drop" id="drop">
                 <span class="material-icons" id="dropIcono" aria-hidden="true">upload_file</span>
-                <span><b id="dropTxt">Elegir el plano convertido</b><small id="dropNota">También podés arrastrarlo hasta acá</small></span>
+                <span><b id="dropTxt">Elegir el DXF</b><small id="dropNota">También podés arrastrarlo hasta acá</small></span>
               </button>
+              <div class="avance hide" id="avance" role="status">
+                <progress id="avanceBarra" max="100"></progress>
+                <p class="nota" id="avanceTxt"></p>
+              </div>
+              <div class="err hide" id="errCarga" role="alert"></div>
             </div>
           </div>
           <div class="paso espera" id="paso2">
             <span class="n" aria-hidden="true">2</span>
             <div>
-              <h2>Simular</h2>
-              <p class="nota" style="margin-bottom:14px">Muestra qué cambiaría. El plano vigente no se toca.</p>
-              <button type="button" class="btn" id="btnSimular" disabled>Simular cambios</button>
-              <div class="err hide" id="errCarga" role="alert"></div>
-            </div>
-          </div>
-          <div class="paso espera" id="paso3">
-            <span class="n" aria-hidden="true">3</span>
-            <div>
               <h2>Revisar y aplicar</h2>
-              <p class="nota" id="esperaResultado">Acá vas a ver las diferencias antes de guardarlas.</p>
+              <p class="nota" id="esperaResultado">Acá vas a ver qué cambia antes de guardarlo.</p>
               <div class="hide" id="resultado">
-                <p class="nota" id="tituloResultado">Diferencias con el plano vigente. Todavía no se guardó nada.</p>
+                <p class="nota" id="tituloResultado"></p>
                 <dl class="delta">
                   <div class="alta"><dt>Altas</dt><dd class="k" id="kAlta">0</dd><dd class="que">Parcelas que no estaban</dd></div>
                   <div class="baja"><dt>Bajas</dt><dd class="k" id="kBaja">0</dd><dd class="que">Ya no vienen en el archivo</dd></div>
                   <div class="cambio"><dt>Cambios de forma</dt><dd class="k" id="kCambio">0</dd><dd class="que">La misma parcela con otro dibujo</dd></div>
                   <div class="cambio"><dt>Cambios de datos</dt><dd class="k" id="kDatos">0</dd><dd class="que">Otro padrón, nomenclatura u otro dato</dd></div>
                   <div><dt>Sin cambios</dt><dd class="k" id="kSin">0</dd><dd class="que">Quedan igual que antes</dd></div>
-                  <div><dt>Para revisar</dt><dd class="k" id="kRev">0</dd><dd class="que">Sin padrón, o reconocidas solo por su ubicación</dd></div>
+                  <div><dt>Conviene mirar</dt><dd class="k" id="kRev">0</dd><dd class="que">Sin padrón, o reconocidas solo por su ubicación</dd></div>
                 </dl>
-                <button type="button" class="btn" id="btnAplicar">Aplicar estos cambios</button>
+                <div class="alerta hide" id="alerta">
+                  <div id="alertaTxt"></div>
+                  <label for="confirmar" id="confirmarTxt"></label>
+                  <input id="confirmar" inputmode="numeric" autocomplete="off">
+                </div>
+                <button type="button" class="btn" id="btnAplicar">Aplicar y publicar en el mapa</button>
                 <div class="err hide" id="errAplicar" role="alert"></div>
                 <div class="hecha hide" id="aplicado" role="status"></div>
               </div>
@@ -243,8 +272,13 @@
           <dl class="datos">
             <div><dt>Parcelas</dt><dd id="vParcelas">…</dd></div>
             <div><dt>Última carga</dt><dd id="vUltima">…</dd></div>
-            <div><dt>Sin padrón</dt><dd id="vRevisar">…</dd></div>
+            <div><dt>En el mapa desde</dt><dd id="vPublicado">…</dd></div>
           </dl>
+          <div class="publicar hide" id="faltaPublicar">
+            <p>Hay cambios guardados que el mapa todavía no muestra.</p>
+            <button type="button" class="btn" id="btnPublicar">Publicar en el mapa</button>
+            <div class="err hide" id="errPublicar" role="alert"></div>
+          </div>
         </aside>
       </div>
     </section>
@@ -253,17 +287,20 @@
       <h1>Historial de cargas</h1>
       <p class="bajada">Las versiones del plano que se aplicaron, de la más nueva a la más vieja. Cargar un plano no borra los anteriores.</p>
       <div class="hoja tabla"><table>
-        <thead><tr><th>Lote</th><th>Fecha</th><th>Archivo</th><th class="n">Altas</th><th class="n">Bajas</th><th class="n">Forma</th><th class="n">Datos</th><th class="n">Para revisar</th></tr></thead>
-        <tbody id="tbLotes"><tr><td colspan="8" class="vacio">Cargando…</td></tr></tbody>
+        <thead><tr><th>Lote</th><th>Fecha</th><th>Archivo</th><th class="n">Altas</th><th class="n">Bajas</th><th class="n">Forma</th><th class="n">Datos</th><th>Aplicado por</th><th>En el mapa</th></tr></thead>
+        <tbody id="tbLotes"><tr><td colspan="9" class="vacio">Cargando…</td></tr></tbody>
       </table></div>
     </section>
 
     <section data-view="revisar" class="hide">
       <h1>Para revisar</h1>
-      <p class="bajada">Parcelas vigentes sin padrón. Se ven en el mapa, pero no se pueden consultar por padrón. Se corrigen en AutoCAD y entran con el próximo plano.</p>
+      <p class="bajada">Lo que parece raro en el plano vigente. No todo es un error: un cantero no lleva padrón. Mirá cada caso en el mapa y marcalo. La marca se conserva en los planos siguientes mientras la parcela no cambie.</p>
+      <div class="filtros" id="filtros" role="group" aria-label="Tipo de caso"></div>
+      <label class="solo"><input type="checkbox" id="soloPendientes" checked> Mostrar solo lo que falta mirar</label>
+      <div class="err hide" id="errRevisar" role="alert"></div>
       <div class="hoja tabla"><table>
-        <thead><tr><th>Nomenclatura</th><th class="n">Lote de alta</th><th>Desde</th></tr></thead>
-        <tbody id="tbRevisar"><tr><td colspan="3" class="vacio">Cargando…</td></tr></tbody>
+        <thead><tr><th>Padrón</th><th>Nomenclatura</th><th>Qué pasa</th><th>Mapa</th><th>Respuesta</th></tr></thead>
+        <tbody id="tbRevisar"><tr><td colspan="5" class="vacio">Buscando casos…</td></tr></tbody>
       </table></div>
     </section>
 
@@ -313,6 +350,6 @@
   </div>
 </div>
 
-<script src="js/admin.js?v=2"></script>
+<script src="js/admin.js?v=3"></script>
 </body>
 </html>

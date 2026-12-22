@@ -5,8 +5,8 @@ llega del AutoCAD de Catastro, y que deja ver qué cambió de una semana a la
 otra. Es una base **propia y separada**: no toca la base de Renta ni el visor
 actual. Mientras no se configure, todo sigue funcionando como siempre.
 
-> Esto está en construcción (Fase 1 del plan). El visor todavía lee el plano
-> del archivo GeoJSON; esta base convive al lado.
+> El visor lee el plano de los dos archivos de `web/datos/`. Esta base los genera:
+> el panel los reemplaza cada vez que se aplica un plano.
 
 ---
 
@@ -70,62 +70,76 @@ PLANO_DB_PASSWORD=la-que-elegiste-al-instalar
 
 Ese archivo no se sube a git: la contraseña se queda en la PC.
 
-Después, crear el esquema una sola vez:
+Después, darle al visor un usuario propio en la base y permiso de panel a quien
+carga los planos:
 
 ```bash
-node herramientas/importar-plano.js --init
+node herramientas/importar-plano.js --crear-usuario
+node herramientas/usuarios.js panel nombre.apellido si
 ```
 
-Se puede volver a correr sin perder datos, y hay que hacerlo después de
-actualizar el programa.
+El primero crea `visor_plano`, que solo puede usar esta base, y lo deja en el
+`.env` en lugar de `postgres`. Hay que reiniciar el visor. La contraseña de
+`postgres` ya no queda en el archivo: guardarla aparte.
+
+Las tablas se crean y se ponen al día solas cuando el panel usa la base.
 
 ---
 
 ## Cargar un plano nuevo (cada semana)
 
-Es el mismo archivo GeoJSON que hoy se copia a `web/datos/`. Primero se **simula**
-(no guarda nada) y se mira el informe:
+En `/admin`, **Cargar plano nuevo**:
+
+1. Elegir el DXF tal como sale de AutoCAD. El servidor lo convierte en un
+   proceso aparte (el visor sigue respondiendo) y lo compara con el vigente.
+2. Mirar las diferencias y tocar **Aplicar y publicar en el mapa**.
+
+Controles:
+
+- Solo se aplica el plano que se revisó. Si en el medio se sube otro, el
+  anterior ya no se puede aplicar.
+- Si se dan de baja, o pierden el padrón, más del 1 % de las parcelas (y más de
+  20), hay que escribir el número exacto para confirmar.
+- Entra todo o nada. Si falla solo la publicación, queda el botón **Publicar en
+  el mapa** para repetirla.
+- El historial guarda qué usuario aplicó cada carga.
+
+También se puede por comando, con el plano ya convertido:
 
 ```bash
-node herramientas/importar-plano.js "C:\ruta\PlanoNuevo.json"
+node herramientas/dxf-a-geojson.js Plano.dxf -o Plano.json
+node herramientas/importar-plano.js Plano.json
+node herramientas/importar-plano.js Plano.json --aplicar
 ```
 
-Muestra algo como:
+El primero convierte, el segundo simula y el tercero guarda. Este camino no
+publica: después hay que usar el botón del panel.
 
-```
-  ── Qué cambiaría ─────────────────────────────
-     Altas (parcelas nuevas):      12
-     Cambios de forma:             5
-     Cambios de datos (padrón...): 4
-     Sin cambios:                  17610
-     Bajas (ya no vienen):         3
-     Para revisar (a mano):        2
-  ──────────────────────────────────────────────
-```
-
-Si el informe tiene sentido, se **aplica** (ahí sí guarda, todo junto o nada):
-
-```bash
-node herramientas/importar-plano.js "C:\ruta\PlanoNuevo.json" --aplicar
-```
+Para comprobar que la carga sigue siendo segura después de tocar el código:
+`node herramientas/verificar-carga.js` (usa una base aparte y la borra).
 
 ### Cómo decide qué cambió
 
 - **Sin cambios**: el polígono tiene la misma forma y los mismos datos que uno
   ya vigente. Se compara por una "huella" de la forma ajustada a 1 cm, así volver a
   exportar el mismo dibujo con ruido en los decimales no cuenta como cambio.
-- **Cambio de forma**: la misma parcela (misma clave, o más del 90% de área en
-  común) aparece con otra forma.
+- **Cambio de forma**: la misma parcela (misma clave, o más del 90 % de área en
+  común, medido en las dos) aparece con otra forma.
 - **Cambio de datos**: la forma es la misma, pero cambió el padrón, la
   nomenclatura u otro dato del bloque. Se guarda una versión nueva.
-- **Alta**: una forma nueva que no estaba.
+- **Alta**: una forma nueva que no estaba. Una subdivisión queda como baja de la
+  original y alta de cada lote, vinculadas en **Explorar parcelas**.
 - **Baja**: una parcela vigente que ya no viene en el archivo.
-- **Para revisar**: altas o bajas sin clave, o cambios emparejados solo por
-  superposición. Se aplican igual, pero conviene mirarlas. (En el plano actual
-  hay unos 367 polígonos sin clave y 220 con clave repetida; estos son los que
-  caen acá.)
+- **Conviene mirar**: altas o bajas sin clave, o cambios emparejados solo por
+  superposición. Se aplican igual.
 
----
+### Para revisar
+
+Aparte de los cambios, el panel lista lo que parece raro en todo el plano
+vigente: sin padrón, padrones o nomenclaturas repetidos o mal formados, y
+parcelas encimadas. Cada caso se marca como **Está bien** o **Corregir**. La marca
+se guarda por la forma de la parcela, así que sigue valiendo en el plano
+siguiente. No corrige nada: eso se hace en AutoCAD.
 
 ---
 

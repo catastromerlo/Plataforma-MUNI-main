@@ -811,6 +811,7 @@
         }
 
         function closeModal() {
+            cerrarMenuDocumentos();
             const modal = document.getElementById('parcel-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
@@ -1191,118 +1192,130 @@
 <meta charset="UTF-8">
 <title>Libre de Deuda de Faltas - ${esc(p.NRO_RENTA || p.PADRON || '')}</title>
 <style>
-    /* SIN DEPENDENCIAS EXTERNAS
-       La versión anterior de este documento cargaba Tailwind desde internet
-       para dos o tres clases. En una computadora municipal sin salida a
-       internet eso deja el documento sin estilos justo cuando hay que
-       imprimirlo. Acá está todo el CSS que necesita, escrito a mano. */
-    @media print {
-        @page { size: A4 portrait; margin: 18mm; }
-        .no-print { display: none !important; }
-        body { -webkit-print-color-adjust: exact; }
+    /* SIN DEPENDENCIAS EXTERNAS: todo el CSS está acá, para que el documento
+       se vea igual en una computadora municipal sin salida a internet.
+
+       La redacción es la del modelo oficial (LIBRE__DEUDA__DE__FALTAS.docx)
+       y no se toca: acá solo cambia la presentación. */
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 64px 16px 32px; background: #e8edf0; color: #111; font-family: Arial, Helvetica, sans-serif; }
+
+    .barra {
+        position: fixed; top: 0; left: 0; right: 0; z-index: 5; min-height: 48px; padding: 8px 16px;
+        background: #064e3b; color: #fff; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: 12px;
     }
-    body { font-family: 'Arial', sans-serif; font-size: 13px; color: #000; line-height: 1.6; margin: 0; padding: 18mm; }
+    .barra-grupo { display: flex; gap: 8px; }
+    .boton { border: 0; padding: 9px 14px; cursor: pointer; font: 700 11px Arial, sans-serif; text-transform: uppercase; letter-spacing: .04em; background: #fff; color: #064e3b; }
+    .boton-borde { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.6); }
 
-    /* El escudo queda fijo en su posición original (borde izquierdo del
-       encabezado): se saca del flujo con position:absolute para que no empuje
-       ni condicione al bloque de texto. El título y el subtítulo, al ser un
-       bloque normal a ancho completo, se centran sobre toda la hoja de forma
-       independiente de dónde está el escudo. */
-    .header-faltas { position: relative; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 24px; }
-    .escudo-box { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
-    .escudo-box img { max-width: 100%; max-height: 100%; }
-    .titulo-faltas { font-size: 26px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; line-height: 1; text-align: center; }
-    .subtitulo-faltas { font-size: 13px; font-weight: 700; margin-top: 4px; text-align: center; }
-    .titulo-doc { text-align: center; font-size: 16px; font-weight: 800; text-decoration: underline; text-transform: uppercase; margin-bottom: 24px; }
-    .cuerpo-parrafo { text-align: justify; text-transform: uppercase; margin-bottom: 18px; }
-
-    /* Campos corregibles: subrayado punteado sutil, y resaltan en amarillo al
-       hacer foco, para que se vea de un vistazo qué se puede editar. */
-    .campo-editable { outline: none; cursor: text; border-bottom: 1px dashed #94a3b8; padding: 0 2px; }
-    .campo-editable:focus { background: #fef9c3; border-bottom: 1px solid #ca8a04; }
-    .obs-linea { margin-bottom: 15px; }
-    .ticket-field {
-        outline: none; cursor: text; font-weight: 800; border: 1px solid #000;
-        padding: 3px 15px; display: inline-block; min-width: 180px;
-    }
-    .ticket-field:focus { background: #fef9c3; }
-    .ticket-field:empty:before { content: attr(data-placeholder); color: #9ca3af; font-weight: 400; }
-    .firma-block { margin-top: 70px; font-size: 13px; }
-    .firma-linea { margin-bottom: 12px; }
-
-    /* Aviso de condóminos: solo pantalla, nunca sale impreso. */
     .aviso-condominos {
-        background: #fef3c7; border: 1px solid #f59e0b; color: #78350f;
-        padding: 10px 14px; margin-bottom: 20px; font-size: 12px; line-height: 1.5;
+        width: 210mm; max-width: 100%; margin: 0 auto 12px; background: #fef3c7; border: 1px solid #f59e0b; color: #78350f;
+        padding: 10px 14px; font-size: 12px; line-height: 1.5;
     }
     .lista-condominos { margin-top: 6px; font-weight: 700; }
 
-    .pie-acciones { margin-top: 60px; text-align: center; }
-    .boton-imprimir {
-        background: #4338ca; color: #fff; border: none; cursor: pointer;
-        padding: 12px 32px; font-weight: 800; font-size: 11px;
-        text-transform: uppercase; letter-spacing: .1em;
-        box-shadow: 0 4px 12px rgba(67,56,202,.25);
+    .hoja {
+        width: 210mm; min-height: 297mm; margin: 0 auto; padding: 18mm 22mm 20mm; background: #fff;
+        box-shadow: 0 3px 14px rgba(15,23,42,.16); display: flex; flex-direction: column;
     }
-    .boton-imprimir:hover { background: #3730a3; }
-    .nota-pie { font-size: 10px; color: #6b7280; margin-top: 8px; }
+
+    .encabezado { display: grid; grid-template-columns: 22mm 1fr 22mm; align-items: center; padding-bottom: 5mm; border-bottom: 2.5px solid #111; }
+    .encabezado img { width: 20mm; height: 22mm; object-fit: contain; }
+    .encabezado-texto { text-align: center; }
+    .titulo-faltas { font-size: 25px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; line-height: 1.1; }
+    .subtitulo-faltas { margin-top: 2mm; font-size: 12px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #333; }
+    .linea-fina { height: 0; border-top: .5px solid #111; margin-top: 1.2mm; }
+
+    .titulo-doc { margin: 12mm 0 9mm; text-align: center; font-size: 15px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; }
+
+    .cuerpo-parrafo { margin: 0 0 6mm; text-align: justify; text-transform: uppercase; font-size: 12.5px; line-height: 1.9; }
+
+    /* Campos corregibles: subrayado punteado sutil, y resaltan en amarillo al
+       hacer foco, para que se vea de un vistazo qué se puede editar. */
+    .campo-editable { outline: none; cursor: text; font-weight: 700; border-bottom: 1px dashed #94a3b8; padding: 0 2px; }
+    .campo-editable:focus { background: #fef9c3; border-bottom: 1px solid #ca8a04; }
+
+    .observaciones { display: flex; flex-wrap: wrap; align-items: center; gap: 3mm; margin-top: 4mm; padding: 4mm 5mm; border: 1px solid #c8cdd2; background: #f8fafb; font-size: 12px; }
+    .observaciones u { font-weight: 700; }
+    .ticket-field { outline: none; cursor: text; font-weight: 800; border: 1px solid #111; background: #fff; padding: 2mm 4mm; min-width: 48mm; }
+    .ticket-field:focus { background: #fef9c3; }
+    .ticket-field:empty:before { content: attr(data-placeholder); color: #9ca3af; font-weight: 400; }
+
+    /* Bloque de firma al pie de la hoja: cada dato con su línea para firmar. */
+    .firma-block { margin-top: auto; padding-top: 20mm; display: grid; grid-template-columns: max-content 75mm; gap: 7mm 4mm; align-items: end; font-size: 12px; }
+    .firma-block span { font-weight: 700; }
+    .firma-block div { border-bottom: 1px solid #111; height: 6mm; }
+
+    @media print {
+        body { padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .no-print { display: none !important; }
+        .hoja { box-shadow: none; margin: 0; height: 297mm; }
+        .campo-editable { border-bottom-color: transparent; }
+        .observaciones { background: #fff; }
+        .ticket-field:empty:before { content: ''; }
+    }
+    @media screen and (max-width: 840px) { .hoja { width: 100%; min-height: 0; padding: 10mm 6mm; } .aviso-condominos { width: 100%; } }
 </style>
 </head>
 <body>
+    <div class="barra no-print">
+        <span>Revisá los campos editables (se resaltan al hacer clic) y completá el N° de ticket antes de imprimir.</span>
+        <div class="barra-grupo">
+            <button class="boton" onclick="window.print()">Imprimir / PDF</button>
+            <button class="boton boton-borde" onclick="window.close()">Cerrar</button>
+        </div>
+    </div>
+
     ${avisoVariosTitulares}
 
-    <div class="header-faltas">
-        <div class="escudo-box">
+    <main class="hoja">
+        <div class="encabezado">
             <img src="${origen}/img/escudoMerlo.jpg" alt="Escudo de Villa de Merlo">
+            <div class="encabezado-texto">
+                <div class="titulo-faltas">Juzgado de Faltas</div>
+                <div class="subtitulo-faltas">Villa de Merlo</div>
+            </div>
+            <div></div>
         </div>
-        <div>
-            <div class="titulo-faltas">Juzgado de Faltas</div>
-            <div class="subtitulo-faltas">Villa de Merlo</div>
-        </div>
-    </div>
+        <div class="linea-fina"></div>
 
-    <div class="titulo-doc">Constancia de Libre de Deuda</div>
+        <div class="titulo-doc">Constancia de Libre de Deuda</div>
 
-    <p class="cuerpo-parrafo">
-        POR LA PRESENTE SE DEJA CONSTANCIA QUE
-        <span class="campo-editable" contenteditable="true">EL/LA SR./SRA.</span>
-        <span class="campo-editable" contenteditable="true">${esc(nombreTitular)}</span>,
-        D.N.I. N°<span class="campo-editable" contenteditable="true">${esc(numdocumento)}</span>,
-        CON DOMICILIO EN CALLE <span class="campo-editable" contenteditable="true">${esc(domicilioTitular)}</span>,
-        VILLA DE MERLO, SAN LUIS, PROPIETARIO/A DEL INMUEBLE QUE SE DESIGNA COMO SECCIÓN
-        <span class="campo-editable" contenteditable="true">${esc(seccionValor)}</span>,
-        MANZANA <span class="campo-editable" contenteditable="true">${esc(manzanaValor)}</span>,
-        PARCELA <span class="campo-editable" contenteditable="true">${esc(parcelaValor)}</span>,
-        NO REGISTRA ANTECEDENTES MOTIVADOS EN INFRACCIONES DETECTADAS POR INSPECTORES DE LA
-        MUNICIPALIDAD DE LA VILLA DE MERLO, SAN LUIS. --------
-    </p>
-
-    <p class="cuerpo-parrafo">
-        LA VIGENCIA DE LA CONSTANCIA SE EXTIENDE POR EL TÉRMINO DE <b>48 HORAS</b>, PARA SER
-        PRESENTADOS ANTE LA AUTORIDAD MUNICIPAL REQUIRENTE; EN LA VILLA DE MERLO, SAN LUIS,
-        A LOS <span class="campo-editable" contenteditable="true">${esc(diaTexto)}</span> DÍAS DEL MES DE
-        <span class="campo-editable" contenteditable="true">${esc(mesTexto)}</span> DEL AÑO
-        <span class="campo-editable" contenteditable="true">${esc(anioTexto)}</span>.
-    </p>
-
-    <div class="obs-linea">
-        <u>OBSERVACIONES:</u> N° DE TICKET DE LIBRE DE DEUDA:
-        <span class="ticket-field" contenteditable="true" data-placeholder="Completar N°"></span>
-    </div>
-
-    <div class="firma-block">
-        <div class="firma-linea">Firma del solicitante: ...........................</div>
-        <div class="firma-linea">Aclaración: ..................................</div>
-        <div class="firma-linea">DNI: ...............</div>
-    </div>
-
-    <div class="pie-acciones no-print">
-        <button class="boton-imprimir" onclick="window.print()">Imprimir Libre Deuda</button>
-        <p class="nota-pie">
-            Revise y complete los campos editables (resaltan en amarillo al hacer clic)
-            antes de imprimir, especialmente el N° de Ticket.
+        <p class="cuerpo-parrafo">
+            POR LA PRESENTE SE DEJA CONSTANCIA QUE
+            <span class="campo-editable" contenteditable="true">EL/LA SR./SRA.</span>
+            <span class="campo-editable" contenteditable="true">${esc(nombreTitular)}</span>,
+            D.N.I. N°<span class="campo-editable" contenteditable="true">${esc(numdocumento)}</span>,
+            CON DOMICILIO EN CALLE <span class="campo-editable" contenteditable="true">${esc(domicilioTitular)}</span>,
+            VILLA DE MERLO, SAN LUIS, PROPIETARIO/A DEL INMUEBLE QUE SE DESIGNA COMO SECCIÓN
+            <span class="campo-editable" contenteditable="true">${esc(seccionValor)}</span>,
+            MANZANA <span class="campo-editable" contenteditable="true">${esc(manzanaValor)}</span>,
+            PARCELA <span class="campo-editable" contenteditable="true">${esc(parcelaValor)}</span>,
+            NO REGISTRA ANTECEDENTES MOTIVADOS EN INFRACCIONES DETECTADAS POR INSPECTORES DE LA
+            MUNICIPALIDAD DE LA VILLA DE MERLO, SAN LUIS. --------
         </p>
-    </div>
+
+        <p class="cuerpo-parrafo">
+            LA VIGENCIA DE LA CONSTANCIA SE EXTIENDE POR EL TÉRMINO DE <b>48 HORAS</b>, PARA SER
+            PRESENTADOS ANTE LA AUTORIDAD MUNICIPAL REQUIRENTE; EN LA VILLA DE MERLO, SAN LUIS,
+            A LOS <span class="campo-editable" contenteditable="true">${esc(diaTexto)}</span> DÍAS DEL MES DE
+            <span class="campo-editable" contenteditable="true">${esc(mesTexto)}</span> DEL AÑO
+            <span class="campo-editable" contenteditable="true">${esc(anioTexto)}</span>.
+        </p>
+
+        <div class="observaciones">
+            <u>OBSERVACIONES:</u> N° DE TICKET DE LIBRE DE DEUDA:
+            <span class="ticket-field" contenteditable="true" data-placeholder="Completar N°"></span>
+        </div>
+
+        <div class="firma-block">
+            <span>Firma del solicitante:</span><div></div>
+            <span>Aclaración:</span><div></div>
+            <span>DNI:</span><div></div>
+        </div>
+    </main>
 </body>
 </html>
                 `);
@@ -1313,6 +1326,73 @@
                 document.getElementById('loader').style.display = 'none';
             }
         }
+
+        // ====================================================================
+        // DOCUMENTOS DE LA PARCELA
+        // --------------------------------------------------------------------
+        // La lista del menú "Documentos" de la ficha. Para sumar un documento
+        // se agrega una entrada: titulo, icono (Material Icons) y abrir(), que
+        // recibe las propiedades de la parcela seleccionada.
+        // ====================================================================
+        const DOCUMENTOS_PARCELA = [
+            { titulo: 'Libre deuda de faltas', icono: 'gavel', abrir: () => imprimirLibreDeuda() },
+            { titulo: 'Certificado final de obra', icono: 'description', abrir: () => imprimirCertificadoFinalObra() },
+            { titulo: 'Certificado de aprobación', icono: 'verified', abrir: (p) => abrirDocumentoDeParcela('certificado-aprobacion.html', p) }
+        ];
+
+        // Los documentos que viven en su propia página reciben la parcela por
+        // la dirección (solo padrón y nomenclatura) y consultan el resto.
+        function abrirDocumentoDeParcela(pagina, p) {
+            const params = new URLSearchParams({
+                padron: String(p.NRO_RENTA || p.PADRON || '').trim(),
+                nomenclatura: String(p.NOMENCLA || p.NOMENCLATURA || p.NOMENCLATU || '').trim()
+            });
+            const ventana = window.open(CONFIG.url(`${pagina}?${params}`), '_blank');
+            if (!ventana) avisar('El navegador bloqueó la ventana del documento. Habilitá las ventanas emergentes para este sitio y volvé a intentar.', { tipo: 'error', duracion: 12000 });
+        }
+
+        function cerrarMenuDocumentos() {
+            const lista = document.getElementById('menu-documentos');
+            const boton = document.getElementById('boton-documentos');
+            if (lista) lista.hidden = true;
+            if (boton) boton.setAttribute('aria-expanded', 'false');
+        }
+
+        function alternarMenuDocumentos(event) {
+            event.stopPropagation();
+            const lista = document.getElementById('menu-documentos');
+            const boton = document.getElementById('boton-documentos');
+            if (!lista.hidden) return cerrarMenuDocumentos();
+            lista.innerHTML = '';
+            DOCUMENTOS_PARCELA.forEach((doc) => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.setAttribute('role', 'menuitem');
+                item.innerHTML = '<span class="material-icons" aria-hidden="true"></span><span></span>';
+                item.firstChild.textContent = doc.icono;
+                item.lastChild.textContent = doc.titulo;
+                item.addEventListener('click', () => {
+                    cerrarMenuDocumentos();
+                    if (currentFeatureProps) doc.abrir(currentFeatureProps);
+                });
+                lista.appendChild(item);
+            });
+            lista.hidden = false;
+            boton.setAttribute('aria-expanded', 'true');
+            lista.firstChild.focus();
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest || !e.target.closest('.docs-menu')) cerrarMenuDocumentos();
+        });
+        document.addEventListener('keydown', (e) => {
+            const lista = document.getElementById('menu-documentos');
+            if (e.key === 'Escape' && lista && !lista.hidden) {
+                e.stopImmediatePropagation();
+                cerrarMenuDocumentos();
+                document.getElementById('boton-documentos').focus();
+            }
+        }, true);
 
         function imprimirCertificadoFinalObra() {
             if (!currentFeatureProps) return;

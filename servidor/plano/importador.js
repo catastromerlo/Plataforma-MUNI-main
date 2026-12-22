@@ -102,17 +102,26 @@ async function descartarLote(cli, loteId) {
     await cli.query('DELETE FROM lote_import WHERE id = $1 AND aplicado = false', [loteId]);
 }
 
-// Exporta el plano vigente como arreglo de features GeoJSON.
+// Exporta el plano vigente. El visor usa dos archivos: los polígonos y los
+// puntos con las claves. Los dos salen de la misma fila, así nunca quedan de
+// semanas distintas. Un plano cargado sin PUNTOS (el formato viejo) devuelve
+// la lista de puntos vacía.
 async function exportarVigentes(cli) {
     const { rows } = await cli.query(
         `SELECT jsonb_build_object(
                   'type','Feature',
                   'geometry', ST_AsGeoJSON(geom, 7)::jsonb,
-                  'properties', props || jsonb_build_object('NRO_RENTA', nro_renta, 'NOMENCLA', nomencla)
-                ) AS feature
-           FROM parcela_vigente`
+                  'properties', (props - 'PUNTOS') || jsonb_build_object('NRO_RENTA', nro_renta, 'NOMENCLA', nomencla)
+                ) AS feature,
+                CASE WHEN props ? 'ENCIMADO' THEN NULL ELSE props->'PUNTOS' END AS puntos
+           FROM parcela_vigente ORDER BY id`
     );
-    return rows.map((r) => r.feature);
+    return {
+        parcelas: rows.map((r) => r.feature),
+        puntos: rows.flatMap((r) => r.puntos || []).map(({ c, p }) => ({
+            type: 'Feature', geometry: { type: 'Point', coordinates: c }, properties: p
+        }))
+    };
 }
 
 async function historialLotes(cli) {

@@ -189,6 +189,24 @@ Si no se recompila, la clase nueva simplemente no tiene efecto.
 
 ---
 
+## Medir, enlaces y tablero
+
+- **Medir** (botón del mapa o tecla `M`): distancia y superficie sobre el
+  elipsoide WGS84, con enganche a las esquinas de las parcelas. Es una medida
+  sobre el dibujo, no reemplaza a una mensura.
+- **Copiar enlace** (ficha): `/?ver=lat,lng&padron=...`. Quien lo abre pasa por el
+  login y cae en la parcela.
+- **Google Maps y Street View** (ficha): enlaces externos, sin clave de API. Solo
+  se manda la ubicación.
+- **Tablero de números** (panel de capas o tecla `T`): lo del plano se cuenta en el
+  navegador; baldíos, edificados y comercios salen de `/api/tablero`, que devuelve
+  solo cantidades.
+- **Atajos**: `/` buscar, `Esc` cerrar, `?` ver la lista.
+
+El código está en `web/js/herramientas.js` y `web/js/tablero.js`.
+
+---
+
 ## Trabajar sin acceso a la base
 
 La base municipal solo es alcanzable desde la red de la Municipalidad. Para

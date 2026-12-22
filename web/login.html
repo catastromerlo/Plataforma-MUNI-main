@@ -78,7 +78,7 @@
                 });
                 if (r.ok) {
                     const datos = await r.json().catch(() => ({}));
-                    window.location.replace(datos.debeCambiar ? '/cambiar-clave' : '/');
+                    window.location.replace(datos.debeCambiar ? '/cambiar-clave' : '/' + window.location.search);
                     return;
                 }
                 const datos = await r.json().catch(() => ({}));

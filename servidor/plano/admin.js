@@ -6,7 +6,8 @@
 //
 //   - Lo normal: entra quien tiene el permiso "panel" en su usuario. Se da con
 //     node herramientas/usuarios.js panel <nombre.apellido> si
-//     Así queda registrado quién aplicó cada plano.
+//     Al entrar se le vuelve a pedir su contraseña, así una sesión del visor
+//     que quedó abierta no alcanza para cambiar el plano.
 //   - Mientras ningún usuario tenga ese permiso, sigue valiendo la clave
 //     compartida PLANO_ADMIN_CLAVE del .env. Con el primer permiso que se da,
 //     la clave compartida deja de funcionar.
@@ -33,10 +34,13 @@ const PUBLICADOS = {
     puntos: path.join(DIR_WEB, 'datos', 'MerloPuntosNomeclaParcelasV2.json')
 };
 
-const tokens = new Map(); // token -> vence
+// token -> { vence, sesion, propia }. Vale solo dentro de la sesión del visor con
+// la que se entró: al cerrarla, el panel también se cierra. "propia" indica si se
+// entró con la contraseña del usuario o con la clave compartida.
+const tokens = new Map();
 setInterval(() => {
     const ahora = Date.now();
-    for (const [t, vence] of tokens) if (vence <= ahora) tokens.delete(t);
+    for (const [t, d] of tokens) if (d.vence <= ahora) tokens.delete(t);
 }, 10 * 60 * 1000).unref();
 
 // Intentos fallidos de la clave de administración: 5 en 15 min la bloquean.
@@ -72,11 +76,12 @@ function leerCookie(req, nombre) {
 }
 
 function adminDe(req) {
-    if (auth.hayUsuariosDePanel()) return auth.puedeUsarPanel(req.usuario);
+    const porUsuario = auth.hayUsuariosDePanel();
+    if (porUsuario && !auth.puedeUsarPanel(req.usuario)) return null;
     const t = leerCookie(req, NOMBRE_COOKIE);
-    if (!t) return null;
-    const vence = tokens.get(t);
-    if (!vence || vence <= Date.now()) { tokens.delete(t); return null; }
+    const d = t && tokens.get(t);
+    if (!d || d.sesion !== req.sesion.token || d.propia !== porUsuario) return null;
+    if (d.vence <= Date.now()) { tokens.delete(t); return null; }
     return t;
 }
 
@@ -96,8 +101,10 @@ function escribirCookie(res, req, valor, maxAgeSeg) {
 function requiereAdmin(req, res, next) {
     res.setHeader('Cache-Control', 'no-store');
     if (adminDe(req)) return next();
-    if (auth.hayUsuariosDePanel()) return res.status(403).json({ error: 'Tu usuario no tiene permiso para administrar el plano.' });
-    return res.status(401).json({ error: 'Falta la clave de administración.' });
+    if (auth.hayUsuariosDePanel() && !auth.puedeUsarPanel(req.usuario)) {
+        return res.status(403).json({ error: 'Tu usuario no tiene permiso para administrar el plano.' });
+    }
+    return res.status(401).json({ error: 'La sesión del panel venció. Recargá la página y volvé a poner la contraseña.' });
 }
 
 // Pone el esquema al día la primera vez que se usa la base. Así, después de
@@ -142,28 +149,32 @@ function montar(app, express) {
     app.get('/api/admin/sesion', (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         const porUsuario = auth.hayUsuariosDePanel();
-        res.json({ admin: Boolean(adminDe(req)), usuario: req.usuario, porUsuario, claveConfigurada: !porUsuario && claveConfigurada() });
+        res.json({ admin: Boolean(adminDe(req)), usuario: req.usuario, porUsuario, permiso: auth.puedeUsarPanel(req.usuario), claveConfigurada: !porUsuario && claveConfigurada() });
     });
 
     app.post('/api/admin/login', express.json({ limit: '2kb' }), (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
-        if (auth.hayUsuariosDePanel()) {
-            return res.status(403).json({ error: 'La clave compartida ya no se usa. Tu usuario necesita permiso para el panel.' });
-        }
-        if (!claveConfigurada()) {
+        const clave = String((req.body && req.body.clave) || '');
+        const propia = auth.hayUsuariosDePanel();
+        if (propia) {
+            if (!auth.puedeUsarPanel(req.usuario)) {
+                return res.status(403).json({ error: 'Tu usuario no tiene permiso para administrar el plano.' });
+            }
+            const mal = auth.confirmarClave(req, clave);
+            if (mal) return res.status(mal.codigo).json({ error: mal.error });
+        } else if (!claveConfigurada()) {
             return res.status(503).json({ error: 'No hay clave de administración configurada en el servidor (PLANO_ADMIN_CLAVE).' });
-        }
-        if (fallosRecientes() >= 5) {
+        } else if (fallosRecientes() >= 5) {
             return res.status(429).json({ error: 'Demasiados intentos. Esperá 15 minutos.' });
-        }
-        const clave = (req.body && req.body.clave) || '';
-        if (!claveOk(clave)) {
+        } else if (!claveOk(clave)) {
             fallos.push(Date.now());
             return res.status(401).json({ error: 'Clave incorrecta.' });
+        } else {
+            fallos = [];
         }
-        fallos = [];
         const token = crypto.randomBytes(24).toString('hex');
-        tokens.set(token, Date.now() + DURACION_MS);
+        tokens.set(token, { vence: Date.now() + DURACION_MS, sesion: req.sesion.token, propia });
+        auth.registrar('panel', req.usuario, req);
         escribirCookie(res, req, token, Math.floor(DURACION_MS / 1000));
         res.json({ ok: true });
     });
@@ -186,6 +197,14 @@ function montar(app, express) {
             res.json({ ...await imp.cambiosDelPlano(cli, req.query.lote), publicado });
         });
     });
+
+    // La lista para revisar también se ve como capa del visor. Es solo lectura, así
+    // que a quien tiene el permiso no se le pide otra vez la contraseña.
+    const verRevisar = (req, res) => conBase(res, async (cli) => {
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ revisar: await imp.paraRevisar(cli) });
+    });
+    app.get('/api/admin/plano/revisar', (req, res, next) => (auth.puedeUsarPanel(req.usuario) ? verRevisar(req, res) : next()));
 
     // De acá para abajo, todo pide permiso de administración.
     app.use('/api/admin', requiereAdmin);
@@ -239,9 +258,7 @@ function montar(app, express) {
         res.json({ lotes: await imp.historialLotes(cli) });
     }));
 
-    app.get('/api/admin/plano/revisar', (req, res) => conBase(res, async (cli) => {
-        res.json({ revisar: await imp.paraRevisar(cli) });
-    }));
+    app.get('/api/admin/plano/revisar', verRevisar);
 
     app.post('/api/admin/plano/revisar', express.json({ limit: '4kb' }), (req, res) => conBase(res, async (cli) => {
         const { huella, tipo, estado, nota } = req.body || {};

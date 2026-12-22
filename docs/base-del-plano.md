@@ -88,7 +88,8 @@ Las tablas se crean y se ponen al día solas cuando el panel usa la base.
 
 ## Cargar un plano nuevo (cada semana)
 
-En `/admin`, **Cargar plano nuevo**:
+En el visor, tocar el nombre de usuario y elegir **Panel de administración**. Pide
+de nuevo la contraseña. Ahí, **Cargar plano nuevo**:
 
 1. Elegir el DXF tal como sale de AutoCAD. El servidor lo convierte en un
    proceso aparte (el visor sigue respondiendo) y lo compara con el vigente.

@@ -340,8 +340,9 @@
     </div>
     <form id="formClave">
       <p class="err hide" id="gateMsg"></p>
-      <label id="campoClave">Clave del panel
-        <input type="password" id="clave" autocomplete="off">
+      <p class="nota hide" id="ayudaClave"></p>
+      <label id="campoClave"><span id="campoClaveTxt">Clave del panel</span>
+        <input type="password" id="clave" autocomplete="current-password" required>
       </label>
       <p class="err hide" id="gateErr" role="alert"></p>
       <button type="submit" class="btn" id="btnEntrar">Entrar al panel</button>
@@ -350,6 +351,6 @@
   </div>
 </div>
 
-<script src="js/admin.js?v=3"></script>
+<script src="js/admin.js?v=4"></script>
 </body>
 </html>

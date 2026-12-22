@@ -4552,7 +4552,7 @@ ${p._DEMO ? `
         // quien tiene permiso para administrar el plano.
         async function traerParaRevisar() {
             const sesion = await traerJson('api/sesion');
-            if (!sesion || !sesion.panel) return [];
+            if (!sesion || !sesion.administra) return [];
             const r = await traerJson('api/admin/plano/revisar');
             return r ? r.revisar.filter((c) => !c.estado) : [];
         }

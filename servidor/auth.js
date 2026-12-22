@@ -339,7 +339,7 @@ function montar(app, express) {
 
     app.get('/api/sesion', (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
-        res.json({ usuario: req.usuario, debeCambiar: Boolean(req.sesion && req.sesion.debeCambiar), panel: puedeUsarPanel(req.usuario) });
+        res.json({ usuario: req.usuario, debeCambiar: Boolean(req.sesion && req.sesion.debeCambiar), panel: ofrecerPanel(req.usuario), administra: puedeUsarPanel(req.usuario) });
     });
 }
 
@@ -353,6 +353,30 @@ function hayUsuariosDePanel() {
     return Object.values(leerUsuarios().usuarios).some((r) => r.panel === true);
 }
 
+// Si el menú del visor muestra la entrada al panel. Es solo para no ofrecer algo
+// que no va a abrir: el control está en plano/admin.js.
+function ofrecerPanel(usuario) {
+    return hayUsuariosDePanel() ? puedeUsarPanel(usuario) : Boolean(process.env.PLANO_ADMIN_CLAVE);
+}
+
+// Vuelve a pedirle su contraseña a quien ya entró. Los intentos fallidos cuentan
+// junto con los del ingreso. Devuelve null si está bien, o { codigo, error }.
+function confirmarClave(req, clave) {
+    const usuario = req.usuario;
+    if (fallosRecientes(usuario).length >= MAX_FALLOS) {
+        registrar('bloqueado', usuario, req);
+        return { codigo: 429, error: 'Demasiados intentos fallidos. Esperá 15 minutos.' };
+    }
+    const registro = leerUsuarios().usuarios[usuario];
+    if (!registro || clave.length > 256 || !claveCorrecta(clave, registro)) {
+        fallosRecientes(usuario).push(Date.now());
+        registrar('panel_fallido', usuario, req);
+        return { codigo: 401, error: 'La contraseña no es correcta.' };
+    }
+    fallos.delete(usuario);
+    return null;
+}
+
 function cantidadDeUsuarios() {
     return Object.keys(leerUsuarios().usuarios).length;
 }
@@ -362,6 +386,7 @@ module.exports = {
     cantidadDeUsuarios,
     puedeUsarPanel,
     hayUsuariosDePanel,
+    confirmarClave,
     registrar,
     // Para herramientas/usuarios.js
     hashearClave,

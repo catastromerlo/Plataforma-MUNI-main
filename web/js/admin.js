@@ -22,20 +22,24 @@
     try {
       const s = await api('/api/admin/sesion');
       usuario = s.usuario;
-      if (s.porUsuario && !s.admin) {
+      if (s.porUsuario && !s.permiso) {
         $('gate').classList.remove('hide');
         avisoPuerta('El usuario ' + s.usuario + ' no tiene permiso para administrar el plano. Se da en el servidor con: node herramientas\\usuarios.js panel ' + s.usuario + ' si');
         $('campoClave').classList.add('hide'); $('btnEntrar').classList.add('hide');
         return;
       }
-      if (s.porUsuario) { $('salir').classList.add('hide'); return entrar(); }
-      if (!s.claveConfigurada) {
+      if (!s.porUsuario && !s.claveConfigurada) {
         $('gate').classList.remove('hide');
         avisoPuerta('Nadie tiene permiso para el panel todavía. Se da en el servidor con: node herramientas\\usuarios.js panel ' + s.usuario + ' si');
         $('campoClave').classList.add('hide'); $('btnEntrar').classList.add('hide');
         return;
       }
       if (s.admin) return entrar();
+      if (s.porUsuario) {
+        $('campoClaveTxt').textContent = 'Tu contraseña del visor';
+        $('ayudaClave').textContent = 'Entrás como ' + s.usuario + '. Se pide de nuevo para proteger el plano.';
+        $('ayudaClave').classList.remove('hide');
+      }
       $('gate').classList.remove('hide');
       $('clave').focus();
     } catch (e) {

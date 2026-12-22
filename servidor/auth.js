@@ -76,7 +76,7 @@ function registroTemporal(clave) {
 // SERVICIO-REINICIAR.bat. Ninguna de ellas devuelve datos del padrón.
 const RUTAS_PUBLICAS = new Set([
     '/login', '/logout', '/health', '/version',
-    '/img/escudoMerlo.jpg', '/img/fondo-login.jpg',
+    '/img/escudoMerlo.jpg', '/img/escudoMerlo.png', '/img/fondo-login.jpg',
     '/vendor/inter/inter.css', '/vendor/inter/inter-latin-wght-normal.woff2'
 ]);
 

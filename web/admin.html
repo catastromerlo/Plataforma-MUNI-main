@@ -27,7 +27,7 @@
   /* Estructura */
   .app{display:grid;grid-template:64px minmax(0,1fr) / 248px minmax(0,1fr);height:100vh}
   .barra{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 24px;background:var(--noche);color:#fff}
-  .barra img{width:44px;height:44px;padding:4px;object-fit:contain;background:#059669}
+  .barra img{width:44px;height:52px;object-fit:contain}
   .marca b{display:block;font-size:15px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
   .marca span{font-size:12.5px;color:var(--brote)}
   .barra .derecha{margin-left:auto;display:flex;align-items:center;gap:4px}
@@ -164,7 +164,7 @@
   .gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:linear-gradient(#022c22d9,#022c22d9),url(img/fondo-login.jpg) center/cover var(--noche)}
   .gate .caja{width:100%;max-width:380px;background:#fff;box-shadow:0 24px 60px #0007}
   .gate .cab{display:flex;align-items:center;gap:14px;padding:20px 24px;background:var(--noche);color:#fff}
-  .gate .cab img{width:44px;height:44px;padding:4px;object-fit:contain;background:#059669}
+  .gate .cab img{width:44px;height:52px;object-fit:contain}
   .gate form{display:grid;gap:14px;padding:24px}
   .gate label{display:grid;gap:6px;font-weight:600}
   .gate .err{margin:0}
@@ -199,7 +199,7 @@
 <body>
 <div class="app hide" id="app">
   <header class="barra">
-    <img src="img/escudoMerlo.jpg" alt="Escudo de Villa de Merlo">
+    <img src="img/escudoMerlo.png" alt="Escudo de Villa de Merlo">
     <div class="marca"><b>Catastro Digital</b><span>Administración del plano</span></div>
     <div class="derecha">
       <a href="/" title="Volver al visor"><span class="material-icons" aria-hidden="true">map</span><span class="texto">Volver al visor</span></a>
@@ -335,7 +335,7 @@
 <div class="gate hide" id="gate">
   <div class="caja">
     <div class="cab">
-      <img src="img/escudoMerlo.jpg" alt="Escudo de Villa de Merlo">
+      <img src="img/escudoMerlo.png" alt="Escudo de Villa de Merlo">
       <div class="marca"><b>Catastro Digital</b><span>Administración del plano</span></div>
     </div>
     <form id="formClave">

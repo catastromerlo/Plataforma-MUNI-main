@@ -67,6 +67,48 @@ function aCoordenadasDelPlano(x, y, z, normal) {
 }
 
 // ---------------------------------------------------------------------------
+// Lados curvos. El DXF no guarda los puntos de una curva: guarda los dos
+// extremos y su "bulge" (código 42, la tangente de un cuarto del ángulo del
+// arco; positivo si gira en sentido antihorario). GeoJSON no tiene arcos, así
+// que cada uno se reemplaza por tramos rectos que se apartan a lo sumo
+// DESVIO_CURVA metros de la curva real.
+//
+// Un círculo viene como una polilínea de DOS vértices con bulge: sin este paso
+// no tiene área y desaparece del plano.
+// ---------------------------------------------------------------------------
+const DESVIO_CURVA = 0.03;
+
+function conCurvas(puntos, bulges, cerrado) {
+    const salida = [];
+    puntos.forEach(([x1, y1], i) => {
+        salida.push([x1, y1]);
+        const esCierre = i === puntos.length - 1;
+        const b = bulges[i];
+        if (!b || (esCierre && !cerrado)) return;
+        const [x2, y2] = puntos[esCierre ? 0 : i + 1];
+        const cuerda = Math.hypot(x2 - x1, y2 - y1);
+        if (!(cuerda > 0)) return;
+
+        const angulo = 4 * Math.atan(b);
+        const radio = (cuerda * (1 + b * b)) / (4 * Math.abs(b));
+        const paso = 2 * Math.acos(Math.max(0, 1 - DESVIO_CURVA / radio));
+        const tramos = Math.ceil(Math.abs(angulo) / paso);
+        const k = (1 - b * b) / (4 * b);
+        const cx = (x1 + x2) / 2 - (y2 - y1) * k;
+        const cy = (y1 + y2) / 2 + (x2 - x1) * k;
+        for (let t = 1; t < tramos; t++) {
+            const a = (angulo * t) / tramos;
+            const [dx, dy] = [x1 - cx, y1 - cy];
+            salida.push([
+                cx + dx * Math.cos(a) - dy * Math.sin(a),
+                cy + dx * Math.sin(a) + dy * Math.cos(a),
+            ]);
+        }
+    });
+    return salida;
+}
+
+// ---------------------------------------------------------------------------
 // Lectura del DXF. El formato son pares de líneas: código y valor. Se lee en
 // streaming porque el archivo ronda los 250 MB.
 // ---------------------------------------------------------------------------
@@ -87,6 +129,8 @@ async function leerDxf(archivo) {
 
     const cerrarEntidad = () => {
         if (pol) {
+            pol.curvo = pol.bulges.some(Boolean);
+            if (pol.curvo) pol.puntos = conCurvas(pol.puntos, pol.bulges, pol.cerrado);
             if (pol.puntos.length >= 3 && ES_CAPA_PARCELA(pol.capa)) {
                 pol.puntos = pol.puntos.map(([x, y]) => aCoordenadasDelPlano(x, y, pol.z, pol.normal));
                 poligonos.push(pol);
@@ -133,7 +177,7 @@ async function leerDxf(archivo) {
             ent = tipo;
 
             if (seccion === 'ENTITIES') {
-                if (tipo === 'LWPOLYLINE') pol = { capa: '', cerrado: false, bulge: false, puntos: [], z: 0, normal: [0, 0, 1] };
+                if (tipo === 'LWPOLYLINE') pol = { capa: '', cerrado: false, puntos: [], bulges: [], z: 0, normal: [0, 0, 1] };
                 else if (tipo === 'INSERT') ins = { capa: '', nombre: '', x: null, y: null, z: 0, normal: [0, 0, 1], attrs: {} };
                 else if (tipo === 'ATTRIB' && ins) attrib = { tag: null, valor: '' };
             }
@@ -146,7 +190,7 @@ async function leerDxf(archivo) {
         if (ent === 'LWPOLYLINE' && pol) {
             if (codigo === '8') pol.capa = valor.trim();
             else if (codigo === '70') pol.cerrado = (parseInt(valor.trim(), 10) & 1) === 1;
-            else if (codigo === '42') pol.bulge = true;
+            else if (codigo === '42') pol.bulges[pol.puntos.length - 1] = parseFloat(valor);
             else if (codigo === '38') pol.z = parseFloat(valor);
             else if (EJE_NORMAL[codigo] !== undefined) pol.normal[EJE_NORMAL[codigo]] = parseFloat(valor);
             else if (codigo === '10') pol.puntos.push([parseFloat(valor), NaN]);
@@ -360,7 +404,7 @@ function convertir(poligonos, bloques) {
         else informe.conVariasClaves++;
 
         if (!p.cerrado) informe.abiertos++;
-        if (p.bulge) informe.conLadosCurvos++;
+        if (p.curvo) informe.conLadosCurvos++;
 
         const anillo = [];
         let valido = true;
@@ -368,7 +412,10 @@ function convertir(poligonos, bloques) {
             if (!Number.isFinite(x) || !Number.isFinite(y) ||
                 x < 3000000 || x > 4200000 || y < 6000000 || y > 7000000) { valido = false; break; }
             const [lon, lat] = aWGS84.forward([x, y]);
-            anillo.push([r6(lon), r6(lat)]);
+            const punto = [r6(lon), r6(lat)];
+            const previo = anillo[anillo.length - 1];
+            if (p.curvo && previo && previo[0] === punto[0] && previo[1] === punto[1]) continue;
+            anillo.push(punto);
         }
         if (!valido) { informe.fueraDeMerlo++; return; }
 
@@ -402,4 +449,4 @@ async function dxfAGeoJSON(archivo) {
     return convertir(poligonos, bloques);
 }
 
-module.exports = { leerDxf, convertir, dxfAGeoJSON, ES_CAPA_PARCELA, ES_BLOQUE_PARCELA };
+module.exports = { leerDxf, conCurvas, convertir, dxfAGeoJSON, ES_CAPA_PARCELA, ES_BLOQUE_PARCELA };

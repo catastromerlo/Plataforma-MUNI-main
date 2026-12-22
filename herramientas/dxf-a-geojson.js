@@ -57,7 +57,7 @@ async function main() {
 
     console.log('\n--- CALIDAD ---');
     console.log(`  sin cerrar (se cierran solos)        : ${informe.abiertos}`);
-    console.log(`  con lados curvos (se aproximan rectos): ${informe.conLadosCurvos}`);
+    console.log(`  con lados curvos                      : ${informe.conLadosCurvos}`);
     console.log(`  descartados por caer fuera de Merlo  : ${informe.fueraDeMerlo}`);
     console.log(`  de propiedad horizontal (varios padrones): ${informe.propiedadHorizontal}`);
 

@@ -62,8 +62,8 @@ Al terminar imprime qué encontró. Conviene leerlo antes de cargar el resultado
 
 ```
 --- CRUCE POLÍGONO <-> CLAVE ---
-  con una sola clave : 17522
-  sin ninguna clave  : 160
+  con una sola clave : 17527
+  sin ninguna clave  : 162
   con varias claves  : 6
 ```
 
@@ -76,14 +76,15 @@ Al terminar imprime qué encontró. Conviene leerlo antes de cargar el resultado
 ```
 --- CALIDAD ---
   sin cerrar (se cierran solos)        : 29
-  con lados curvos (se aproximan rectos): 249
+  con lados curvos                      : 256
   descartados por caer fuera de Merlo  : 0
 ```
 
 - **Sin cerrar**: polígonos que en el DXF no cierran. Se cierran solos uniendo
   el último punto con el primero.
-- **Lados curvos**: el DXF puede traer lados con curvatura. Se aproximan como
-  rectos, que es lo que ya hacía el plano anterior.
+- **Lados curvos**: el DXF puede traer lados con curvatura. GeoJSON no tiene
+  arcos, así que cada curva se dibuja con tramos rectos cortos que se apartan
+  a lo sumo 3 cm de la original. Los círculos (rotondas) también entran.
 - **Fuera de Merlo**: coordenadas imposibles.
   Se descartan para que no aparezca una parcela en medio del océano.
 

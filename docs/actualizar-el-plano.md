@@ -1,5 +1,8 @@
 # Actualizar el plano con parcelas nuevas
 
+> Procedimiento a mano, sin la base del plano. Si la base PostGIS está
+> instalada, seguir [base-del-plano.md](base-del-plano.md).
+
 El plano de Merlo crece. Cada vez que Catastro incorpora parcelas, hay que
 llevar esos polígonos al visor. Esta guía es ese procedimiento.
 

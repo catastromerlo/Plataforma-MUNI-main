@@ -76,6 +76,9 @@ Después, crear el esquema una sola vez:
 node herramientas/importar-plano.js --init
 ```
 
+Se puede volver a correr sin perder datos, y hay que hacerlo después de
+actualizar el programa.
+
 ---
 
 ## Cargar un plano nuevo (cada semana)
@@ -93,6 +96,7 @@ Muestra algo como:
   ── Qué cambiaría ─────────────────────────────
      Altas (parcelas nuevas):      12
      Cambios de forma:             5
+     Cambios de datos (padrón...): 4
      Sin cambios:                  17610
      Bajas (ya no vienen):         3
      Para revisar (a mano):        2
@@ -107,11 +111,13 @@ node herramientas/importar-plano.js "C:\ruta\PlanoNuevo.json" --aplicar
 
 ### Cómo decide qué cambió
 
-- **Sin cambios**: el polígono tiene exactamente la misma forma que uno ya
-  vigente. Se compara por una "huella" de la forma ajustada a 1 cm, así volver a
+- **Sin cambios**: el polígono tiene la misma forma y los mismos datos que uno
+  ya vigente. Se compara por una "huella" de la forma ajustada a 1 cm, así volver a
   exportar el mismo dibujo con ruido en los decimales no cuenta como cambio.
 - **Cambio de forma**: la misma parcela (misma clave, o más del 90% de área en
   común) aparece con otra forma.
+- **Cambio de datos**: la forma es la misma, pero cambió el padrón, la
+  nomenclatura u otro dato del bloque. Se guarda una versión nueva.
 - **Alta**: una forma nueva que no estaba.
 - **Baja**: una parcela vigente que ya no viene en el archivo.
 - **Para revisar**: altas o bajas sin clave, o cambios emparejados solo por
@@ -120,12 +126,6 @@ node herramientas/importar-plano.js "C:\ruta\PlanoNuevo.json" --aplicar
   caen acá.)
 
 ---
-
-### Limitación conocida
-
-La comparación mira la forma. Si una parcela mantiene la forma pero le cambian
-el padrón o la nomenclatura, hoy figura como "sin cambios" y **el dato nuevo no
-se guarda**. Hay que resolverlo antes de usar la carga semanal.
 
 ---
 

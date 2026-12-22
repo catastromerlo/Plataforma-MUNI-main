@@ -108,6 +108,7 @@
   function mostrarDelta(d) {
     $('kAlta').textContent = fmt(d.altas);
     $('kCambio').textContent = fmt(d.cambios_forma);
+    $('kDatos').textContent = fmt(d.cambios_datos);
     $('kSin').textContent = fmt(d.sin_cambio);
     $('kBaja').textContent = fmt(d.bajas);
     $('kRev').textContent = fmt(d.para_revisar);
@@ -128,7 +129,7 @@
       const c = r.resultado;
       $('tagSim').textContent = 'APLICADO'; $('tagSim').className = 'tag ok';
       $('aplicado').textContent = '✓ Aplicado. Lote #' + r.loteId + ' guardado. ' +
-        'Altas ' + c.altas + ' · bajas ' + c.bajas + ' · cambios ' + c.cambios_forma + '. El plano vigente quedó actualizado.';
+        'Altas ' + c.altas + ' · bajas ' + c.bajas + ' · cambios de forma ' + c.cambios_forma + ' · cambios de datos ' + c.cambios_datos + '. El plano vigente quedó actualizado.';
       $('aplicado').classList.remove('hide');
     } catch (e) {
       $('btnAplicar').disabled = false; $('btnAplicar').textContent = 'Aplicar estos cambios';
@@ -145,9 +146,10 @@
         '<td class="n" style="color:var(--alta)">' + l.altas + '</td>' +
         '<td class="n" style="color:var(--baja)">' + l.bajas + '</td>' +
         '<td class="n" style="color:var(--cambio)">' + l.cambios_forma + '</td>' +
+        '<td class="n" style="color:var(--cambio)">' + l.cambios_datos + '</td>' +
         '<td class="n">' + l.para_revisar + '</td></tr>'
-      ).join('') : '<tr><td colspan="7" style="color:var(--muted)">Todavía no se cargó ningún plano.</td></tr>';
-    } catch (e) { errTabla('tbLotes', 7, e); }
+      ).join('') : '<tr><td colspan="8" style="color:var(--muted)">Todavía no se cargó ningún plano.</td></tr>';
+    } catch (e) { errTabla('tbLotes', 8, e); }
   }
 
   async function cargarRevisar() {

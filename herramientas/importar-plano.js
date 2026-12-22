@@ -83,6 +83,7 @@ async function main() {
         console.log('\n  ── Qué cambiaría ─────────────────────────────');
         console.log(`     Altas (parcelas nuevas):      ${d.altas}`);
         console.log(`     Cambios de forma:             ${d.cambios_forma}`);
+        console.log(`     Cambios de datos (padrón...): ${d.cambios_datos}`);
         console.log(`     Sin cambios:                  ${d.sin_cambio}`);
         console.log(`     Bajas (ya no vienen):         ${d.bajas}`);
         console.log(`     Para revisar (a mano):        ${d.para_revisar}`);
@@ -97,7 +98,7 @@ async function main() {
 
         const ap = await imp.aplicar(cli, loteId);
         console.log('\n  ✅ Aplicado.');
-        console.log(`     altas ${ap.altas} · bajas ${ap.bajas} · cambios ${ap.cambios_forma} · ` +
+        console.log(`     altas ${ap.altas} · bajas ${ap.bajas} · cambios de forma ${ap.cambios_forma} · cambios de datos ${ap.cambios_datos} · ` +
             `sin cambio ${ap.sin_cambio} · para revisar ${ap.para_revisar}\n`);
     } catch (err) {
         console.error('\n  Error:', err.message, '\n');

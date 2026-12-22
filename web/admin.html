@@ -42,7 +42,7 @@
   .btn.g{background:#fff;border:1px solid var(--linea);color:var(--ink)}
   .btn.d{background:var(--verde);color:#fff}
   .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-  .delta{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:4px 0 2px}
+  .delta{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:4px 0 2px}
   .kpi{border:1px solid var(--linea);border-radius:12px;padding:14px;text-align:center}
   .kpi .n{font-size:26px;font-weight:700}
   .kpi .l{font-size:12px;color:var(--muted)}
@@ -120,6 +120,7 @@
           <div class="delta" style="margin-top:14px">
             <div class="kpi alta"><div class="n" id="kAlta">0</div><div class="l">Altas</div></div>
             <div class="kpi cambio"><div class="n" id="kCambio">0</div><div class="l">Cambios de forma</div></div>
+            <div class="kpi cambio"><div class="n" id="kDatos">0</div><div class="l">Cambios de datos</div></div>
             <div class="kpi"><div class="n" id="kSin">0</div><div class="l">Sin cambios</div></div>
             <div class="kpi baja"><div class="n" id="kBaja">0</div><div class="l">Bajas</div></div>
             <div class="kpi rev"><div class="n" id="kRev">0</div><div class="l">Para revisar</div></div>
@@ -137,7 +138,7 @@
         <h1>Historial de cargas</h1>
         <p class="sub">Cada versión del plano que se cargó. Nada se borra: todo queda registrado.</p>
         <div class="card" style="padding:4px 8px"><table>
-          <thead><tr><th>Lote</th><th>Fecha</th><th>Archivo</th><th class="n">Altas</th><th class="n">Bajas</th><th class="n">Cambios</th><th class="n">Revisar</th></tr></thead>
+          <thead><tr><th>Lote</th><th>Fecha</th><th>Archivo</th><th class="n">Altas</th><th class="n">Bajas</th><th class="n">Forma</th><th class="n">Datos</th><th class="n">Revisar</th></tr></thead>
           <tbody id="tbLotes"><tr><td colspan="7" style="color:var(--muted)">Cargando…</td></tr></tbody>
         </table></div>
       </section>

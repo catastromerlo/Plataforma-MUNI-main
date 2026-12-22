@@ -97,6 +97,7 @@ async function conBase(res, fn) {
     try {
         return await fn(cli);
     } catch (err) {
+        if (err instanceof imp.ErrorDeCarga) return res.status(err.codigo).json({ error: err.message, ...err.datos });
         console.error('Error en el panel del plano:', err.message);
         return res.status(500).json({ error: 'Error en la base del plano: ' + err.message });
     } finally {
@@ -156,21 +157,13 @@ function montar(app, express) {
         if (!geojson || !Array.isArray(geojson.features)) {
             return res.status(400).json({ error: 'El archivo no es un GeoJSON con features.' });
         }
-        const carga = await imp.cargarStaging(cli, geojson);
-        const loteId = await imp.registrarLote(cli, {
-            archivo, contenido: JSON.stringify(geojson), total: carga.total
-        });
-        const delta = await imp.simular(cli, loteId);
-        res.json({ loteId, carga, delta });
+        res.json(await imp.prepararLote(cli, { archivo, contenido: JSON.stringify(geojson), geojson }));
     }));
 
     app.post('/api/admin/plano/aplicar', express.json({ limit: '2kb' }), (req, res) => conBase(res, async (cli) => {
         const loteId = Number(req.body && req.body.loteId);
         if (!loteId) return res.status(400).json({ error: 'Falta el loteId.' });
-        const { rows } = await cli.query('SELECT aplicado FROM lote_import WHERE id = $1', [loteId]);
-        if (rows.length === 0) return res.status(404).json({ error: 'Ese lote no existe (¿se reinició el servidor?). Volvé a simular.' });
-        if (rows[0].aplicado) return res.status(409).json({ error: 'Ese lote ya se aplicó.' });
-        const resultado = await imp.aplicar(cli, loteId);
+        const resultado = await imp.aplicar(cli, loteId, { confirmar: req.body.confirmar });
         res.json({ ok: true, loteId, resultado });
     }));
 

@@ -88,6 +88,9 @@ CREATE TABLE IF NOT EXISTS staging (
     hash_geom   text    NOT NULL,
     props       jsonb   NOT NULL DEFAULT '{}'::jsonb
 );
+-- A qué lote pertenece lo que hay cargado. Hay un solo borrador a la vez: si
+-- entra otro plano, el anterior ya no se puede aplicar sin volver a simularlo.
+ALTER TABLE staging ADD COLUMN IF NOT EXISTS lote bigint;
 CREATE INDEX IF NOT EXISTS ix_staging_clave ON staging (clave_norm);
 CREATE INDEX IF NOT EXISTS ix_staging_hash  ON staging (hash_geom);
 CREATE INDEX IF NOT EXISTS ix_staging_geom  ON staging USING gist (geom);
@@ -116,8 +119,11 @@ $$ LANGUAGE sql IMMUTABLE;
 --      de datos (lo decide calcular_delta).
 --   2. De lo que queda, misma clave (NRO_RENTA) y la clave identifica a una sola
 --      de cada lado: es un cambio de forma de esa parcela.
---   3. De lo que todavía queda, mayor superposición (>90% del área en común):
---      cambio de forma de una parcela sin clave fiable.
+--   3. De lo que todavía queda, mayor superposición (>90% del área en común,
+--      medido sobre la forma vieja y sobre la nueva): cambio de forma de una
+--      parcela sin clave fiable. Se mira de los dos lados para que un lote de
+--      una subdivisión, que cabe entero en la parcela original, no pase por
+--      ser la misma parcela.
 --
 -- Lo de staging que no se emparejó es ALTA. Lo vigente que no se emparejó es
 -- BAJA. 'revisar' no es un estado aparte: es una marca para las altas y bajas
@@ -181,7 +187,7 @@ BEGIN
          WHERE s.fid NOT IN (SELECT sfid FROM _mapa WHERE sfid IS NOT NULL)
            AND v.id  NOT IN (SELECT vid  FROM _mapa WHERE vid  IS NOT NULL)
            AND ST_Area(ST_Intersection(v.geom, s.geom)::geography) >
-               0.90 * ST_Area(s.geom::geography)
+               0.90 * GREATEST(ST_Area(s.geom::geography), ST_Area(v.geom::geography))
     ) sup
     WHERE sup.rn_s = 1 AND sup.rn_v = 1;
 
@@ -210,6 +216,10 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION calcular_delta(p_lote bigint)
 RETURNS TABLE (sfid integer, vid bigint, estado text, clave_norm text, revisar boolean) AS $$
 BEGIN
+    IF NOT EXISTS (SELECT 1 FROM staging WHERE lote = p_lote)
+       OR EXISTS (SELECT 1 FROM staging WHERE lote IS DISTINCT FROM p_lote) THEN
+        RAISE EXCEPTION 'El borrador cargado no es el del lote %', p_lote USING ERRCODE = 'PL001';
+    END IF;
     PERFORM emparejar();
     RETURN QUERY
     SELECT m.sfid, m.vid,

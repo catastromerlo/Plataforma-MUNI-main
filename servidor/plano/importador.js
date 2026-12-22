@@ -18,8 +18,33 @@ function esPoligono(geometry) {
     return geometry && (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon');
 }
 
+// Errores que la persona puede resolver. El panel los devuelve con su código
+// HTTP y el texto tal cual; el resto son fallas de la base.
+class ErrorDeCarga extends Error {
+    constructor(mensaje, codigo, datos) {
+        super(mensaje);
+        this.codigo = codigo;
+        this.datos = datos;
+    }
+}
+
+// Corre fn en una transacción que nadie más puede intercalar. Dos personas
+// simulando o aplicando a la vez hacen cola en vez de pisarse el borrador.
+async function enExclusiva(cli, fn) {
+    await cli.query('BEGIN');
+    try {
+        await cli.query('LOCK TABLE staging IN ACCESS EXCLUSIVE MODE');
+        const r = await fn();
+        await cli.query('COMMIT');
+        return r;
+    } catch (err) {
+        await cli.query('ROLLBACK');
+        throw err;
+    }
+}
+
 // Carga el GeoJSON (ya parseado) en la tabla staging. Devuelve el conteo.
-async function cargarStaging(cli, geojson) {
+async function cargarStaging(cli, geojson, loteId) {
     const features = Array.isArray(geojson.features) ? geojson.features : [];
     await cli.query('TRUNCATE staging');
 
@@ -40,14 +65,14 @@ async function cargarStaging(cli, geojson) {
             // arregla anillos mal cerrados. CollectionExtract(,3)+Multi deja solo
             // los polígonos como MultiPolygon.
             const geomSql = `ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Force2D(ST_GeomFromGeoJSON($${n}))), 3))`;
-            filas.push(`($${n + 1}, $${n + 2}, $${n + 3}, $${n + 4}, ${geomSql}, huella_geom(${geomSql}), $${n + 5})`);
+            filas.push(`($${n + 1}, $${n + 2}, $${n + 3}, $${n + 4}, ${geomSql}, huella_geom(${geomSql}), $${n + 5}, ${Number(loteId)})`);
             valores.push(JSON.stringify(f.geometry), i + j, nro, nro, nom, JSON.stringify(props));
             n += 6;
             cargados++;
         }
         if (filas.length === 0) continue;
         await cli.query(
-            'INSERT INTO staging (fid, clave_norm, nro_renta, nomencla, geom, hash_geom, props) VALUES ' + filas.join(', '),
+            'INSERT INTO staging (fid, clave_norm, nro_renta, nomencla, geom, hash_geom, props, lote) VALUES ' + filas.join(', '),
             valores
         );
     }
@@ -64,38 +89,95 @@ async function registrarLote(cli, { archivo, contenido, total }) {
     return lote.id;
 }
 
+// Un plano semanal toca unas pocas parcelas. Por encima de estos números lo más
+// probable es que el archivo esté incompleto o le falten los bloques con datos.
+const LIMITE_MINIMO = 20;
+const LIMITE_PORCENTAJE = 1;
+
+async function revisarDelta(cli, tabla) {
+    const { rows: [n] } = await cli.query(
+        `SELECT count(*) FILTER (WHERE d.vid IS NOT NULL)::int AS vigentes,
+                count(*) FILTER (WHERE d.estado = 'baja')::int AS bajas,
+                count(*) FILTER (WHERE d.sfid IS NOT NULL AND s.nro_renta IS NULL AND v.nro_renta IS NOT NULL)::int AS pierden
+           FROM ${tabla} d
+           LEFT JOIN staging s ON s.fid = d.sfid
+           LEFT JOIN parcela_version v ON v.id = d.vid`
+    );
+    const limite = Math.max(LIMITE_MINIMO, Math.floor(n.vigentes * LIMITE_PORCENTAJE / 100));
+    const alertas = [];
+    if (n.bajas > limite) {
+        alertas.push({ tipo: 'bajas', n: n.bajas, texto: `Se darían de baja ${n.bajas} de ${n.vigentes} parcelas. Lo más probable es que el plano esté incompleto.` });
+    }
+    if (n.pierden > limite) {
+        alertas.push({ tipo: 'sin_padron', n: n.pierden, texto: `${n.pierden} parcelas perderían su padrón. Lo más probable es que al plano le falten los bloques con los datos.` });
+    }
+    return alertas;
+}
+
+// Lo que hay que escribir para aplicar un plano con alertas: el número que se
+// está aceptando perder. Así no alcanza con apretar "sí" sin leer.
+function numeroAConfirmar(alertas) {
+    return alertas.length ? Math.max(...alertas.map((a) => a.n)) : null;
+}
+
 // Simula: qué cambiaría si se aplicara este lote. No modifica nada.
 async function simular(cli, loteId) {
+    await cli.query('DROP TABLE IF EXISTS _sim');
+    await cli.query(`CREATE TEMP TABLE _sim ON COMMIT DROP AS SELECT * FROM calcular_delta(${Number(loteId)})`);
     const { rows } = await cli.query(
-        `SELECT estado, count(*)::int AS n, count(*) FILTER (WHERE revisar)::int AS rev
-           FROM calcular_delta($1) GROUP BY estado`,
-        [loteId]
+        'SELECT estado, count(*)::int AS n, count(*) FILTER (WHERE revisar)::int AS rev FROM _sim GROUP BY estado'
     );
     const por = Object.fromEntries(rows.map((r) => [r.estado, r.n]));
+    const alertas = await revisarDelta(cli, '_sim');
     return {
         altas: por.alta || 0,
         cambios_forma: por.cambio_forma || 0,
         cambios_datos: por.cambio_datos || 0,
         sin_cambio: por.sin_cambio || 0,
         bajas: por.baja || 0,
-        para_revisar: rows.reduce((a, r) => a + r.rev, 0)
+        para_revisar: rows.reduce((a, r) => a + r.rev, 0),
+        alertas,
+        confirmar: numeroAConfirmar(alertas)
     };
 }
 
-// Aplica el lote dentro de una transacción. Devuelve los conteos.
-async function aplicar(cli, loteId) {
-    await cli.query('BEGIN');
-    try {
+// Paso completo de simular: registra el lote, carga el borrador y calcula el
+// delta. Los lotes simulados antes y nunca aplicados se borran: su borrador
+// se acaba de reemplazar, así que ya no se pueden aplicar.
+async function prepararLote(cli, { archivo, contenido, geojson }) {
+    return enExclusiva(cli, async () => {
+        await cli.query('DELETE FROM lote_import WHERE aplicado = false');
+        const total = Array.isArray(geojson.features) ? geojson.features.length : 0;
+        const loteId = await registrarLote(cli, { archivo, contenido, total });
+        const carga = await cargarStaging(cli, geojson, loteId);
+        if (!carga.cargados) throw new ErrorDeCarga('El archivo no trae ninguna parcela.', 400);
+        return { loteId, carga, delta: await simular(cli, loteId) };
+    });
+}
+
+// Aplica el lote: o entra todo o nada. Si el plano tiene alertas, exige que
+// `confirmar` sea el número que se mostró al simular.
+async function aplicar(cli, loteId, { confirmar } = {}) {
+    return enExclusiva(cli, async () => {
+        const { rows: [lote] } = await cli.query('SELECT aplicado FROM lote_import WHERE id = $1', [loteId]);
+        if (!lote) throw new ErrorDeCarga('Después de simular este plano se cargó otro. Volvé a simularlo para aplicarlo.', 409);
+        if (lote.aplicado) throw new ErrorDeCarga('Este plano ya se aplicó.', 409);
         const { rows: [c] } = await cli.query('SELECT * FROM aplicar_delta($1)', [loteId]);
-        await cli.query('COMMIT');
+        // El control va sobre lo que se está por guardar, no sobre lo que se
+        // simuló: si no se confirmó, el error deshace todo.
+        const alertas = await revisarDelta(cli, '_delta');
+        const necesario = numeroAConfirmar(alertas);
+        if (necesario !== null && Number(confirmar) !== necesario) {
+            throw new ErrorDeCarga(alertas.map((a) => a.texto).join(' '), 422, { alertas, confirmar: necesario });
+        }
         return {
             altas: c.altas, bajas: c.bajas, cambios_forma: c.cambios_forma, cambios_datos: c.cambios_datos,
             sin_cambio: c.sin_cambio, para_revisar: c.para_revisar
         };
-    } catch (err) {
-        await cli.query('ROLLBACK');
+    }).catch((err) => {
+        if (err.code === 'PL001') throw new ErrorDeCarga('Después de simular este plano se cargó otro. Volvé a simularlo para aplicarlo.', 409);
         throw err;
-    }
+    });
 }
 
 // Borra un lote simulado que no se aplicó (para no dejar basura).
@@ -146,15 +228,29 @@ async function paraRevisar(cli) {
     return rows;
 }
 
-// Historia completa de una parcela por padrón o nomenclatura.
+// Una ocupa más de la mitad de la otra. Los vecinos que apenas se pisan no
+// cuentan.
+const SE_REEMPLAZAN = `ST_Area(ST_Intersection(o.geom, p.geom)) > 0.5 * LEAST(ST_Area(o.geom), ST_Area(p.geom))`;
+
+// Historia completa de una parcela por padrón o nomenclatura. "viene_de" son
+// las parcelas que se cerraron en la misma carga y ocupaban ese lugar: el
+// origen de una subdivisión o de una unificación. "paso_a", lo contrario.
 async function historiaParcela(cli, q) {
     const { rows } = await cli.query(
-        `SELECT id, clave_norm, nro_renta, nomencla, lote_alta, lote_baja,
-                vigente_hasta IS NULL AS vigente, vigente_desde, vigente_hasta,
-                round(ST_Area(geom::geography)::numeric, 1) AS area_m2
-           FROM parcela_version
-          WHERE nro_renta = $1 OR nomencla = $1
-          ORDER BY id`,
+        `SELECT p.id, p.clave_norm, p.nro_renta, p.nomencla, p.lote_alta, p.lote_baja,
+                p.vigente_hasta IS NULL AS vigente, p.vigente_desde, p.vigente_hasta,
+                round(ST_Area(p.geom::geography)::numeric, 1) AS area_m2,
+                (SELECT array_agg(DISTINCT coalesce(o.nro_renta, 'sin padrón')) FROM parcela_version o
+                  WHERE o.lote_baja = p.lote_alta AND o.geom && p.geom
+                    AND o.nro_renta IS DISTINCT FROM p.nro_renta
+                    AND ${SE_REEMPLAZAN}) AS viene_de,
+                (SELECT array_agg(DISTINCT coalesce(o.nro_renta, 'sin padrón')) FROM parcela_version o
+                  WHERE o.lote_alta = p.lote_baja AND o.geom && p.geom
+                    AND o.nro_renta IS DISTINCT FROM p.nro_renta
+                    AND ${SE_REEMPLAZAN}) AS paso_a
+           FROM parcela_version p
+          WHERE p.nro_renta = $1 OR p.nomencla = $1
+          ORDER BY p.id`,
         [String(q).trim()]
     );
     return rows;
@@ -173,6 +269,6 @@ async function estado(cli) {
 }
 
 module.exports = {
-    normalizarClave, cargarStaging, registrarLote, simular, aplicar, descartarLote,
+    ErrorDeCarga, normalizarClave, prepararLote, aplicar, descartarLote,
     exportarVigentes, historialLotes, paraRevisar, historiaParcela, estado
 };

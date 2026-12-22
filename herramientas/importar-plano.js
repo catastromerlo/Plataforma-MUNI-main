@@ -9,6 +9,9 @@
 //   node herramientas/importar-plano.js --init                    crea el esquema
 //   node herramientas/importar-plano.js <archivo.json>            simula
 //   node herramientas/importar-plano.js <archivo.json> --aplicar  guarda el cambio
+//                                       --aplicar --confirmar <n>
+//                                       guarda un plano que quita muchas parcelas
+//                                       (la simulación dice qué número poner)
 //   node herramientas/importar-plano.js --exportar <parcelas.json> <puntos.json>
 //                                                                 vuelca el vigente
 //
@@ -73,12 +76,9 @@ async function main() {
         console.log(`\n  Leyendo ${path.basename(archivoPath)} ...`);
         const contenido = fs.readFileSync(archivoPath);
         const geojson = JSON.parse(contenido.toString('utf8'));
-        const carga = await imp.cargarStaging(cli, geojson);
+        const { loteId, carga, delta: d } = await imp.prepararLote(cli, { archivo: path.basename(archivoPath), contenido, geojson });
         console.log(`  ${carga.cargados} polígonos cargados en staging` +
             (carga.descartados ? `  (${carga.descartados} descartados por geometría inválida)` : ''));
-
-        const loteId = await imp.registrarLote(cli, { archivo: path.basename(archivoPath), contenido, total: carga.total });
-        const d = await imp.simular(cli, loteId);
 
         console.log('\n  ── Qué cambiaría ─────────────────────────────');
         console.log(`     Altas (parcelas nuevas):      ${d.altas}`);
@@ -89,14 +89,17 @@ async function main() {
         console.log(`     Para revisar (a mano):        ${d.para_revisar}`);
         console.log('  ──────────────────────────────────────────────');
 
+        for (const a of d.alertas) console.log('\n  ATENCIÓN: ' + a.texto);
+
+        const extra = d.confirmar === null ? '' : ` --confirmar ${d.confirmar}`;
         if (!aplicar) {
             console.log('\n  SIMULACIÓN: no se guardó nada. Para aplicar:');
-            console.log(`    node herramientas/importar-plano.js "${archivo}" --aplicar\n`);
+            console.log(`    node herramientas/importar-plano.js "${archivo}" --aplicar${extra}\n`);
             await imp.descartarLote(cli, loteId);
             return;
         }
 
-        const ap = await imp.aplicar(cli, loteId);
+        const ap = await imp.aplicar(cli, loteId, { confirmar: args.includes('--confirmar') ? args[args.indexOf('--confirmar') + 1] : null });
         console.log('\n  ✅ Aplicado.');
         console.log(`     altas ${ap.altas} · bajas ${ap.bajas} · cambios de forma ${ap.cambios_forma} · cambios de datos ${ap.cambios_datos} · ` +
             `sin cambio ${ap.sin_cambio} · para revisar ${ap.para_revisar}\n`);

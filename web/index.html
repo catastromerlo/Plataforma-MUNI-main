@@ -45,8 +45,8 @@
             <button onclick="toggleLayers()" aria-label="Capas" class="p-1.5 sm:p-2 hover:bg-emerald-800 rounded-none transition-colors">
                 <span class="material-icons">layers</span>
             </button>
-            <div class="bg-emerald-600 p-1 sm:p-2 rounded-none">
-                <img src="img/escudoMerlo.jpg" alt="Escudo Villa de Merlo" class="w-8 h-8 object-contain" onerror="this.style.visibility='hidden'">
+            <div>
+                <img src="img/escudoMerlo.png" alt="Escudo Villa de Merlo" class="escudo" onerror="this.style.visibility='hidden'">
             </div>
             <div class="hidden md:block border-l border-emerald-800 pl-4">
                 <h1 class="text-sm font-black uppercase tracking-tight leading-none">Catastro Digital</h1>
@@ -71,6 +71,7 @@
                     </button>
                     <div id="menu-usuario" class="usuario-lista" hidden>
                         <p class="usuario-sesion">Sesión de <strong id="menu-usuario-nombre"></strong></p>
+                        <a href="/admin" id="menu-panel" hidden><span class="material-icons" aria-hidden="true">edit_location_alt</span>Panel de administración</a>
                         <a href="/cambiar-clave"><span class="material-icons" aria-hidden="true">key</span>Cambiar contraseña</a>
                         <button type="button" onclick="cerrarSesion()"><span class="material-icons" aria-hidden="true">logout</span>Cerrar sesión</button>
                     </div>
@@ -100,6 +101,12 @@
                 <span class="cajon-seccion flex-shrink-0">Capas del mapa</span>
                 <!-- Contenedor del control de capas de Leaflet -->
                 <div id="layer-control-container" class="custom-layer-control flex-shrink-0"></div>
+                <div id="cambios-detalle" class="cambios-detalle flex-shrink-0" hidden>
+                    <label for="cambios-fecha">Cambios del plano cargado el</label>
+                    <select id="cambios-fecha" class="campo w-full"></select>
+                    <ul id="cambios-leyenda"></ul>
+                </div>
+                <p id="plano-fecha" class="plano-fecha flex-shrink-0" hidden></p>
 
                 <!-- SISTEMA MODULAR DE FILTROS DESPLEGABLES -->
                 <div class="flex-shrink-0">

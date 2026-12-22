@@ -52,7 +52,8 @@
             try {
                 const r = await fetch(CONFIG.url('api/sesion'), { credentials: 'same-origin' });
                 if (!r.ok) return;
-                const { usuario } = await r.json();
+                const { usuario, panel } = await r.json();
+                document.getElementById('menu-panel').hidden = !panel;
                 const el = document.getElementById('usuario-actual');
                 if (el && usuario) {
                     el.textContent = usuario;
@@ -346,6 +347,8 @@
         const edificadoLayer = L.featureGroup(); 
         const ejidoLayer = L.featureGroup();
         const hidrografiaLayer = L.featureGroup();
+        const cambiosLayer = L.featureGroup();
+        const revisarLayer = L.featureGroup();
         
         let currentFeatureProps = null; 
         let selectedLayer = null; 
@@ -786,6 +789,40 @@
                 }
             }
             return bestMatch;
+        }
+
+        /**
+         * getPointInLayer devuelve el punto más cercano cuando ninguno cae
+         * adentro, y ese puede ser el de la parcela de al lado. Se acepta solo
+         * si está adentro o si nombra el mismo padrón que el polígono: si no,
+         * la ficha mostraría los datos de un vecino.
+         */
+        function puntoEsDeLaParcela(punto, feature, layer) {
+            const [lng, lat] = punto.geometry.coordinates;
+            if (contienePunto(layer, lat, lng)) return true;
+            const propio = String(feature.properties.NRO_RENTA || feature.properties.PADRON || '').trim();
+            if (!propio) return false;
+            return Object.entries(punto.properties).some(([k, v]) => /^(PADRON(_\d+)?|NRO_RENTA)$/.test(k) && String(v || '').trim() === propio);
+        }
+
+        function contienePunto(layer, lat, lng) {
+            const g = layer.feature.geometry;
+            const poligonos = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+            return poligonos.some((p) => isPointInPolygon([lat, lng], p[0]));
+        }
+
+        /** Abre la ficha de la parcela que está en ese lugar del mapa. */
+        function abrirParcelaEn(lat, lng) {
+            let mejor = null, menor = Infinity;
+            geojsonLayer.eachLayer((grupo) => grupo.eachLayer((l) => {
+                const b = l.getBounds();
+                if (!b.contains([lat, lng]) || !contienePunto(l, lat, lng)) return;
+                // Si hay dos encimadas, se elige la más chica.
+                const tamano = (b.getEast() - b.getWest()) * (b.getNorth() - b.getSouth());
+                if (tamano < menor) { menor = tamano; mejor = l; }
+            }));
+            if (mejor) mejor.fire('click');
+            return mejor;
         }
 
         function mergeProperties(polyProps, pointProps, sqlProps) {
@@ -1246,6 +1283,7 @@
     .subtitulo-faltas { margin-top: 2mm; font-size: 12px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #333; }
     .linea-fina { height: 0; border-top: .5px solid #111; margin-top: 1.2mm; }
 
+    .franja-prueba { margin-top: 5mm; padding: 6px; border: 2px solid #b91c1c; color: #b91c1c; text-align: center; font-weight: 800; }
     .titulo-doc { margin: 12mm 0 9mm; text-align: center; font-size: 15px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; }
 
     .cuerpo-parrafo { margin: 0 0 6mm; text-align: justify; text-transform: uppercase; font-size: 12.5px; line-height: 1.9; }
@@ -1298,6 +1336,7 @@
             <div></div>
         </div>
         <div class="linea-fina"></div>
+        ${p._DEMO ? '<div class="franja-prueba">DOCUMENTO SIN VALIDEZ. DATOS DE PRUEBA, NO CORRESPONDE A NINGUNA PARCELA REAL.</div>' : ''}
 
         <div class="titulo-doc">Constancia de Libre de Deuda</div>
 
@@ -4463,11 +4502,91 @@ ${p._DEMO ? `
             return null;
         }
 
+        async function traerJson(ruta) {
+            try {
+                const r = await fetch(CONFIG.url(ruta), { cache: 'no-store', credentials: 'same-origin' });
+                return r.ok ? await r.json() : null;
+            } catch (e) { return null; }
+        }
+
+        // ====================================================================
+        // CAMBIOS DEL PLANO
+        // --------------------------------------------------------------------
+        // Pinta sobre el mapa lo que cambió en cada carga. Sale de la base del
+        // plano: si el servidor no la tiene, la capa directamente no aparece.
+        // ====================================================================
+        const TIPOS_DE_CAMBIO = {
+            alta: { nombre: 'Nueva', plural: 'Parcelas nuevas', color: '#16a34a' },
+            baja: { nombre: 'Ya no está', plural: 'Ya no están', color: '#dc2626' },
+            cambio_forma: { nombre: 'Cambió la forma', plural: 'Cambió la forma', color: '#d97706' },
+            cambio_datos: { nombre: 'Cambiaron los datos', plural: 'Cambiaron los datos', color: '#7c3aed' }
+        };
+
+        function pintarCambios({ features }) {
+            cambiosLayer.clearLayers();
+            L.geoJSON({ type: 'FeatureCollection', features }, {
+                style: (f) => ({ color: TIPOS_DE_CAMBIO[f.properties.tipo].color, weight: 3, fillOpacity: 0.3, dashArray: f.properties.tipo === 'baja' ? '6, 5' : null }),
+                onEachFeature: (f, l) => {
+                    const { tipo, padron } = f.properties;
+                    l.bindTooltip(escaparHtml(`${TIPOS_DE_CAMBIO[tipo].nombre}: ${padron ? 'padrón ' + padron : 'sin padrón'}`), { sticky: true });
+                    l.on('click', (e) => { L.DomEvent.stopPropagation(e); abrirParcelaEn(e.latlng.lat, e.latlng.lng); });
+                }
+            }).addTo(cambiosLayer);
+            document.getElementById('cambios-leyenda').innerHTML = Object.entries(TIPOS_DE_CAMBIO).map(([tipo, t]) =>
+                `<li><i style="background:${t.color}"></i>${t.plural}<b>${features.filter((f) => f.properties.tipo === tipo).length}</b></li>`).join('');
+        }
+
+        function prepararCambios(cambios) {
+            const lista = document.getElementById('cambios-fecha');
+            lista.innerHTML = cambios.lotes.map((l) => `<option value="${Number(l.id)}">${new Date(l.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</option>`).join('');
+            lista.onchange = async () => {
+                const otro = await traerJson('api/plano/cambios?lote=' + lista.value);
+                if (!otro) { avisar('No se pudieron traer los cambios de esa fecha.', { tipo: 'advertencia' }); return; }
+                pintarCambios(otro);
+                if (otro.features.length) map.fitBounds(cambiosLayer.getBounds(), { padding: [60, 60], maxZoom: 18 });
+            };
+            pintarCambios(cambios);
+        }
+
+        // Casos pendientes de la lista "Para revisar" del panel. Solo los pide
+        // quien tiene permiso para administrar el plano.
+        async function traerParaRevisar() {
+            const sesion = await traerJson('api/sesion');
+            if (!sesion || !sesion.administra) return [];
+            const r = await traerJson('api/admin/plano/revisar');
+            return r ? r.revisar.filter((c) => !c.estado) : [];
+        }
+
+        const CASOS_PARA_REVISAR = {
+            sin_padron: 'Sin padrón', franja: 'Franja sin padrón', padron_repetido: 'Padrón repetido',
+            padron_incompleto: 'Padrón incompleto', nomenclatura_repetida: 'Nomenclatura repetida',
+            nomenclatura_rara: 'Nomenclatura con otro largo', varias_claves: 'Varias claves en una parcela', encimada: 'Parcelas encimadas'
+        };
+        function pintarParaRevisar(casos) {
+            for (const c of casos) {
+                L.circleMarker([c.lat, c.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#be185d', fillOpacity: 0.95 })
+                    .bindTooltip(escaparHtml([CASOS_PARA_REVISAR[c.tipo] || c.tipo, c.nro_renta, c.detalle].filter(Boolean).join('. ')))
+                    .on('click', (e) => { L.DomEvent.stopPropagation(e); abrirParcelaEn(c.lat, c.lng); })
+                    .addTo(revisarLayer);
+            }
+        }
+
+        // "/?ver=lat,lng": lo usa el panel para mostrar una parcela puntual.
+        function irAlLugarPedido() {
+            const m = /^(-?\d+\.?\d*),(-?\d+\.?\d*)$/.exec(new URLSearchParams(location.search).get('ver') || '');
+            if (!m) return;
+            const lugar = [Number(m[1]), Number(m[2])];
+            map.setView(lugar, 19);
+            abrirParcelaEn(...lugar);
+        }
+
         async function loadData() {
             // Se piden todos los archivos a la vez y se procesan en el mismo
             // orden de siempre. Antes se pedían de a uno: cada archivo
             // esperaba a que terminara el anterior.
             const pedidos = {};
+            const pedidoCambios = traerJson('api/plano/cambios');
+            const pedidoRevisar = traerParaRevisar();
             for (const clave of Object.keys(PLANO)) pedidos[clave] = traerDelPlano(clave);
             try {
                 const dataL = await pedidos.puntos;
@@ -4547,8 +4666,8 @@ ${p._DEMO ? `
                                 // 1. Extraemos las propiedades del punto interno de esta parcela
                                 let propsAdicionales = {};
                                 if (labelsData && labelsData.length > 0) {
-                                    const puntoInterno = getPointInLayer(l, labelsData);
-                                    if (puntoInterno) propsAdicionales = puntoInterno.properties;
+                                    const punto = getPointInLayer(l, labelsData);
+                                    if (punto && puntoEsDeLaParcela(punto, f, l)) propsAdicionales = punto.properties;
                                 }
 
                                 // 2. Verificamos la naturaleza de la parcela (Simple vs Propiedad Horizontal)
@@ -4598,7 +4717,13 @@ ${p._DEMO ? `
                                     // Flujo Clásico: Parcela Simple
                                     let padronId = String(propsAdicionales.PADRON || f.properties.NRO_RENTA || f.properties.PADRON || '').trim();
                                     let nomenclaturaId = String(propsAdicionales.NOMENCLATU || propsAdicionales.NOMENCLA || f.properties.NOMENCLA || '').trim();
-                                    procesarParcela(padronId, nomenclaturaId, f, l, propsAdicionales, '');
+                                    if (!padronId && !nomenclaturaId) {
+                                        closeModal();
+                                        currentFeatureProps = null;
+                                        avisar('Esta parcela no tiene padrón ni nomenclatura en el plano, así que no hay datos para mostrar.', { tipo: 'advertencia' });
+                                    } else {
+                                        procesarParcela(padronId, nomenclaturaId, f, l, propsAdicionales, '');
+                                    }
                                 }
 
                                 L.DomEvent.stopPropagation(e);
@@ -4628,7 +4753,27 @@ ${p._DEMO ? `
                 const ctrl = L.control.layers(null, overlays, { collapsed: false }).addTo(map);
                 document.getElementById('layer-control-container').appendChild(ctrl.getContainer());
 
+                // Estas dos salen de la base del plano. Se suman cuando llegan,
+                // para no demorar el resto de las capas.
+                pedidoCambios.then((cambios) => {
+                    if (!cambios) return;
+                    if (cambios.publicado) {
+                        const el = document.getElementById('plano-fecha');
+                        el.textContent = `Plano actualizado el ${cambios.publicado}`;
+                        el.hidden = false;
+                    }
+                    if (!cambios.lotes.length) return;
+                    prepararCambios(cambios);
+                    ctrl.addOverlay(cambiosLayer, capaEtiqueta('Cambios del plano', 'Qué cambió en cada carga', 'muestra-cambios'));
+                });
+                pedidoRevisar.then((casos) => {
+                    if (!casos.length) return;
+                    pintarParaRevisar(casos);
+                    ctrl.addOverlay(revisarLayer, capaEtiqueta('Para revisar', 'Solo lo ve quien administra', 'muestra-revisar'));
+                });
+
                 map.on('overlayadd', (e) => {
+                    if (e.layer === cambiosLayer) document.getElementById('cambios-detalle').hidden = false;
                     if (e.name.includes("Barrios")) showBarrios = true;
                     if (e.name.includes("Parcelas") || e.name.includes("Nomenclatura")) showLabels = true;
                     if (e.name.includes("Manzanas")) showManzanas = true;
@@ -4636,6 +4781,7 @@ ${p._DEMO ? `
                     renderDynamicLabels();
                 });
                 map.on('overlayremove', (e) => {
+                    if (e.layer === cambiosLayer) document.getElementById('cambios-detalle').hidden = true;
                     if (e.name.includes("Barrios")) { showBarrios = false; barriosLabelsLayer.clearLayers(); }
                     if (e.name.includes("Parcelas") || e.name.includes("Nomenclatura")) showLabels = false;
                     if (e.name.includes("Manzanas")) showManzanas = false;
@@ -4644,6 +4790,7 @@ ${p._DEMO ? `
                 });
 
                 renderDynamicLabels();
+                irAlLugarPedido();
 
             } catch (err) { console.error("Error cargando datos catastrales:", err); }
         }

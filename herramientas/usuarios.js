@@ -10,6 +10,8 @@
  *   node herramientas/usuarios.js alta <nombre.apellido>   crea un usuario
  *   node herramientas/usuarios.js clave <nombre.apellido>  le blanquea la contraseña
  *   node herramientas/usuarios.js baja <nombre.apellido>   lo elimina y corta su sesión
+ *   node herramientas/usuarios.js panel <nombre.apellido> si|no
+ *                                                          le da o le quita el panel del plano
  *   node herramientas/usuarios.js listar                   muestra los usuarios cargados
  *
  * "alta" y "clave" muestran UNA VEZ una contraseña temporal que vence a las
@@ -77,12 +79,24 @@ function main() {
             console.log(`Usuario "${nombre}" eliminado. Si tenía una sesión abierta, deja de valer en su próxima consulta.`);
             break;
         }
+        case 'panel': {
+            if (!datos.usuarios[nombre]) throw new Error(`No existe el usuario "${nombre}".`);
+            const valor = String(process.argv[4] || '').toLowerCase().replace('í', 'i');
+            if (valor !== 'si' && valor !== 'no') throw new Error(`Falta decir si o no: usuarios.js panel ${nombre} si`);
+            if (valor === 'si') datos.usuarios[nombre].panel = true;
+            else delete datos.usuarios[nombre].panel;
+            auth.guardarUsuarios(datos);
+            console.log(valor === 'si'
+                ? `"${nombre}" ya puede entrar al panel del plano con su propia contraseña.`
+                : `"${nombre}" ya no puede entrar al panel del plano.`);
+            break;
+        }
         case 'listar': {
             const nombres = Object.keys(datos.usuarios).sort();
             if (nombres.length === 0) console.log('No hay usuarios cargados.');
             for (const n of nombres) {
                 const r = datos.usuarios[n];
-                console.log(`${n.padEnd(30)} ${estado(r).padEnd(28)} creado ${String(r.creado || '').slice(0, 10)}`);
+                console.log(`${n.padEnd(30)} ${estado(r).padEnd(28)} creado ${String(r.creado || '').slice(0, 10)}${r.panel ? '  panel del plano' : ''}`);
             }
             break;
         }
@@ -91,6 +105,7 @@ function main() {
             console.log('  node herramientas/usuarios.js alta <nombre.apellido>');
             console.log('  node herramientas/usuarios.js clave <nombre.apellido>');
             console.log('  node herramientas/usuarios.js baja <nombre.apellido>');
+            console.log('  node herramientas/usuarios.js panel <nombre.apellido> si|no');
             console.log('  node herramientas/usuarios.js listar');
             process.exitCode = accion ? 1 : 0;
     }

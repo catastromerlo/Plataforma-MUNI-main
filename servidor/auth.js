@@ -2,7 +2,8 @@
 // LOGIN DEL VISOR
 // ----------------------------------------------------------------------------
 // Un solo nivel de acceso: quien tiene usuario y contraseña entra, quien no,
-// no ve nada (ni la página, ni la API, ni los GeoJSON). No hay roles todavía.
+// no ve nada (ni la página, ni la API, ni los GeoJSON). El único permiso
+// aparte es el del panel del plano ("panel": true en usuarios.json).
 //
 // USUARIOS
 //   Viven en servidor/usuarios.json, que NO se versiona. Se administran con
@@ -75,7 +76,7 @@ function registroTemporal(clave) {
 // SERVICIO-REINICIAR.bat. Ninguna de ellas devuelve datos del padrón.
 const RUTAS_PUBLICAS = new Set([
     '/login', '/logout', '/health', '/version',
-    '/img/escudoMerlo.jpg', '/img/fondo-login.jpg',
+    '/img/escudoMerlo.jpg', '/img/escudoMerlo.png', '/img/fondo-login.jpg',
     '/vendor/inter/inter.css', '/vendor/inter/inter-latin-wght-normal.woff2'
 ]);
 
@@ -338,8 +339,42 @@ function montar(app, express) {
 
     app.get('/api/sesion', (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
-        res.json({ usuario: req.usuario, debeCambiar: Boolean(req.sesion && req.sesion.debeCambiar) });
+        res.json({ usuario: req.usuario, debeCambiar: Boolean(req.sesion && req.sesion.debeCambiar), panel: ofrecerPanel(req.usuario), administra: puedeUsarPanel(req.usuario) });
     });
+}
+
+// Quién puede administrar el plano (/admin).
+function puedeUsarPanel(usuario) {
+    const registro = leerUsuarios().usuarios[usuario];
+    return Boolean(registro && registro.panel === true);
+}
+
+function hayUsuariosDePanel() {
+    return Object.values(leerUsuarios().usuarios).some((r) => r.panel === true);
+}
+
+// Si el menú del visor muestra la entrada al panel. Es solo para no ofrecer algo
+// que no va a abrir: el control está en plano/admin.js.
+function ofrecerPanel(usuario) {
+    return hayUsuariosDePanel() ? puedeUsarPanel(usuario) : Boolean(process.env.PLANO_ADMIN_CLAVE);
+}
+
+// Vuelve a pedirle su contraseña a quien ya entró. Los intentos fallidos cuentan
+// junto con los del ingreso. Devuelve null si está bien, o { codigo, error }.
+function confirmarClave(req, clave) {
+    const usuario = req.usuario;
+    if (fallosRecientes(usuario).length >= MAX_FALLOS) {
+        registrar('bloqueado', usuario, req);
+        return { codigo: 429, error: 'Demasiados intentos fallidos. Esperá 15 minutos.' };
+    }
+    const registro = leerUsuarios().usuarios[usuario];
+    if (!registro || clave.length > 256 || !claveCorrecta(clave, registro)) {
+        fallosRecientes(usuario).push(Date.now());
+        registrar('panel_fallido', usuario, req);
+        return { codigo: 401, error: 'La contraseña no es correcta.' };
+    }
+    fallos.delete(usuario);
+    return null;
 }
 
 function cantidadDeUsuarios() {
@@ -349,6 +384,10 @@ function cantidadDeUsuarios() {
 module.exports = {
     montar,
     cantidadDeUsuarios,
+    puedeUsarPanel,
+    hayUsuariosDePanel,
+    confirmarClave,
+    registrar,
     // Para herramientas/usuarios.js
     hashearClave,
     generarClaveTemporal,

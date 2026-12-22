@@ -358,6 +358,7 @@
     color: #92400e;
 }
 .aviso-demo span { font-size: 11px; color: #78350f; line-height: 1.35; }
+.fecha-copia { font-size: 11px; color: #64748b; margin: 0 0 10px; }
 
 /* Resumen de filtros cuando los datos no vienen de la base municipal.
    Una superficie inventada se ve igual que una real: el aviso tiene que

@@ -1,0 +1,1149 @@
+{
+  "revisado": false,
+  "fuente": {
+    "nombre": "Ordenanza 744-HCD-2000 y sus modificatorias",
+    "url": "https://hcdvillademerlo.com/index.php/2016/10/03/compendio-ordenanza-744-hcd-2000-y-todas-sus-modificatorias-incluidas/",
+    "consultada": "2026-12-23"
+  },
+  "lotesChicos": [
+    {
+      "hasta": 500,
+      "fos": 0.5,
+      "fot": 0.7,
+      "verde": 0.25
+    },
+    {
+      "hasta": 800,
+      "fos": 0.3,
+      "fot": 0.5,
+      "verde": 0.3
+    },
+    {
+      "hasta": 1200,
+      "fos": 0.25,
+      "fot": 0.4,
+      "verde": 0.45
+    },
+    {
+      "hasta": 1500,
+      "fos": 0.2,
+      "fot": 0.3,
+      "verde": 0.5
+    },
+    {
+      "hasta": null,
+      "fos": 0.15,
+      "fot": 0.25,
+      "verde": 0.6
+    }
+  ],
+  "zonas": [
+    {
+      "codigo": "CENTRAL",
+      "nombre": "Zona Central",
+      "grupo": "Centrales",
+      "resumen": "El centro de la Villa. Reúne oficinas públicas, cultura y comercio, con vivienda y hotelería.",
+      "alias": ["CENTRO"],
+      "usos": {
+        "principales": "Administración pública, cultura y culto, y comercio minorista",
+        "tambien": "Gastronomía, oficinas, educación, salud, vivienda y hotelería",
+        "condicionados": "Algunos servicios, como lavaderos o talleres mecánicos, solo sobre Coronel Mercau y Poeta Agüero"
+      },
+      "indicadores": {
+        "loteMinimo": 350,
+        "frenteMinimo": 12.5,
+        "retiros": {
+          "frente": 0,
+          "lateral": 0,
+          "lados": "",
+          "fondo": 0
+        },
+        "fos": 0.8,
+        "fot": 1.5,
+        "verde": 0.1,
+        "altura": 10,
+        "fachada": 6
+      },
+      "notas": ["Los 10 m de altura valen a partir de los 5 m de la línea municipal. Sobre la vereda, la fachada llega hasta 6 m."],
+      "norma": {
+        "punto": "2.3.1",
+        "ordenanzas": ["744/2000",  "VIII-0499/2012"]
+      }
+    },
+    {
+      "codigo": "CASCO",
+      "nombre": "Casco Histórico",
+      "grupo": "Centrales",
+      "resumen": "El corazón antiguo de la Villa, con comercios chicos, regionales y artesanías.",
+      "alias": ["CASCO"],
+      "usos": {
+        "principales": "Comercio minorista: artesanías, regionales, indumentaria y similares",
+        "tambien": "Gastronomía, bancos y estudios, educación, salud, vivienda y hotelería"
+      },
+      "indicadores": {
+        "loteMinimo": 350,
+        "frenteMinimo": 12.5,
+        "retiros": {
+          "frente": 0,
+          "lateral": 0,
+          "lados": "",
+          "fondo": 0
+        },
+        "fos": 0.8,
+        "fot": 1.5,
+        "verde": 0.1,
+        "altura": 10,
+        "fachada": 6
+      },
+      "notas": ["Los 10 m de altura valen a partir de los 5 m de la línea municipal. Sobre la vereda, la fachada llega hasta 6 m."],
+      "norma": {
+        "punto": "2.3.3",
+        "ordenanzas": ["744/2000",  "VIII-0499/2012"]
+      }
+    },
+    {
+      "codigo": "CENTRAL OESTE",
+      "nombre": "Zona Central Oeste",
+      "grupo": "Centrales",
+      "resumen": "Zona de vivienda pegada al centro, con comercios y servicios de cercanía.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Educación, cultura, salud, hotelería, oficinas públicas, comercio minorista y servicios",
+        "condicionados": "Carpinterías y talleres similares, y algunos usos de esparcimiento"
+      },
+      "indicadores": {
+        "loteMinimo": 500,
+        "frenteMinimo": 12.5,
+        "retiros": {
+          "frente": 3,
+          "lateral": 2.5,
+          "lados": "uno",
+          "fondo": 2.5
+        },
+        "fos": 0.6,
+        "fot": 0.8,
+        "verde": 0.2,
+        "altura": 10,
+        "fachada": 5
+      },
+      "notas": ["Los comercios con frente a Presidente Perón y a J. Videla no tienen que dejar retiro de frente.","Los 10 m de altura valen a partir de los 5 m de la línea municipal. Sobre la vereda, la fachada llega hasta 5 m."],
+      "norma": {
+        "punto": "2.3.2",
+        "ordenanzas": ["744/2000",  "VIII-0499/2012"]
+      }
+    },
+    {
+      "codigo": "C1",
+      "nombre": "Comercial C1",
+      "grupo": "Comerciales",
+      "resumen": "Corredor de hoteles, gastronomía y oficinas sobre la Avenida del Sol y su entorno.",
+      "alias": [],
+      "usos": {
+        "principales": "Hotelería, gastronomía, oficinas y elaboración artesanal de alimentos",
+        "tambien": "Vivienda, cultura, esparcimiento y comercio minorista"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 12.5,
+        "retiros": {
+          "frente": 4,
+          "lateral": 3,
+          "lados": "uno",
+          "fondo": 3
+        },
+        "fos": 0.7,
+        "fot": 1,
+        "verde": 0.15,
+        "altura": 10
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.1",
+        "ordenanzas": ["744/2000",  "VIII-0499/2012",  "VIII-0630/2014"]
+      }
+    },
+    {
+      "codigo": "C2",
+      "nombre": "Comercial C2",
+      "grupo": "Comerciales",
+      "resumen": "Corredor comercial de la Avenida Avelino Arias, para comercios medianos y servicios.",
+      "alias": [],
+      "usos": {
+        "principales": "Comercio minorista, supermercados, materiales, gastronomía y oficinas",
+        "tambien": "Talleres artesanales, cultura, esparcimiento, vivienda y administración pública",
+        "condicionados": "Educación, salud, hotelería, talleres mecánicos y carpinterías"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 4,
+          "lateral": 2,
+          "lados": "ambos",
+          "fondo": 3
+        },
+        "fos": 0.5,
+        "fot": 0.8,
+        "verde": 0.25,
+        "altura": 10
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.2",
+        "ordenanzas": ["744/2000",  "VIII-0499/2012"]
+      }
+    },
+    {
+      "codigo": "C3",
+      "nombre": "Comercial C3",
+      "grupo": "Comerciales",
+      "resumen": "Corredor comercial y de servicios sobre la Ruta 5 y su entorno.",
+      "alias": [],
+      "usos": {
+        "principales": "Comercio minorista, supermercados, materiales, gastronomía, oficinas y talleres",
+        "tambien": "Vivienda, talleres artesanales, cultura y esparcimiento"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 15,
+        "retiros": {
+          "frente": 4,
+          "lateral": 2,
+          "lados": "ambos",
+          "fondo": 2
+        },
+        "fos": 0.5,
+        "fot": 0.8,
+        "verde": 0.25,
+        "altura": 10
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.3",
+        "ordenanzas": ["744/2000",  "VIII-0499/2012"]
+      }
+    },
+    {
+      "codigo": "C4",
+      "nombre": "Comercial C4",
+      "grupo": "Comerciales",
+      "resumen": "Zona mixta sobre la calle Poeta Agüero hacia Carlos Gardel, con comercio, salud, cultura y vivienda.",
+      "alias": [],
+      "usos": {
+        "principales": "Cultura y culto, salud, vivienda y comercio minorista",
+        "tambien": "Gastronomía, oficinas, talleres artesanales y esparcimiento"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 4,
+          "lateral": 2,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.5,
+        "fot": 0.8,
+        "verde": 0.25,
+        "altura": 10
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.4",
+        "ordenanzas": ["744/2000",  "VIII-0499/2012"]
+      }
+    },
+    {
+      "codigo": "C5",
+      "nombre": "Comercial C5",
+      "grupo": "Comerciales",
+      "resumen": "Corredor de la Avenida Los Almendros, orientado a hotelería y gastronomía.",
+      "alias": [],
+      "usos": {
+        "principales": "Hotelería y gastronomía",
+        "tambien": "Vivienda, cultura, esparcimiento, comercio minorista y oficinas",
+        "condicionados": "Salud"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 12.5,
+        "retiros": {
+          "frente": 4,
+          "lateral": 2,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.6,
+        "fot": 0.8,
+        "verde": 0.2,
+        "altura": 10
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.5",
+        "ordenanzas": ["744/2000",  "VIII-0499/2012",  "964/2006"]
+      }
+    },
+    {
+      "codigo": "C6",
+      "nombre": "Comercial C6",
+      "grupo": "Comerciales",
+      "resumen": "Zona de vivienda pegada al centro, donde también se admiten comercios y servicios.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Educación, cultura, salud, hotelería, administración pública, comercio minorista y oficinas",
+        "condicionados": "Esparcimiento, carpinterías y talleres similares"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 15,
+        "retiros": {
+          "frente": 4,
+          "lateral": 2,
+          "lados": "uno",
+          "fondo": 2
+        },
+        "fos": 0.5,
+        "fot": 0.8,
+        "verde": 0.25,
+        "altura": 10
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.6",
+        "ordenanzas": ["744/2000",  "VIII-0499/2012"]
+      }
+    },
+    {
+      "codigo": "C7",
+      "nombre": "Comercial C7",
+      "grupo": "Comerciales",
+      "resumen": "Corredor de la Avenida Eva Duarte, orientado a hotelería y gastronomía.",
+      "alias": [],
+      "usos": {
+        "principales": "Hotelería y gastronomía",
+        "tambien": "Vivienda, cultura, esparcimiento, comercio minorista y oficinas",
+        "condicionados": "Salud"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 15,
+        "retiros": {
+          "frente": 4,
+          "lateral": 2,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.6,
+        "fot": 0.8,
+        "verde": 0.2,
+        "altura": 10
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.7",
+        "ordenanzas": ["744/2000",  "VIII-0499/2012"]
+      }
+    },
+    {
+      "codigo": "C8",
+      "nombre": "Comercial C8",
+      "grupo": "Comerciales",
+      "resumen": "Corredor comercial de Eva Duarte Sur, desde Carlos Gardel hasta el arroyo El Molino.",
+      "alias": [],
+      "usos": {
+        "principales": "Comercio minorista de todo tipo",
+        "tambien": "Hotelería, vivienda, administración pública, cultura, educación, salud, talleres y servicios",
+        "condicionados": "Industrias"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 4,
+          "lateral": 3,
+          "lados": "uno",
+          "fondo": 3
+        },
+        "fos": 0.3,
+        "fot": 0.4,
+        "verde": 0.5,
+        "altura": 7.5
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.8",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "C9",
+      "nombre": "Comercial C9",
+      "grupo": "Comerciales",
+      "resumen": "Corredor comercial de Carlos Gardel Oeste, desde Eva Duarte hasta la Ruta Provincial 1.",
+      "alias": [],
+      "usos": {
+        "principales": "Comercio minorista de todo tipo",
+        "tambien": "Hotelería, vivienda, administración pública, cultura, educación, salud, talleres, servicios y esparcimiento"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 4,
+          "lateral": 3,
+          "lados": "uno",
+          "fondo": 3
+        },
+        "fos": 0.3,
+        "fot": 0.4,
+        "verde": 0.5,
+        "altura": 7.5
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.9",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "C10",
+      "nombre": "Comercial C10",
+      "grupo": "Comerciales",
+      "resumen": "Corredor de la Avenida del Libertador General San Martín, con turismo, comercio y cultura.",
+      "alias": [],
+      "usos": {
+        "principales": "Hotelería, complejos turísticos, comercio minorista, educación, cultura y esparcimiento",
+        "tambien": "Gastronomía, oficinas y elaboración artesanal de alimentos"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 12.5,
+        "retiros": {
+          "frente": 4,
+          "lateral": 3,
+          "lados": "uno",
+          "fondo": 3
+        },
+        "fos": 0.4,
+        "fot": 0.6,
+        "verde": 0.3,
+        "altura": 10
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.10",
+        "ordenanzas": ["744/2000",  "VIII-0667/2015"]
+      }
+    },
+    {
+      "codigo": "CENTRAL CO 1-3",
+      "nombre": "Central Comercial Cerro de Oro, polígonos 1 y 3",
+      "grupo": "Centrales",
+      "resumen": "Centro de Cerro de Oro, con comercio, servicios y actividades públicas en un entorno de baja densidad.",
+      "alias": [],
+      "usos": {
+        "principales": "Comercio minorista, cultura, administración pública, gastronomía, educación y salud",
+        "tambien": "Hotelería y vivienda"
+      },
+      "indicadores": {
+        "loteMinimo": 1000,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 6,
+          "lateral": 3,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.3,
+        "fot": 0.4,
+        "verde": 0.5,
+        "altura": 7.5
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.11 y 2.3.4.13",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "CENTRAL CO 2",
+      "nombre": "Central Comercial Cerro de Oro, polígono 2",
+      "grupo": "Centrales",
+      "resumen": "Centro comercial de Cerro de Oro. La norma le fija las mismas condiciones que a la zona C8.",
+      "alias": [],
+      "usos": {
+        "principales": "Comercio minorista de todo tipo",
+        "tambien": "Hotelería, vivienda, administración pública, cultura, educación, salud, talleres y servicios",
+        "condicionados": "Industrias"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 4,
+          "lateral": 3,
+          "lados": "uno",
+          "fondo": 3
+        },
+        "fos": 0.3,
+        "fot": 0.4,
+        "verde": 0.5,
+        "altura": 7.5
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.4.12",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "R1",
+      "nombre": "Residencial R1",
+      "grupo": "Residenciales",
+      "resumen": "Zona de viviendas con comercios de cercanía.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Educación, cultura, salud, comercio minorista, talleres artesanales y esparcimiento",
+        "condicionados": "Supermercados, materiales de construcción, carpinterías y talleres similares"
+      },
+      "indicadores": {
+        "loteMinimo": 500,
+        "frenteMinimo": 15,
+        "retiros": {
+          "frente": 3,
+          "lateral": 2.5,
+          "lados": "uno",
+          "fondo": null
+        },
+        "fos": 0.3,
+        "fot": 0.4,
+        "verde": 0.5,
+        "altura": 10
+      },
+      "lotesChicos": "tabla",
+      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 2,50 m en la 988/2006. Confirmalo en Catastro."],
+      "norma": {
+        "punto": "2.3.5.1",
+        "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012"]
+      }
+    },
+    {
+      "codigo": "R2",
+      "nombre": "Residencial R2",
+      "grupo": "Residenciales",
+      "resumen": "Zona residencial tranquila, con alojamiento turístico y comercios chicos sobre las calles principales.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Educación, cultura, comercio minorista y gastronomía de hasta 70 m², esparcimiento, hotelería y complejos turísticos",
+        "condicionados": "Talleres"
+      },
+      "indicadores": {
+        "loteMinimo": 800,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 4,
+          "lateral": 2,
+          "lados": "uno",
+          "fondo": null
+        },
+        "fos": 0.3,
+        "fot": 0.4,
+        "verde": 0.5,
+        "altura": 10
+      },
+      "lotesChicos": "tabla",
+      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 2 m en la 988/2006. Confirmalo en Catastro."],
+      "norma": {
+        "punto": "2.3.5.2",
+        "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012"]
+      }
+    },
+    {
+      "codigo": "R3",
+      "nombre": "Residencial R3",
+      "grupo": "Residenciales",
+      "resumen": "Zona de casas en lotes amplios, donde la mayor parte del terreno queda verde.",
+      "alias": ["R3A","R3B"],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Hotelería, complejos turísticos, educación, cultura, esparcimiento, y comercio y gastronomía de hasta 70 m²",
+        "condicionados": "Talleres"
+      },
+      "indicadores": {
+        "loteMinimo": 1500,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 6,
+          "lateral": 3,
+          "lados": "ambos",
+          "fondo": null
+        },
+        "fos": 0.15,
+        "fot": 0.25,
+        "verde": 0.75,
+        "altura": 10
+      },
+      "lotesChicos": "tabla",
+      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 3 m en la 988/2006. Confirmalo en Catastro.","En lotes con frente o superficie muy por debajo del mínimo, la norma permite reducir los retiros laterales."],
+      "norma": {
+        "punto": "2.3.5.3 y 2.3.5.4",
+        "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012",  "VIII-0630/2014"]
+      }
+    },
+    {
+      "codigo": "R4",
+      "nombre": "Residencial R4",
+      "grupo": "Residenciales",
+      "resumen": "Zona de casas en lotes amplios hacia el norte de la Villa, donde la mayor parte del terreno queda verde.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Hotelería, complejos turísticos, y comercio y gastronomía de hasta 70 m²",
+        "condicionados": "Talleres"
+      },
+      "indicadores": {
+        "loteMinimo": 1500,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 6,
+          "lateral": 3,
+          "lados": "ambos",
+          "fondo": null
+        },
+        "fos": 0.15,
+        "fot": 0.25,
+        "verde": 0.75,
+        "altura": 10
+      },
+      "lotesChicos": "tabla",
+      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 3 m en la 988/2006. Confirmalo en Catastro.","En lotes con frente o superficie muy por debajo del mínimo, la norma permite reducir los retiros laterales."],
+      "norma": {
+        "punto": "2.3.5.5",
+        "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012",  "VIII-0627/2014"]
+      }
+    },
+    {
+      "codigo": "R5",
+      "nombre": "Residencial R5",
+      "grupo": "Residenciales",
+      "resumen": "Zona de viviendas y conjuntos habitacionales, con lotes más chicos.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda y conjuntos habitacionales",
+        "tambien": "Equipamiento urbano, comercio minorista y talleres artesanales",
+        "condicionados": "Supermercados, materiales de construcción, carpinterías y talleres similares"
+      },
+      "indicadores": {
+        "loteMinimo": 350,
+        "frenteMinimo": 15,
+        "retiros": {
+          "frente": 3,
+          "lateral": 2,
+          "lados": "uno",
+          "fondo": null
+        },
+        "fos": 0.25,
+        "fot": 0.4,
+        "verde": 0.55,
+        "altura": 8.5
+      },
+      "lotesChicos": "tabla",
+      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 2 m en la 988/2006. Confirmalo en Catastro."],
+      "norma": {
+        "punto": "2.3.5.6",
+        "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012"]
+      }
+    },
+    {
+      "codigo": "R6A",
+      "nombre": "Residencial R6a",
+      "grupo": "Residenciales",
+      "resumen": "Zona residencial al sur de Carlos Gardel, entre Eva Duarte y la zona de esparcimiento de la Ruta 1.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Hotelería, kioscos y almacenes de hasta 30 m², gastronomía y elaboración artesanal de alimentos"
+      },
+      "indicadores": {
+        "loteMinimo": 1000,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 6,
+          "lateral": 3,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.3,
+        "fot": 0.4,
+        "verde": 0.5,
+        "altura": 7.5
+      },
+      "lotesChicos": "consultar",
+      "notas": [],
+      "norma": {
+        "punto": "2.3.5.7",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "R6B",
+      "nombre": "Residencial R6b",
+      "grupo": "Residenciales",
+      "resumen": "Zona residencial al sur del arroyo El Molino, entre Eva Duarte y el Camino del Cerro.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Hotelería, kioscos y almacenes de hasta 30 m², gastronomía y elaboración artesanal de alimentos"
+      },
+      "indicadores": {
+        "loteMinimo": 1000,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 6,
+          "lateral": 3,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.3,
+        "fot": 0.4,
+        "verde": 0.5,
+        "altura": 7.5
+      },
+      "lotesChicos": "consultar",
+      "notas": [],
+      "norma": {
+        "punto": "2.3.5.8",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "R7A",
+      "nombre": "Residencial R7a",
+      "grupo": "Residenciales",
+      "resumen": "Zona de vivienda y hotelería entre los arroyos El Molino y El Tren, del lado oeste.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda y hotelería",
+        "tambien": "Kioscos y almacenes de hasta 30 m², gastronomía y elaboración artesanal de alimentos"
+      },
+      "indicadores": {
+        "loteMinimo": 1500,
+        "frenteMinimo": null,
+        "retiros": {
+          "frente": 6,
+          "lateral": 3,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.2,
+        "fot": 0.3,
+        "verde": 0.6,
+        "altura": 7.5
+      },
+      "lotesChicos": "consultar",
+      "notas": [
+        "El frente mínimo figura como \"20 m (treinta metros)\" en la norma publicada. Confirmalo en Catastro."
+      ],
+      "norma": {
+        "punto": "2.3.5.9",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "R7B",
+      "nombre": "Residencial R7b",
+      "grupo": "Residenciales",
+      "resumen": "Zona de vivienda y hotelería al norte del arroyo El Tren, junto a Cerro de Oro.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda y hotelería",
+        "tambien": "Kioscos y almacenes de hasta 30 m², gastronomía y elaboración artesanal de alimentos"
+      },
+      "indicadores": {
+        "loteMinimo": 1500,
+        "frenteMinimo": null,
+        "retiros": {
+          "frente": 6,
+          "lateral": 3,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.2,
+        "fot": 0.3,
+        "verde": 0.6,
+        "altura": 7.5
+      },
+      "lotesChicos": "consultar",
+      "notas": [
+        "El frente mínimo figura como \"20 m (treinta metros)\" en la norma publicada. Confirmalo en Catastro."
+      ],
+      "norma": {
+        "punto": "2.3.5.10",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "R8A",
+      "nombre": "Residencial R8a",
+      "grupo": "Residenciales",
+      "resumen": "Zona residencial de baja densidad entre el arroyo El Tren y la Cuesta del Cerro.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Hotelería, kioscos y almacenes de hasta 30 m², gastronomía y elaboración artesanal de alimentos"
+      },
+      "indicadores": {
+        "loteMinimo": 1500,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 6,
+          "lateral": 3,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.2,
+        "fot": 0.3,
+        "verde": 0.6,
+        "altura": 7.5
+      },
+      "lotesChicos": "consultar",
+      "notas": [],
+      "norma": {
+        "punto": "2.3.5.11",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "R8B",
+      "nombre": "Residencial R8b",
+      "grupo": "Residenciales",
+      "resumen": "Zona residencial de muy baja densidad, con lotes grandes, entre la Cuesta del Cerro y el arroyo El Delfín.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Hotelería, kioscos y almacenes de hasta 30 m², gastronomía y elaboración artesanal de alimentos"
+      },
+      "indicadores": {
+        "loteMinimo": 5000,
+        "frenteMinimo": 25,
+        "retiros": {
+          "frente": 10,
+          "lateral": 5,
+          "lados": "ambos",
+          "fondo": 10
+        },
+        "fos": 0.1,
+        "fot": 0.2,
+        "verde": 0.7,
+        "altura": 7.5
+      },
+      "lotesChicos": "consultar",
+      "notas": [],
+      "norma": {
+        "punto": "2.3.5.12",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "R9",
+      "nombre": "Residencial R9",
+      "grupo": "Residenciales",
+      "resumen": "Franja residencial al oeste de la Ruta Provincial 1, entre Carlos Gardel y el arroyo El Delfín.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Hotelería, kioscos y almacenes de hasta 30 m², gastronomía y elaboración artesanal de alimentos"
+      },
+      "indicadores": {
+        "loteMinimo": 1500,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 6,
+          "lateral": 3,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.2,
+        "fot": 0.3,
+        "verde": 0.6,
+        "altura": 7.5
+      },
+      "lotesChicos": "consultar",
+      "notas": [],
+      "norma": {
+        "punto": "2.3.5.13",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012",  "VIII-0708/2015"]
+      }
+    },
+    {
+      "codigo": "T1",
+      "nombre": "Turística T1",
+      "grupo": "Turísticas",
+      "resumen": "Franja de vivienda y hoteles a lo largo de la Avenida Dos Venados y su continuación.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda y hotelería",
+        "tambien": "Complejos turísticos y gastronomía"
+      },
+      "indicadores": {
+        "loteMinimo": 2500,
+        "frenteMinimo": 25,
+        "retiros": {
+          "frente": 8,
+          "lateral": 4,
+          "lados": "ambos",
+          "fondo": 8
+        },
+        "fos": 0.15,
+        "fot": 0.2,
+        "verde": 0.7,
+        "altura": 10
+      },
+      "lotesChicos": "tabla",
+      "notas": [],
+      "norma": {
+        "punto": "2.3.7.1",
+        "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012"]
+      }
+    },
+    {
+      "codigo": "T2",
+      "nombre": "Turística T2",
+      "grupo": "Turísticas",
+      "resumen": "Zona de sierra con lotes muy grandes, donde casi todo el terreno queda verde.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda",
+        "tambien": "Complejos turísticos y hotelería",
+        "condicionados": "Comercio minorista"
+      },
+      "indicadores": {
+        "loteMinimo": 5000,
+        "frenteMinimo": 50,
+        "retiros": {
+          "frente": 10,
+          "lateral": 5,
+          "lados": "ambos",
+          "fondo": 10
+        },
+        "fos": 0.05,
+        "fot": 0.1,
+        "verde": 0.92,
+        "altura": 10
+      },
+      "lotesChicos": "tabla",
+      "notas": ["Hay que conservar la pradera natural y la mitad de los árboles y arbustos del terreno."],
+      "norma": {
+        "punto": "2.3.7.2",
+        "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012",  "VIII-0627/2014"]
+      }
+    },
+    {
+      "codigo": "T3",
+      "nombre": "Turística T3",
+      "grupo": "Turísticas",
+      "resumen": "Zona de sierra de máxima preservación entre las que admiten vivienda.",
+      "alias": [],
+      "usos": {
+        "principales": "Vivienda"
+      },
+      "indicadores": {
+        "loteMinimo": 10000,
+        "frenteMinimo": 100,
+        "retiros": {
+          "frente": 10,
+          "lateral": 5,
+          "lados": "ambos",
+          "fondo": 10
+        },
+        "fos": 0.05,
+        "fot": 0.05,
+        "verde": 0.92,
+        "altura": 10
+      },
+      "notas": ["Hay que conservar la pradera natural y la mitad de los árboles y arbustos del terreno."],
+      "norma": {
+        "punto": "2.3.7.3",
+        "ordenanzas": ["744/2000",  "988/2006"]
+      }
+    },
+    {
+      "codigo": "T4",
+      "nombre": "Turística T4",
+      "grupo": "Turísticas",
+      "resumen": "Reserva Natural Protegida de la Sierra de los Comechingones. Es para recorrerla, no para edificar.",
+      "alias": ["RESERVA NATURAL"],
+      "usos": {
+        "principales": "Paseo serrano y senderos peatonales"
+      },
+      "notas": ["La norma excluye paradores y refugios, y pide usar solo materiales del lugar."],
+      "norma": {
+        "punto": "2.3.7.4",
+        "ordenanzas": ["744/2000",  "VIII-0702/2015"]
+      }
+    },
+    {
+      "codigo": "E",
+      "nombre": "Esparcimiento",
+      "grupo": "Otras zonas",
+      "resumen": "Zona de recreación sobre la Ruta Provincial 1: salones, deportes y parques.",
+      "alias": ["E1","ESPARCIMIENTO E","ESPARCIMIENTO E1"],
+      "usos": {
+        "principales": "Esparcimiento: salones, boliches, deportes y parques de diversiones",
+        "tambien": "Gastronomía, servicios turísticos, vivienda y hotelería"
+      },
+      "indicadores": {
+        "loteMinimo": 1000,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 8,
+          "lateral": 5,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.15,
+        "fot": 0.5,
+        "verde": 0.7,
+        "altura": 10
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.8.1",
+        "ordenanzas": ["744/2000",  "988/2006"]
+      }
+    },
+    {
+      "codigo": "E CO",
+      "nombre": "Esparcimiento Cerro de Oro y Zona Sur",
+      "grupo": "Otras zonas",
+      "resumen": "Zona de recreación del sector sur, sobre la Ruta Provincial 1.",
+      "alias": ["E2","E3"],
+      "usos": {
+        "principales": "Esparcimiento: salones, boliches, deportes y parques de diversiones",
+        "tambien": "Comercio minorista, gastronomía, oficinas, servicios, vivienda y hotelería"
+      },
+      "indicadores": {
+        "loteMinimo": 1000,
+        "frenteMinimo": 20,
+        "retiros": {
+          "frente": 6,
+          "lateral": 3,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.3,
+        "fot": 0.4,
+        "verde": 0.5,
+        "altura": 7.5
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.3.8.2 y 2.3.8.3",
+        "ordenanzas": ["744/2000",  "VIII-0520/2012"]
+      }
+    },
+    {
+      "codigo": "I1",
+      "nombre": "Industrial I1",
+      "grupo": "Otras zonas",
+      "resumen": "Parque Industrial Eliseo Mercau. No se permite vivienda.",
+      "alias": ["PARQUE INDUSTRIAL"],
+      "usos": {
+        "principales": "Industria",
+        "tambien": "Talleres",
+        "condicionados": "Depósitos de más de 300 m²"
+      },
+      "indicadores": {
+        "loteMinimo": 10000,
+        "frenteMinimo": null,
+        "retiros": {
+          "frente": 5,
+          "lateral": 4,
+          "lados": "ambos",
+          "fondo": 6
+        },
+        "fos": 0.5,
+        "fot": 0.5,
+        "verde": 0.5,
+        "altura": null
+      },
+      "notas": ["El frente mínimo es variable."],
+      "norma": {
+        "punto": "2.3.6.1",
+        "ordenanzas": ["744/2000",  "695/1998"]
+      }
+    },
+    {
+      "codigo": "I2",
+      "nombre": "Industrial I2",
+      "grupo": "Otras zonas",
+      "resumen": "Zona prevista en la ordenanza, todavía sin ubicación ni condiciones definidas.",
+      "alias": [],
+      "usos": {},
+      "notas": [],
+      "norma": {
+        "punto": "2.3.6.2",
+        "ordenanzas": ["744/2000"]
+      }
+    },
+    {
+      "codigo": "RU",
+      "nombre": "Reserva Urbana",
+      "grupo": "Otras zonas",
+      "resumen": "Tierras todavía sin subdividir. Cuando se subdividen toman las condiciones de la zona en la que están, después de un estudio especial.",
+      "alias": [],
+      "usos": {},
+      "notas": [],
+      "norma": {
+        "punto": "2.2.5",
+        "ordenanzas": ["744/2000"]
+      }
+    },
+    {
+      "codigo": "RE",
+      "nombre": "Reserva Ecológica",
+      "grupo": "Otras zonas",
+      "resumen": "Faldeo de las Sierras de los Comechingones, área protegida. No se puede subdividir en parcelas.",
+      "alias": ["AREA PROTEGIDA"],
+      "usos": {},
+      "notas": [],
+      "norma": {
+        "punto": "2.2.6",
+        "ordenanzas": ["744/2000"]
+      }
+    },
+    {
+      "codigo": "RURAL",
+      "nombre": "Área Rural",
+      "grupo": "Otras zonas",
+      "resumen": "Tierras de uso agrario, extensivo o intensivo.",
+      "alias": [],
+      "usos": {
+        "principales": "Uso agropecuario"
+      },
+      "notas": [],
+      "norma": {
+        "punto": "2.2.4",
+        "ordenanzas": ["744/2000"]
+      }
+    },
+    {
+      "codigo": "SU",
+      "nombre": "Área Semiurbana",
+      "grupo": "Otras zonas",
+      "resumen": "Sectores de baja ocupación, como Piedra Blanca Abajo, La Cautiva, Cañada La Negra y Los Cocos. Las parcelas nuevas no pueden ser de menos de una hectárea.",
+      "alias": ["SEMIURBANA","SEMI URBANA"],
+      "usos": {},
+      "notas": [],
+      "norma": {
+        "punto": "2.2.2",
+        "ordenanzas": ["744/2000"]
+      }
+    }
+  ]
+}

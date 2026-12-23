@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Merlo en el mapa</title>
+<meta name="description" content="Superficie, dirección y zona de cada parcela de la Villa de Merlo, San Luis.">
+<meta name="theme-color" content="#0b5d43">
+<link rel="icon" href="img/escudo.png">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/inter/inter.css">
+<link rel="stylesheet" href="css/publico.css">
+<script src="vendor/leaflet/leaflet.js" defer></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div id="mapa" role="application" aria-label="Mapa de parcelas"></div>
+
+<header class="arriba">
+  <form class="busca" id="busca" role="search">
+    <img src="img/escudo.png" alt="Municipalidad de la Villa de Merlo" width="30" height="38">
+    <input id="texto" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false"
+           aria-label="Buscar por dirección o nomenclatura" placeholder="Calle y número" aria-controls="resultados">
+    <button type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+  </form>
+  <p class="prueba" id="prueba" hidden>Datos de prueba: no corresponden a parcelas reales</p>
+  <ul class="resultados" id="resultados" hidden></ul>
+</header>
+
+<nav class="lado" aria-label="Herramientas del mapa">
+  <button type="button" id="b-medir" aria-label="Medir"><svg viewBox="0 0 24 24"><path d="m3 16.5 13.5-13.5 4.5 4.5L7.5 21zM7 12.5l2 2M10 9.5l2 2M13 6.5l2 2"/></svg></button>
+  <button type="button" id="b-capas" aria-label="Capas del mapa"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></svg></button>
+  <button type="button" id="b-yo" aria-label="Ir a donde estoy"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
+</nav>
+
+<main class="hoja" id="hoja">
+  <button type="button" class="asa" id="asa" aria-label="Achicar o agrandar la ficha"></button>
+  <div class="contenido" id="contenido" tabindex="-1"><h1>Cargando el mapa…</h1></div>
+</main>
+<div class="aviso" id="aviso" role="status" hidden></div>
+<noscript>Para ver el mapa hace falta activar JavaScript.</noscript>
+</body>
+</html>

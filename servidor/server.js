@@ -1594,4 +1594,15 @@ setInterval(async () => {
     await initDb();
 }, 2 * 60 * 1000); // cada 2 minutos
 
+// Mantiene al día los datos del GIS público con este mismo mapa. Se apaga con
+// GIS_PUBLICO=false. Ver docs/gis-publico.md
+if (process.env.GIS_PUBLICO !== 'false') {
+    const publico = require('./publico/sincronizar');
+    publico.programar(async () => {
+        const conexion = getPool();
+        if (conexion) return publico.leerRenta(conexion);
+        return MODO_DEMO ? publico.inventarRenta(atributosDePrueba) : null;
+    });
+}
+
 start();

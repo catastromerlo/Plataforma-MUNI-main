@@ -254,6 +254,9 @@ explica qué hace.
 | Qué datos trae la ficha de una parcela      | `servidor/server.js` → `/api/catastro`             |
 | **Cargar un plano nuevo** con más parcelas  | `web/js/app.js` → const `PLANO`, y `docs/actualizar-el-plano.md` |
 | A qué base de datos se conecta              | `servidor/.env` (se edita con `CONFIGURAR.bat`)    |
+| El **GIS público** (lo que ven los vecinos)   | `web-publica/` y `docs/gis-publico.md`              |
+| Qué datos salen en el GIS público            | `servidor/publico/generar.js` → `armarParcelas()`   |
+| Las fichas de las zonas                      | `web-publica/zonas.json`                            |
 | A qué servidor le pide los datos el frente  | `web/js/config.js`                                 |
 
 **Regla de oro del proyecto:** la forma de las parcelas sale de los archivos
@@ -282,6 +285,8 @@ web/                     frontend — es lo que se publica
   img/                   escudo y miniaturas de los mapas base
   datos/                 GeoJSON (no versionados)
 
+web-publica/             GIS público: el mapa para los vecinos, sin datos sensibles
+
 servidor/                backend — corre dentro de la red municipal
   server.js              API Express + conexión a SQL Server
   .env                   credenciales (no versionado)
@@ -289,6 +294,7 @@ servidor/                backend — corre dentro de la red municipal
 
 herramientas/            diagnóstico y verificación
   verificar-equivalencia.js   que un refactor no cambie ningún resultado
+  verificar-publico.js        que el GIS público no filtre datos y se actualice solo
   verificar-funcionalidad.js  que no se haya perdido nada del programa original
   probar-conexion.js          diagnóstico de la base desde Node
   diagnostico.sql             el mismo diagnóstico para SSMS
@@ -301,6 +307,7 @@ herramientas/            diagnóstico y verificación
 docs/                    documentación
   instalacion-en-la-muni.md   guía paso a paso para quien no programa
   actualizar-el-plano.md      cómo cargar parcelas nuevas en el visor
+  gis-publico.md              el mapa para los vecinos
   acceso-remoto.md            usar el visor desde fuera de la red municipal
   conexion-con-la-base.md     qué campo sale de qué vista y qué falta confirmar
 ```

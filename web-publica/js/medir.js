@@ -51,7 +51,7 @@ export function crearMedidor(mapa, contenido) {
         activo: () => activo,
         abrir() {
             activo = true; puntos = []; mapa.doubleClickZoom.disable();   // dos puntos seguidos no son un acercamiento
-             capa.addTo(mapa); mapa.getContainer().classList.add('midiendo'); pintar();
+            capa.addTo(mapa); mapa.getContainer().classList.add('midiendo'); pintar();
         },
         cerrar() { activo = false; mapa.doubleClickZoom.enable(); capa.remove(); mapa.getContainer().classList.remove('midiendo'); },
         tocar(latlng) { puntos.push(latlng); pintar(); }

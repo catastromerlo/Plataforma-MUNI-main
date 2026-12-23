@@ -14,17 +14,10 @@ if (!L.Browser.mobile) L.control.zoom({ position: 'topright', zoomInTitle: 'Acer
 mapa.createPane('plano').style.zIndex = 350;
 
 // ---------------------------------------------------------------- mapas base
-const DATOS_OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
-const calles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, attribution: `${DATOS_OSM} © CARTO` });
-const callesDeRespaldo = L.tileLayer(`${ESRI}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 20, maxNativeZoom: 18, attribution: '© Esri' });
-const satelite = L.tileLayer(`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 20, maxNativeZoom: 18, attribution: '© Esri' });
-let base = calles, fallas = 0;
-base.addTo(mapa);
-calles.on('tileload', () => { fallas = -Infinity; });
-calles.on('tileerror', () => {
-    if (++fallas === 6) { const enUso = mapa.hasLayer(calles); calles.remove(); base = callesDeRespaldo; if (enUso) base.addTo(mapa); }
-});
+const fondo = (servicio, zoomPropio) => L.tileLayer(`${ESRI}/${servicio}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 20, maxNativeZoom: zoomPropio, attribution: '© Esri' });
+const calles = fondo('World_Street_Map', 18).addTo(mapa);
+const satelite = fondo('World_Imagery', 18);
 
 // -------------------------------------------------------------------- estado
 let datos = null, zonas = new Map(), elegida = null, contorno = null, tocada = -1;
@@ -267,8 +260,8 @@ $('b-capas').addEventListener('click', panelCapas);
 contenido.addEventListener('click', (e) => {
     const b = e.target.closest('[data-base]');
     if (!b) return;
-    const nueva = b.dataset.base === 'satelite' ? satelite : base;
-    for (const c of [satelite, base]) if (c !== nueva) c.remove();
+    const nueva = b.dataset.base === 'satelite' ? satelite : calles;
+    for (const c of [satelite, calles]) if (c !== nueva) c.remove();
     nueva.addTo(mapa);
     panelCapas();
 });
@@ -324,7 +317,10 @@ async function arrancar() {
         if (p.nomenclatura && !datos.porNomenclatura.has(p.nomenclatura)) datos.porNomenclatura.set(p.nomenclatura, p);
     }
     $('prueba').hidden = !datos.demo;
-    capaPlano(datos.dibujo, { relleno: 'rgba(255,255,255,.35)', borde: '#3f8a70', orden: 2 }).addTo(mapa);
+    const planoCalles = capaPlano(datos.dibujo, { relleno: 'rgba(255,255,255,.3)', borde: '#3f8a70', orden: 2 }).addTo(mapa);
+    const planoSatelite = capaPlano(datos.dibujo, { borde: '#fff', orden: 2 });
+    satelite.on('add', () => { planoCalles.remove(); planoSatelite.addTo(mapa); });
+    satelite.on('remove', () => { planoSatelite.remove(); planoCalles.addTo(mapa); });
     pantalla();
 
     const [edificado, fondo] = await Promise.allSettled([cargarEdificado(), cargarFondo()]);

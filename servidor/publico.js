@@ -21,7 +21,7 @@ const PUERTO = Number(process.env.PUERTO_PUBLICO) || 8010;
 const HOST = process.env.HOST_PUBLICO || '0.0.0.0';
 const RAIZ = path.join(__dirname, '..');
 const SITIO = path.join(RAIZ, 'web-publica');
-const MAPAS = ['https://server.arcgisonline.com', 'https://*.basemaps.cartocdn.com'];
+const MAPAS = ['https://server.arcgisonline.com'];
 
 const app = express();
 app.disable('x-powered-by');

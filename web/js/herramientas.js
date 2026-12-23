@@ -172,7 +172,7 @@
             if (abrir) {
                 medicion.capa.addTo(map);
                 medicion.guia.addTo(map);
-                document.getElementById('layers-drawer').classList.remove('active');
+                toggleLayers(false);
                 // En el celular la ficha ocupa más de la mitad de la pantalla.
                 if (window.innerWidth < 768) deseleccionarParcela();
                 dibujarMedicion();
@@ -302,7 +302,7 @@
         // ====================================================================
         function alternarAtajos() {
             const ventana = document.getElementById('atajos');
-            if (ventana.open) ventana.close(); else { alternarMenuUsuario(false); ventana.showModal(); }
+            if (ventana.open) ocultarVentana(ventana); else { alternarMenuUsuario(false); mostrarVentana(ventana); }
         }
 
         window.addEventListener('keydown', (e) => {
@@ -310,6 +310,9 @@
             const visible = (id) => { const el = document.getElementById(id); return Boolean(el) && !el.hidden && !el.classList.contains('hidden'); };
 
             if (e.key === 'Escape') {
+                // Una lista de opciones abierta se cierra sola, y nada más que ella.
+                const lista = e.target.closest && e.target.closest('select');
+                if (lista && CSS.supports('selector(:open)') && lista.matches(':open')) return e.stopImmediatePropagation();
                 const cajon = document.getElementById('layers-drawer');
                 const apariencia = document.getElementById('panel-apariencia');
                 const otroLoCierra = visible('menu-usuario') || visible('menu-documentos') || visible('sugerencias-busqueda') ||

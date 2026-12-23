@@ -71,6 +71,14 @@
             lista.hidden = !abrir;
             document.getElementById('boton-usuario').setAttribute('aria-expanded', String(abrir));
         }
+        moverConFlechas(document.getElementById('menu-usuario'));
+        resaltarAlPasar(document.getElementById('menu-usuario'), 'a, button');
+        document.getElementById('boton-usuario').addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            alternarMenuUsuario(true);
+            document.querySelector('#menu-usuario :is(a, button):not([hidden])').focus();
+        });
         document.addEventListener('click', (e) => {
             if (!e.target.closest('.usuario-menu')) alternarMenuUsuario(false);
         });
@@ -79,6 +87,63 @@
             alternarMenuUsuario(false);
             document.getElementById('boton-usuario').focus();
         });
+
+        // ====================================================================
+        // MOVIMIENTO
+        // --------------------------------------------------------------------
+        // Las animaciones viven en app.css (sección MOVIMIENTO). Acá está lo
+        // que el CSS no puede hacer solo: esperar a que una ventana termine de
+        // salir y animar contenido que se reemplaza. Si el sistema operativo
+        // pide reducir el movimiento, todo pasa de golpe.
+        // ====================================================================
+        const REDUCIR_MOVIMIENTO = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const SALIDA_MS = 140; // igual que --mov-rapido
+        const salidas = new WeakMap();
+
+        function animar(el, cuadros, duracion) {
+            if (REDUCIR_MOVIMIENTO.matches || !el.animate) return null;
+            return el.animate(cuadros, { duration: duracion, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+        }
+
+        // Sirven para las dos clases de ventana del visor: las que se muestran
+        // con clases (ficha, PH, resultados) y las <dialog> (tablero, atajos).
+        const esDialogo = (ventana) => ventana instanceof HTMLDialogElement;
+
+        function mostrarVentana(ventana) {
+            clearTimeout(salidas.get(ventana));
+            if (esDialogo(ventana)) {
+                ventana.classList.remove('saliendo');
+                if (!ventana.open) ventana.showModal();
+                return;
+            }
+            ventana.classList.remove('hidden', 'saliendo');
+            ventana.classList.add('flex');
+        }
+
+        function ocultarVentana(ventana) {
+            const cerrada = esDialogo(ventana) ? !ventana.open : ventana.classList.contains('hidden');
+            if (cerrada || ventana.classList.contains('saliendo')) return;
+            const terminar = () => {
+                if (esDialogo(ventana)) {
+                    ventana.close();
+                    ventana.classList.remove('saliendo');
+                    return;
+                }
+                ventana.classList.add('hidden');
+                ventana.classList.remove('flex', 'saliendo');
+            };
+            if (REDUCIR_MOVIMIENTO.matches) return terminar();
+            ventana.classList.add('saliendo');
+            salidas.set(ventana, setTimeout(terminar, SALIDA_MS));
+        }
+
+        // Esc y el botón de cerrar de los <dialog> los cierra el navegador de
+        // golpe: se desvían para que también se los vea salir.
+        for (const dialogo of document.querySelectorAll('dialog.ventana')) {
+            const salir = (e) => { e.preventDefault(); ocultarVentana(dialogo); };
+            dialogo.addEventListener('cancel', salir);
+            dialogo.querySelector('form[method="dialog"]').addEventListener('submit', salir);
+        }
 
         // ====================================================================
         // MAPAS BASE
@@ -323,16 +388,60 @@
             attribution: 'Esri'
         });
 
+        // --------------------------------------------------------------------
+        // LIENZO QUE NO REVISA EL PLANO ENTERO CON CADA MOVIMIENTO DEL CURSOR
+        // Para saber sobre qué polígono está el cursor, Leaflet recorre los
+        // 46.000 del plano hasta 30 veces por segundo. Este recorre solo los
+        // que están en pantalla, y rehace esa lista cuando cambia el dibujo.
+        // Pisa funciones internas de Leaflet 1.9.4, que está en web/vendor: si
+        // se cambia de versión, revisar _handleMouseHover.
+        // --------------------------------------------------------------------
+        const LienzoDelPlano = L.Canvas.extend({
+            _handleMouseHover(e, punto) {
+                if (this._mouseHoverThrottled) return;
+                if (!this._enPantalla) {
+                    this._enPantalla = [];
+                    for (let o = this._drawFirst; o; o = o.next) {
+                        const caja = o.layer._pxBounds;
+                        if (o.layer.options.interactive && (!caja || this._bounds.intersects(caja))) this._enPantalla.push(o.layer);
+                    }
+                }
+                let encontrada;
+                for (const capa of this._enPantalla) if (capa._containsPoint(punto)) encontrada = capa;
+                if (encontrada !== this._hoveredLayer) {
+                    this._handleMouseOut(e);
+                    if (encontrada) {
+                        L.DomUtil.addClass(this._container, 'leaflet-interactive');
+                        this._fireEvent([encontrada], e, 'mouseover');
+                        this._hoveredLayer = encontrada;
+                    }
+                }
+                this._fireEvent(this._hoveredLayer ? [this._hoveredLayer] : false, e);
+                this._mouseHoverThrottled = true;
+                setTimeout(() => { this._mouseHoverThrottled = false; }, 32);
+            }
+        });
+        for (const cambio of ['_update', '_updatePaths', '_updatePath', '_initPath', '_removePath', '_bringToFront', '_bringToBack']) {
+            LienzoDelPlano.prototype[cambio] = function (...datos) {
+                this._enPantalla = null;
+                return L.Canvas.prototype[cambio].apply(this, datos);
+            };
+        }
+
         const map = L.map('map', { 
             zoomControl: false, 
+            renderer: new LienzoDelPlano(),
             layers: [osm], 
             preferCanvas: true,
             zoomSnap: 0.25,          
             zoomDelta: 0.5,          
-            wheelPxPerZoomLevel: 120 
+            wheelPxPerZoomLevel: 120,
+            zoomAnimation: !REDUCIR_MOVIMIENTO.matches,
+            fadeAnimation: !REDUCIR_MOVIMIENTO.matches,
+            markerZoomAnimation: !REDUCIR_MOVIMIENTO.matches
         }).setView([-32.3435, -65.0112], 15);
         
-        L.control.zoom({ position: 'bottomright' }).addTo(map);
+        L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(map);
 
         // Se comprueba cuál de los proveedores de mapa de calles responde desde
         // esta red y se usa el primero que conteste. No hace esperar a nada: el
@@ -727,6 +836,133 @@
             });
         }
 
+        // ====================================================================
+        // TRAZO DE LA PARCELA ELEGIDA
+        // --------------------------------------------------------------------
+        // Al elegir una parcela, su contorno se dibuja una vez, para que el ojo
+        // la encuentre después del salto del mapa. Va en un SVG propio con un
+        // único polígono: animarlo sobre el lienzo de las parcelas obligaría a
+        // redibujar el plano en cada cuadro.
+        // ====================================================================
+        let trazo = null;
+        let trazoPendiente = null;
+        let lienzoTrazo = null;
+
+        function quitarTrazo() {
+            if (trazoPendiente) { map.off('moveend', trazoPendiente); trazoPendiente = null; }
+            if (trazo) { trazo.remove(); trazo = null; }
+        }
+
+        function trazarContorno(capa) {
+            quitarTrazo();
+            if (!lienzoTrazo) {
+                map.createPane('trazo');
+                lienzoTrazo = L.svg({ pane: 'trazo' });
+            }
+            trazo = L.polygon(capa.getLatLngs(), {
+                renderer: lienzoTrazo, pane: 'trazo', interactive: false, fill: false, smoothFactor: 0,
+                color: ESTILO_SELECCION.color, weight: 7, className: 'trazo-parcela'
+            }).addTo(map);
+            const linea = trazo.getElement();
+            linea.setAttribute('pathLength', '1');
+            linea.addEventListener('animationend', (e) => { if (e.animationName === 'desaparece') quitarTrazo(); });
+        }
+
+        // Hay que llamarla ANTES de mover el mapa: si el encuadre no cambia,
+        // Leaflet avisa que terminó dentro de la misma llamada.
+        function trazarAlLlegar(capa) {
+            quitarTrazo();
+            if (REDUCIR_MOVIMIENTO.matches || !capa.getLatLngs) return;
+            trazoPendiente = () => {
+                trazoPendiente = null;
+                requestAnimationFrame(() => { if (selectedLayer === capa) trazarContorno(capa); });
+            };
+            map.once('moveend', trazoPendiente);
+        }
+
+        // ====================================================================
+        // PARCELA BAJO EL CURSOR
+        // --------------------------------------------------------------------
+        // El realce es un polígono suelto que va arriba del plano. Antes se le
+        // cambiaba el estilo a la propia parcela, y cada vez que el cursor
+        // entraba o salía de un lote había que redibujar ese pedazo del lienzo.
+        // Son dos que se turnan: uno se apaga mientras el otro se enciende.
+        // ====================================================================
+        const realce = { lienzo: null, turnos: [], turno: 0, debajo: null, capa: null, etiqueta: null, espera: 0, x: 0, y: 0 };
+
+        function prepararRealce() {
+            const panel = map.createPane('realce');
+            panel.setAttribute('data-html2canvas-ignore', 'true');
+            realce.lienzo = L.svg({ pane: 'realce' });
+            realce.etiqueta = document.createElement('div');
+            realce.etiqueta.className = 'etiqueta-parcela';
+            realce.etiqueta.setAttribute('data-html2canvas-ignore', 'true');
+            realce.etiqueta.setAttribute('aria-hidden', 'true');
+            map.getContainer().appendChild(realce.etiqueta);
+            map.on('mousemove', (e) => {
+                ({ x: realce.x, y: realce.y } = e.containerPoint);
+                // Después de mover o acercar el mapa el cursor puede seguir en el
+                // mismo lote, y ahí Leaflet no vuelve a avisar que entró.
+                if (!realce.capa && realce.debajo && !map.dragging.moving()) encenderRealce(realce.debajo);
+                if (realce.etiqueta.classList.contains('visible')) seguirConEtiqueta();
+            });
+            map.on('zoomstart movestart', () => apagarRealce());
+        }
+
+        function seguirConEtiqueta() {
+            realce.etiqueta.style.transform = `translate(${realce.x + 14}px, ${realce.y + 18}px)`;
+        }
+
+        function encenderRealce(capa) {
+            apagarRealce();
+            if (!realce.lienzo) prepararRealce();
+            realce.capa = capa;
+            // Solo se realza lo que está en el estilo base: una selección, una
+            // manzana buscada o el resultado de un filtro conservan su color.
+            if (capa.options.color === ESTILO_BASE.color && capa.options.weight === ESTILO_BASE.weight) {
+                realce.turno = 1 - realce.turno;
+                let forma = realce.turnos[realce.turno];
+                if (!forma) {
+                    forma = realce.turnos[realce.turno] = L.polygon(capa.getLatLngs(), {
+                        renderer: realce.lienzo, pane: 'realce', interactive: false, smoothFactor: 0, className: 'realce-parcela'
+                    }).addTo(map);
+                    void forma.getElement().getBoundingClientRect();
+                } else forma.setLatLngs(capa.getLatLngs());
+                forma.setStyle(ESTILO_HOVER);
+                forma.getElement().classList.add('visible');
+            }
+            // El padrón se busca recién cuando el cursor se queda quieto en el
+            // lote: al cruzar el mapa no se hace ninguna cuenta de más.
+            if (!medicion.activa) realce.espera = setTimeout(() => {
+                realce.etiqueta.innerHTML = textoDeEtiqueta(capa);
+                seguirConEtiqueta();
+                realce.etiqueta.classList.add('visible');
+            }, 220);
+        }
+
+        function apagarRealce() {
+            clearTimeout(realce.espera);
+            realce.capa = null;
+            for (const forma of realce.turnos) if (forma) forma.getElement().classList.remove('visible');
+            if (realce.etiqueta) realce.etiqueta.classList.remove('visible');
+        }
+
+        // El mismo padrón que va a mostrar la ficha si se hace clic (ver el
+        // evento click de las parcelas).
+        function textoDeEtiqueta(capa) {
+            const f = capa.feature;
+            const punto = labelsData && labelsData.length ? getPointInLayer(capa, labelsData) : null;
+            const p = punto && puntoEsDeLaParcela(punto, f, capa) ? punto.properties : {};
+            const limpio = (v) => String(v || '').trim();
+            if (!limpio(p.PADRON) && limpio(p.PADRON_1)) {
+                let unidades = 0;
+                for (let i = 1; i <= 50; i++) if (limpio(p[`PADRON_${i}`])) unidades++;
+                return `<strong>Propiedad horizontal</strong><span>${unidades} ${unidades === 1 ? 'unidad' : 'unidades'}</span>`;
+            }
+            const padron = limpio(p.PADRON || f.properties.NRO_RENTA || f.properties.PADRON);
+            return padron ? `<span>Padrón</span><strong>${escaparHtml(padron)}</strong>` : '<span>Sin padrón en el plano</span>';
+        }
+
         // Recupera el punto exacto asociado al polígono haciendo un análisis topológico espacial
         function getPointInLayer(layer, features) {
             if (!features || features.length === 0) return null;
@@ -850,29 +1086,34 @@
         function showModalLoading(title) {
             const modal = document.getElementById('parcel-modal');
             document.getElementById('modal-title').innerText = title || 'Cargando...';
-            document.getElementById('modal-geo-info').innerHTML = `
-                <div class="bg-blue-900 border border-blue-600/50 px-3 py-1.5 rounded-none font-semibold text-blue-200">SECCIÓN: <strong class="text-white font-black text-[11px]">-</strong></div>
-                <div class="bg-blue-900 border border-blue-600/50 px-3 py-1.5 rounded-none font-semibold text-blue-200">MANZANA: <strong class="text-white font-black text-[11px]">-</strong></div>
-                <div class="bg-blue-900 border border-blue-600/50 px-3 py-1.5 rounded-none font-semibold text-blue-200">PARCELA: <strong class="text-white font-black text-[11px]">-</strong></div>
-            `;
+            document.getElementById('modal-geo-info').innerHTML = ['SECCIÓN', 'MANZANA', 'PARCELA']
+                .map((nombre) => `<div class="chip-geo"><span>${nombre}</span><strong>…</strong></div>`).join('');
+            // La forma de la ficha que va a venir, para que al llegar los datos
+            // no salte todo de lugar.
+            const bloque = (campos) => `
+                <div class="bloque" aria-hidden="true">
+                    <div class="bloque-cab"></div>
+                    <div class="bloque-cuerpo">${campos}</div>
+                </div>`;
+            const campo = '<div class="campo"></div>';
+            const ancho = '<div class="campo campo-ancho"></div>';
             document.getElementById('modal-content').innerHTML = `
-                <div class="flex flex-col items-center justify-center h-48 text-slate-400">
-                    <div class="animate-spin rounded-full h-12 w-12 border-4 border-emerald-600 border-t-transparent mb-4"></div>
-                    <p class="text-xs font-bold uppercase tracking-widest pulse-loading">Consultando Base de Datos...</p>
+                <div class="espera">
+                    <p class="espera-aviso" role="status">Consultando la base de datos…</p>
+                    ${bloque(ancho + ancho)}
+                    ${bloque(ancho + campo.repeat(6))}
                 </div>
             `;
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            mostrarVentana(modal);
         }
 
         function closeModal() {
             cerrarMenuDocumentos();
-            const modal = document.getElementById('parcel-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            ocultarVentana(document.getElementById('parcel-modal'));
         }
 
         function deseleccionarParcela() {
+            quitarTrazo();
             limpiarResaltadoManzana();
             if (selectedLayer && selectedLayer.setStyle) {
                 try { selectedLayer.setStyle(ESTILO_BASE); } catch (e) { /* capa ya removida */ }
@@ -1080,6 +1321,7 @@
         const PROPORCION_MARCO_MAPA = 146 / 135;
 
         async function capturarMapaLimpio() {
+            quitarTrazo(); // que no salga en la plancheta
             const contenedor = document.getElementById('map');
             const aOcultar = contenedor.querySelectorAll(
                 '.leaflet-control-container, .leaflet-control-zoom, .leaflet-control-attribution'
@@ -1414,6 +1656,9 @@
             if (lista) lista.hidden = true;
             if (boton) boton.setAttribute('aria-expanded', 'false');
         }
+
+        moverConFlechas(document.getElementById('menu-documentos'));
+        resaltarAlPasar(document.getElementById('menu-documentos'), 'button');
 
         function alternarMenuDocumentos(event) {
             event.stopPropagation();
@@ -2558,6 +2803,8 @@ ${p._DEMO ? `
             currentFeatureProps.PH_SIN_NOMENCLATURA = subSinNomenclatura && sinTitular;
 
             showModalData(currentFeatureProps);
+            animar(document.getElementById('modal-content'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 220);
+            trazarAlLlegar(l);
             // Encuadre con contexto: la parcela dentro de su manzana, con las
             // calles del entorno visibles (ver encuadrarParcela).
             encuadrarParcela(l, f);
@@ -2581,9 +2828,9 @@ ${p._DEMO ? `
             phList.forEach(ph => {
                 html += `
                     <button onclick="seleccionarPH('${ph.padron}', '${ph.index}')" 
-                        class="flex flex-col items-center justify-center p-3 bg-white border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 transition-all rounded-none shadow-sm cursor-pointer group">
-                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest group-hover:text-emerald-600 transition-colors">Sub-Parcela ${ph.index}</span>
-                        <span class="text-sm font-bold text-slate-700 mt-1">${ph.padron}</span>
+                        class="unidad-ph">
+                        <span>Subparcela ${ph.index}</span>
+                        <strong>${ph.padron}</strong>
                     </button>
                 `;
             });
@@ -2593,8 +2840,7 @@ ${p._DEMO ? `
             window.currentPHContext = { f, l, propsAdicionales };
 
             container.innerHTML = html;
-            phModal.classList.remove('hidden');
-            phModal.classList.add('flex');
+            mostrarVentana(phModal);
         }
 
         window.seleccionarPH = function(padronId, subparcela) {
@@ -2613,30 +2859,27 @@ ${p._DEMO ? `
         }
 
         function closePhModal() {
-            document.getElementById('ph-modal').classList.add('hidden');
-            document.getElementById('ph-modal').classList.remove('flex');
+            ocultarVentana(document.getElementById('ph-modal'));
         }
 
         function closeFilterModal() {
-            const modal = document.getElementById('filter-table-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            ocultarVentana(document.getElementById('filter-table-modal'));
         }
 
         function abrirModalResultados(titulo, data, columnaValor, configPintado, tipoFiltro, opciones = {}) {
             document.getElementById('filter-modal-title').textContent = titulo;
-            document.getElementById('filter-modal-count').innerText = `${data.length} Registros Encontrados`;
+            document.getElementById('filter-modal-count').innerText = data.length === 1 ? '1 registro encontrado' : `${numero(data.length)} registros encontrados`;
 
             const columnas = opciones.columnas || [
                 { clave: 'PADRON', titulo: 'Padrón / Nro Renta' },
                 { clave: 'NOMENCLA', titulo: 'Nomenclatura' },
-                { clave: columnaValor, titulo: columnaValor }
+                { clave: columnaValor, titulo: columnaValor === 'SUP_TER' ? 'Superficie (m²)' : columnaValor }
             ];
             const encabezado = document.getElementById('filter-modal-thead');
             const filaEncabezado = document.createElement('tr');
             for (const columna of columnas) {
                 const celda = document.createElement('th');
-                celda.className = `px-5 py-3 font-bold uppercase tracking-widest ${columna.clave === columnaValor ? 'text-emerald-700' : 'text-slate-500'}`;
+                if (columna.clave === columnaValor) celda.className = 'destacada';
                 celda.textContent = columna.titulo;
                 filaEncabezado.appendChild(celda);
             }
@@ -2649,20 +2892,17 @@ ${p._DEMO ? `
                 const filaVacia = document.createElement('tr');
                 const celdaVacia = document.createElement('td');
                 celdaVacia.colSpan = columnas.length;
-                celdaVacia.className = 'px-4 py-8 text-center text-slate-400 font-bold uppercase tracking-widest';
-                celdaVacia.textContent = 'No se encontraron resultados en la Base de Datos';
+                celdaVacia.className = 'resultados-vacio';
+                celdaVacia.innerHTML = '<span class="material-icons" aria-hidden="true">search_off</span><strong>Ninguna coincidencia</strong>Probá con menos condiciones o con un rango más amplio.';
                 filaVacia.appendChild(celdaVacia);
                 tbody.appendChild(filaVacia);
             } else {
                 const previewData = data.slice(0, 100);
                 for (const row of previewData) {
                     const fila = document.createElement('tr');
-                    fila.className = 'hover:bg-slate-50 transition-colors';
                     for (const columna of columnas) {
                         const celda = document.createElement('td');
-                        celda.className = columna.clave === columnaValor
-                            ? 'px-5 py-2 font-black text-emerald-600 bg-emerald-50/30'
-                            : 'px-5 py-2 font-mono';
+                        if (columna.clave === columnaValor) celda.className = 'destacada';
                         const valor = row[columna.clave];
                         celda.textContent = valor == null || valor === '' ? '-' : String(valor);
                         fila.appendChild(celda);
@@ -2674,8 +2914,8 @@ ${p._DEMO ? `
                     const filaAviso = document.createElement('tr');
                     const celdaAviso = document.createElement('td');
                     celdaAviso.colSpan = columnas.length;
-                    celdaAviso.className = 'px-5 py-4 text-center text-slate-500 font-bold text-[10px] uppercase bg-slate-100 tracking-widest shadow-inner';
-                    celdaAviso.textContent = `... y ${data.length - 100} ${opciones.nombrePlural || 'parcelas'} más ocultas en la tabla por rendimiento. Haga click en "Pintar en Mapa" para visualizar la totalidad.`;
+                    celdaAviso.className = 'resultados-mas';
+                    celdaAviso.textContent = `Hay ${numero(data.length - 100)} ${opciones.nombrePlural || 'parcelas'} más que no entran en esta lista. Pintalas en el mapa para verlas todas.`;
                     filaAviso.appendChild(celdaAviso);
                     tbody.appendChild(filaAviso);
                 }
@@ -2686,7 +2926,7 @@ ${p._DEMO ? `
             // nunca: aunque el pintado hubiera terminado, la pantalla quedaba
             // tapada por el cartel y el visor parecía colgado.
             const btnPaint = document.getElementById('btn-paint-map');
-            btnPaint.innerHTML = `<span class="material-icons text-sm">format_paint</span> ${opciones.etiquetaPintar || 'Pintar Parcelas en Mapa'}`;
+            btnPaint.innerHTML = `<span class="material-icons" aria-hidden="true">format_paint</span>${opciones.etiquetaPintar || 'Pintar parcelas en el mapa'}`;
             btnPaint.onclick = () => {
                 closeFilterModal();
                 const cartel = document.getElementById('loader');
@@ -2715,9 +2955,7 @@ ${p._DEMO ? `
                 }, 50);
             };
 
-            const modal = document.getElementById('filter-table-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            mostrarVentana(document.getElementById('filter-table-modal'));
         }
 
         /**
@@ -3240,7 +3478,7 @@ ${p._DEMO ? `
                             { clave: 'RUBRO', titulo: 'Rubro' }
                         ],
                         nombrePlural: 'comercios',
-                        etiquetaPintar: 'Pintar Comercios en Mapa',
+                        etiquetaPintar: 'Pintar comercios en el mapa',
                         pintar: (resultados) => pintarComerciosEnMapa(resultados, config)
                     }
                 );
@@ -4567,6 +4805,7 @@ ${p._DEMO ? `
         };
         function pintarParaRevisar(casos) {
             for (const c of casos) {
+                if (c.lat == null) continue; // contorno sin superficie: no hay dónde marcarlo
                 L.circleMarker([c.lat, c.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#be185d', fillOpacity: 0.95 })
                     .bindTooltip(escaparHtml([CASOS_PARA_REVISAR[c.tipo] || c.tipo, c.nro_renta, c.detalle].filter(Boolean).join('. ')))
                     .on('click', (e) => { L.DomEvent.stopPropagation(e); abrirParcelaEn(c.lat, c.lng); })
@@ -4652,15 +4891,8 @@ ${p._DEMO ? `
                     L.geoJSON(data, {
                         style: ESTILO_BASE,
                         onEachFeature: (f, l) => {
-                            // Resaltado al pasar el mouse. Solo toca parcelas que
-                            // están en el estilo base: nunca pisa una selección,
-                            // una manzana resaltada ni el resultado de un filtro.
-                            l.on('mouseover', () => {
-                                if (l.options.color === ESTILO_BASE.color && l.options.weight === ESTILO_BASE.weight) l.setStyle(ESTILO_HOVER);
-                            });
-                            l.on('mouseout', () => {
-                                if (l.options.color === ESTILO_HOVER.color && l.options.weight === ESTILO_HOVER.weight) l.setStyle(ESTILO_BASE);
-                            });
+                            l.on('mouseover', () => { realce.debajo = l; encenderRealce(l); });
+                            l.on('mouseout', () => { if (realce.debajo === l) { realce.debajo = null; apagarRealce(); } });
 
                             // Índices de manzanas, padrones y nomenclaturas: se arman
                             // mientras Leaflet crea las capas, sin recorrer
@@ -4671,6 +4903,7 @@ ${p._DEMO ? `
 
                             // --- EVENTO CLIC EN PARCELA REFACTORIZADO (SOPORTE PARA PH) ---
                             l.on('click', async (e) => {
+                                apagarRealce();
                                 limpiarResaltadoManzana();
                                 if(selectedLayer) selectedLayer.setStyle(ESTILO_BASE);
                                 l.setStyle(ESTILO_SELECCION);
@@ -4765,6 +4998,7 @@ ${p._DEMO ? `
 
                 const ctrl = L.control.layers(null, overlays, { collapsed: false }).addTo(map);
                 document.getElementById('layer-control-container').appendChild(ctrl.getContainer());
+                resaltarAlPasar(document.getElementById('layer-control-container'), '.leaflet-control-layers-overlays label');
 
                 // Estas dos salen de la base del plano. Se suman cuando llegan,
                 // para no demorar el resto de las capas.
@@ -4805,10 +5039,20 @@ ${p._DEMO ? `
                 renderDynamicLabels();
                 irAlLugarPedido();
 
-            } catch (err) { console.error("Error cargando datos catastrales:", err); }
+            } catch (err) {
+                console.error("Error cargando datos catastrales:", err);
+            } finally {
+                document.getElementById('map').classList.add('plano-listo');
+                const carga = document.getElementById('carga-plano');
+                carga.classList.add('listo');
+                setTimeout(() => carga.remove(), 300);
+            }
         }
 
-        function toggleLayers() { document.getElementById('layers-drawer').classList.toggle('active'); }
+        function toggleLayers(mostrar) {
+            const abierto = document.getElementById('layers-drawer').classList.toggle('active', mostrar);
+            document.getElementById('boton-capas').setAttribute('aria-expanded', String(abierto));
+        }
         
         function switchBaseLayer(type) {
             // La capa de calles puede haber cambiado de proveedor sola, si el
@@ -4824,9 +5068,11 @@ ${p._DEMO ? `
             if(type === 'sat') map.addLayer(sat);
             if(type === 'topo') map.addLayer(topo);
 
-            document.getElementById('btn-osm').classList.toggle('active', type === 'osm');
-            document.getElementById('btn-sat').classList.toggle('active', type === 'sat');
-            document.getElementById('btn-topo').classList.toggle('active', type === 'topo');
+            for (const tipo of ['osm', 'sat', 'topo']) {
+                const boton = document.getElementById(`btn-${tipo}`);
+                boton.classList.toggle('active', tipo === type);
+                boton.setAttribute('aria-pressed', String(tipo === type));
+            }
         }
 
         function buscarPadron() {
@@ -4974,6 +5220,8 @@ ${p._DEMO ? `
                 const input = document.getElementById('search-input');
                 input.classList.add('ring-2', 'ring-red-500');
                 setTimeout(() => input.classList.remove('ring-2', 'ring-red-500'), 2000);
+                input.classList.add('no-esta');
+                input.addEventListener('animationend', () => input.classList.remove('no-esta'), { once: true });
                 avisar(`No se encontró "${escaparHtml(val)}" en el plano.`, { tipo: 'advertencia', duracion: 5000 });
             }
         }
@@ -5021,6 +5269,7 @@ ${p._DEMO ? `
         function cerrarSugerencias() {
             const lista = document.getElementById('sugerencias-busqueda');
             if (lista) lista.hidden = true;
+            document.getElementById('search-input').setAttribute('aria-expanded', 'false');
         }
 
         function iniciarBuscador() {
@@ -5031,32 +5280,39 @@ ${p._DEMO ? `
             lista.className = 'sugerencias';
             lista.setAttribute('role', 'listbox');
             lista.hidden = true;
-            input.parentNode.style.position = 'relative';
             input.after(lista);
             input.setAttribute('autocomplete', 'off');
             input.setAttribute('role', 'combobox');
             input.setAttribute('aria-controls', 'sugerencias-busqueda');
+            input.setAttribute('aria-expanded', 'false');
+            const resalte = resaltarAlPasar(lista, 'li[data-valor]');
             let activa = -1;
 
             const pintar = () => {
                 const items = sugerenciasPara(input.value);
                 activa = -1;
-                if (!items.length) { lista.hidden = true; return; }
-                lista.innerHTML = items.map((it, i) =>
-                    `<li role="option" data-valor="${escaparHtml(it.valor)}" data-i="${i}"><span>${escaparHtml(it.valor)}</span><small>${it.tipo}</small></li>`
-                ).join('');
+                const escrito = input.value.trim();
+                if (escrito.length < 3 || !indiceBusqueda) return cerrarSugerencias();
+                // Lo ya escrito va en gris: resalta lo que falta para completar.
+                lista.innerHTML = items.length ? items.map((it, i) => {
+                    const n = (it.tipo === 'Padrón' ? escrito : normalizarNomenclatura(escrito)).length;
+                    return `<li role="option" data-valor="${escaparHtml(it.valor)}" data-i="${i}"><span><i>${escaparHtml(it.valor.slice(0, n))}</i>${escaparHtml(it.valor.slice(n))}</span><small>${it.tipo}</small></li>`;
+                }).join('') : '<li class="sin-sugerencias">Nada en el plano empieza así</li>';
                 lista.hidden = false;
+                input.setAttribute('aria-expanded', 'true');
             };
             const elegir = (valor) => { input.value = valor; cerrarSugerencias(); buscarPadron(); };
             const marcar = (i) => {
-                const items = lista.querySelectorAll('li');
+                const items = lista.querySelectorAll('li[data-valor]');
                 items.forEach((li, j) => li.classList.toggle('activa', j === i));
+                if (items[i]) resalte.ir(items[i]);
                 activa = i;
             };
 
             input.addEventListener('input', pintar);
             input.addEventListener('keydown', (e) => {
-                const items = lista.querySelectorAll('li');
+                const items = lista.querySelectorAll('li[data-valor]');
+                if (!items.length && e.key.startsWith('Arrow')) return;
                 if (e.key === 'ArrowDown' && !lista.hidden) { e.preventDefault(); marcar(Math.min(activa + 1, items.length - 1)); }
                 else if (e.key === 'ArrowUp' && !lista.hidden) { e.preventDefault(); marcar(Math.max(activa - 1, 0)); }
                 else if (e.key === 'Enter') {
@@ -5066,8 +5322,9 @@ ${p._DEMO ? `
                 } else if (e.key === 'Escape') cerrarSugerencias();
             });
             lista.addEventListener('mousedown', (e) => {
-                const li = e.target.closest('li');
-                if (li) { e.preventDefault(); elegir(li.dataset.valor); }
+                e.preventDefault();
+                const li = e.target.closest('li[data-valor]');
+                if (li) elegir(li.dataset.valor);
             });
             input.addEventListener('blur', () => setTimeout(cerrarSugerencias, 120));
         }
@@ -5076,13 +5333,30 @@ ${p._DEMO ? `
         function toggleFilter(contentId, iconId) {
             const content = document.getElementById(contentId);
             const icon = document.getElementById(iconId);
-            if (content.classList.contains('hidden')) {
-                content.classList.remove('hidden');
-                icon.style.transform = 'rotate(180deg)'; 
-            } else {
-                content.classList.add('hidden');
-                icon.style.transform = 'rotate(0deg)';   
+            const cabecera = document.querySelector(`[aria-controls="${contentId}"]`);
+            const abrir = cabecera.getAttribute('aria-expanded') !== 'true';
+            cabecera.setAttribute('aria-expanded', String(abrir));
+            icon.style.transform = abrir ? 'rotate(180deg)' : 'rotate(0deg)';
+            desplegar(cabecera.parentNode, content, abrir);
+        }
+
+        // Abre o cierra un bloque sin animar su alto, que obligaría a acomodar
+        // todo el panel en cada cuadro. El bloque ocupa su lugar de una vez y lo
+        // que se mueve es lo de abajo, mientras un recorte lo va descubriendo.
+        function desplegar(caja, contenido, abrir) {
+            (caja.moviendo || []).forEach((a) => a.cancel());
+            contenido.classList.remove('hidden');
+            const alto = contenido.offsetHeight;
+            const cerrado = `inset(-24px -24px ${alto}px)`;
+            const pasos = (a, b) => (abrir ? [a, b] : [b, a]);
+            const animaciones = [animar(caja, pasos({ clipPath: cerrado }, { clipPath: 'inset(-24px)' }), 220)];
+            for (let el = caja.nextElementSibling; el; el = el.nextElementSibling) {
+                animaciones.push(animar(el, pasos({ transform: `translateY(${-alto}px)` }, { transform: 'none' }), 220));
             }
+            caja.moviendo = animaciones.filter(Boolean);
+            if (abrir) return;
+            if (caja.moviendo.length) caja.moviendo[0].onfinish = () => contenido.classList.add('hidden');
+            else contenido.classList.add('hidden');
         }
 
         let moveTimer;

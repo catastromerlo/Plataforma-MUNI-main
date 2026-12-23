@@ -4,9 +4,9 @@
 .boton-medir {
     position: absolute; top: 12px; left: 12px; z-index: 1000; display: flex; align-items: center; gap: 6px;
     min-height: 40px; padding: 8px 12px; background: #fff; border: 1px solid #d9dfe7; font-size: 12.5px; font-weight: 600; color: #334155;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, .15);
+    box-shadow: var(--sombra-control);
 }
-.boton-medir:hover { background: #f4f6f9; }
+.boton-medir:hover { background: rgb(var(--acento-50)); color: rgb(var(--acento-900)); }
 .boton-medir .material-icons { font-size: 19px; color: rgb(var(--acento-700)); }
 .boton-medir[aria-pressed="true"] { display: none; }
 .boton-medir:focus-visible, .panel-medir button:focus-visible, .ficha-acciones button:focus-visible, .ventana button:focus-visible {
@@ -14,11 +14,12 @@
 }
 .panel-medir {
     position: absolute; top: 12px; left: 12px; z-index: 1000; width: 280px; padding: 12px;
-    background: #fff; border: 1px solid #d9dfe7; box-shadow: 0 8px 24px rgba(15, 23, 42, .18); font-size: 13px; color: #1e293b;
+    background: #fff; border: 1px solid #d9dfe7; box-shadow: var(--sombra-menu); font-size: 13px; color: #1e293b;
 }
 .panel-medir[hidden] { display: none; }
 .panel-medir header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
 .panel-medir header button { padding: 4px; line-height: 0; color: #64748b; }
+.panel-medir header button:hover { color: #0f172a; background: #f1f5f9; }
 .medir-modos { display: flex; gap: 4px; }
 .medir-modos label { flex: 1; }
 #medir-total { display: block; margin-top: 10px; font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -52,14 +53,16 @@
 .ficha-acciones button {
     flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 8px 4px;
     font-size: 12.5px; font-weight: 600; color: rgb(var(--acento-800)); white-space: nowrap;
+    transition: background-color var(--mov-rapido), color var(--mov-rapido);
 }
 .ficha-acciones button + button { border-left: 1px solid #e2e8f0; }
-.ficha-acciones button:hover { background: rgb(var(--acento-50)); }
+.ficha-acciones button:hover { background: rgb(var(--acento-50)); color: rgb(var(--acento-950)); }
+.ficha-acciones button:active { background: rgb(var(--acento-100)); }
 .ficha-acciones button:focus-visible { outline-offset: -2px; }
 .ficha-acciones .material-icons { font-size: 17px; }
 
 /* --- VENTANAS: TABLERO Y ATAJOS ------------------------------------------- */
-.ventana { margin: auto; padding: 0; border: 0; background: #fff; color: #1e293b; box-shadow: 0 24px 60px rgba(2, 6, 23, .35); }
+.ventana { margin: auto; padding: 0; border: 0; background: #fff; color: #1e293b; box-shadow: var(--sombra-ventana); }
 .ventana::backdrop { background: rgba(15, 23, 42, .55); }
 .ventana > header { display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: rgb(var(--acento-900)); color: #fff; }
 .ventana > header h2 { font-size: 18px; font-weight: 700; }
@@ -75,7 +78,6 @@
     display: inline-block; min-width: 34px; padding: 4px 8px; border: 1px solid #cbd5e1; border-bottom-width: 2px; background: #f8fafc;
     font: 600 13px 'Inter', sans-serif; text-align: center;
 }
-.usuario-lista .solo-teclado { border-bottom: 1px solid #f1f5f9; }
 @media (hover: none) { .usuario-lista .solo-teclado { display: none; } }
 
 .ventana-tablero { width: min(1080px, calc(100vw - 32px)); max-width: none; height: calc(100vh - 32px); max-height: none; }
@@ -85,6 +87,7 @@
 .tablero-cuerpo > h3 + p { margin-bottom: 12px; font-size: 13px; color: #475569; }
 #tablero-plano { margin-bottom: 28px; }
 .tablero-aviso { padding: 16px; background: #fff; border: 1px solid #e2e8f0; font-size: 13.5px; color: #475569; }
+.tablero-aviso .material-icons { margin-right: 8px; font-size: 20px; vertical-align: -5px; color: #94a3b8; }
 .tablero-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .tablero-dato { padding: 12px 14px; background: #fff; border: 1px solid #e2e8f0; }
 .tablero-dato strong { display: block; font-size: 28px; font-weight: 700; line-height: 1.15; }
@@ -112,6 +115,16 @@
 .tablero-leyenda i { width: 12px; height: 12px; background: rgb(var(--acento-600)); }
 .tablero-leyenda b, .tablero-leyenda small { text-align: right; font-variant-numeric: tabular-nums; }
 .tablero-leyenda small { font-size: 12.5px; color: #475569; }
+
+/* Las barras crecen una vez, al aparecer. Al pasar el cursor por un renglón se
+   apagan los demás, para poder leer uno solo en una lista larga. */
+.tablero-pista i, .tablero-partes { transform-origin: left; animation: crece 480ms var(--curva) backwards; }
+@keyframes crece { from { transform: scaleX(0); } }
+.tablero-barras li > *, .tablero-leyenda li > * { transition: opacity var(--mov-rapido); }
+@media (hover: hover) { :is(.tablero-barras, .tablero-leyenda):hover li:not(:hover) > * { opacity: .45; } }
+.tablero-espera .tablero-dato::before, .tablero-espera .tablero-dato::after { content: ''; display: block; background: #e2e8f0; animation: pulse 1.5s ease-in-out infinite; }
+.tablero-espera .tablero-dato::before { width: 45%; height: 24px; margin-bottom: 9px; }
+.tablero-espera .tablero-dato::after { width: 75%; height: 11px; }
 @media (max-width: 767px) {
     .ventana-tablero { width: 100vw; height: 100vh; height: 100dvh; }
     .ventana-tablero > header { padding: 10px 12px; }
@@ -128,7 +141,7 @@
     body.imprimiendo-tablero #tablero { position: static; display: block; width: 100%; height: auto; overflow: visible; box-shadow: none; }
     body.imprimiendo-tablero .tablero-cuerpo { overflow: visible; padding: 12px 0; background: #fff; }
     body.imprimiendo-tablero #tablero > header button { display: none; }
-    body.imprimiendo-tablero #tablero * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    body.imprimiendo-tablero #tablero * { animation: none !important; opacity: 1 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     body.imprimiendo-tablero .tablero-tarjeta { break-inside: avoid; }
     body.imprimiendo-tablero #tablero-plano + h3 { break-before: page; }
 }

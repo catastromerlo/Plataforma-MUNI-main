@@ -110,6 +110,10 @@
                 </ul>`;
         }
 
+        /** La forma de lo que va a venir, mientras se cuenta. */
+        const tableroEspera = (aviso, cuantas) =>
+            `<div class="tablero-datos tablero-espera" role="status" aria-label="${aviso}">${'<div class="tablero-dato"></div>'.repeat(cuantas)}</div>`;
+
         // --------------------------------------------------------------------
         // Las dos mitades
         // --------------------------------------------------------------------
@@ -143,10 +147,10 @@
 
         async function pintarTableroRenta() {
             const destino = document.getElementById('tablero-renta');
-            destino.innerHTML = '<p class="tablero-aviso">Consultando Renta...</p>';
+            destino.innerHTML = tableroEspera('Consultando Renta', 2);
             const datos = await traerJson('api/tablero');
             if (!datos) {
-                destino.innerHTML = '<p class="tablero-aviso">Renta no responde en este momento, así que estos números no se pueden mostrar. Los del plano no dependen de esa conexión.</p>';
+                destino.innerHTML = '<p class="tablero-aviso"><span class="material-icons" aria-hidden="true">cloud_off</span>Renta no responde en este momento, así que estos números no se pueden mostrar. Los del plano no dependen de esa conexión.</p>';
                 return;
             }
             const prueba = Boolean(datos._DEMO);
@@ -166,15 +170,15 @@
 
         function abrirTablero() {
             const ventana = document.getElementById('tablero');
-            if (ventana.open) return;
-            document.getElementById('layers-drawer').classList.remove('active');
-            ventana.showModal();
+            if (ventana.open && !ventana.classList.contains('saliendo')) return;
+            toggleLayers(false);
+            mostrarVentana(ventana);
             const plano = document.getElementById('plano-fecha');
             document.getElementById('tablero-fecha').textContent =
                 `${new Date().toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}${plano.hidden ? '' : `. ${plano.textContent}.`}`;
             pintarTableroRenta();
             // Un respiro para que la ventana aparezca antes de ponerse a contar.
-            if (!numerosDelPlano) document.getElementById('tablero-plano').innerHTML = '<p class="tablero-aviso">Contando parcelas...</p>';
+            if (!numerosDelPlano) document.getElementById('tablero-plano').innerHTML = tableroEspera('Contando parcelas', 4);
             setTimeout(pintarTableroPlano, 30);
         }
 

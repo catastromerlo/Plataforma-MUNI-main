@@ -33,8 +33,8 @@
          El ?v= es control de version: al desplegar un cambio se sube el
          numero para que ningun navegador siga usando la copia vieja.
          ================================================================== -->
-    <link rel="stylesheet" href="css/app.css?v=22">
-    <link rel="stylesheet" href="css/herramientas.css?v=1">
+    <link rel="stylesheet" href="css/app.css?v=23">
+    <link rel="stylesheet" href="css/herramientas.css?v=2">
 </head>
 <body class="bg-slate-50 flex flex-col">
 
@@ -43,7 +43,7 @@
          ================================================================== -->
     <header class="cabecera h-16 bg-emerald-950 text-white flex items-center justify-between gap-2 px-2 sm:px-6 shadow-lg z-[2000] relative">   
         <div class="flex items-center gap-2 sm:gap-4 shrink-0">
-            <button onclick="toggleLayers()" aria-label="Capas" class="p-1.5 sm:p-2 hover:bg-emerald-800 rounded-none transition-colors">
+            <button type="button" id="boton-capas" onclick="toggleLayers()" title="Capas y herramientas" aria-label="Capas" aria-expanded="false" aria-controls="layers-drawer" class="boton-cab">
                 <span class="material-icons">layers</span>
             </button>
             <div>
@@ -57,11 +57,14 @@
         
         <!-- Buscador de Padrón -->
         <div class="flex items-center gap-1.5 sm:gap-3 min-w-0">
-            <input id="search-input" inputmode="search" type="text" placeholder="Padrón o nomenclatura" aria-label="Buscar por padrón o nomenclatura" 
-                class="px-3 sm:px-4 py-2 rounded-none bg-emerald-900 border border-emerald-800 text-sm focus:outline-none w-full min-w-0 sm:w-48 focus:ring-2 focus:ring-emerald-500 transition-all">
+            <div class="buscador">
+                <span class="material-icons" aria-hidden="true">search</span>
+                <input id="search-input" inputmode="search" type="text" placeholder="Padrón o nomenclatura" aria-label="Buscar por padrón o nomenclatura">
+                <kbd aria-hidden="true">/</kbd>
+            </div>
             <button onclick="buscarPadron()" class="shrink-0 boton-buscar">Buscar</button>
             <div class="shrink-0 border-l border-emerald-800 pl-1 sm:pl-3 flex items-center gap-1 sm:gap-2">
-                <button id="boton-apariencia" onclick="alternarApariencia()" title="Apariencia: colores y paletas" aria-label="Apariencia" aria-expanded="false" class="p-1.5 sm:p-2 hover:bg-emerald-800 rounded-none transition-colors">
+                <button id="boton-apariencia" onclick="alternarApariencia()" title="Colores y paletas" aria-label="Apariencia" aria-expanded="false" class="boton-cab">
                     <span class="material-icons">palette</span>
                 </button>
                 <div class="usuario-menu">
@@ -132,7 +135,7 @@
                      con Y: los que se dejan vacíos, no filtran.
                      ============================================================== -->
                 <div class="filter-group acordeon">
-                    <button onclick="toggleFilter('filter-panel-content', 'icon-filtros')" class="acordeon-cab" aria-controls="filter-panel-content">
+                    <button onclick="toggleFilter('filter-panel-content', 'icon-filtros')" class="acordeon-cab" aria-expanded="false" aria-controls="filter-panel-content">
                         <span class="acordeon-icono material-icons">tune</span>
                         <span class="acordeon-texto"><span class="acordeon-titulo">Buscar parcelas</span><span class="acordeon-detalle">Superficie, frente, estado, zona y barrio</span></span>
                         <span id="filtros-activos" class="hidden acordeon-contador">0</span>
@@ -224,7 +227,7 @@
                 </div>
 
                 <div class="filter-group acordeon">
-                    <button onclick="toggleFilter('comercio-panel-content', 'icon-comercio')" class="acordeon-cab" aria-controls="comercio-panel-content">
+                    <button onclick="toggleFilter('comercio-panel-content', 'icon-comercio')" class="acordeon-cab" aria-expanded="false" aria-controls="comercio-panel-content">
                         <span class="acordeon-icono material-icons">storefront</span>
                         <span class="acordeon-texto"><span class="acordeon-titulo">Buscar comercio</span><span class="acordeon-detalle">Comercios habilitados por rubro</span></span>
                         <span id="icon-comercio" class="acordeon-flecha material-icons">expand_more</span>
@@ -253,7 +256,7 @@
                 </div>
 
                 <div class="filter-group acordeon">
-                    <button onclick="toggleFilter('informe-panel-content', 'icon-informe')" class="acordeon-cab" aria-controls="informe-panel-content">
+                    <button onclick="toggleFilter('informe-panel-content', 'icon-informe')" class="acordeon-cab" aria-expanded="false" aria-controls="informe-panel-content">
                         <span class="acordeon-icono material-icons">summarize</span>
                         <span class="acordeon-texto"><span class="acordeon-titulo">Generar informe</span><span class="acordeon-detalle">Informe parcelario y plano por superficie</span></span>
                         <span id="icon-informe" class="acordeon-flecha material-icons">expand_more</span>
@@ -451,18 +454,11 @@
 
     <!-- 2. Propiedad horizontal: cuando una parcela tiene varias unidades,
             deja elegir cual consultar antes de abrir la ficha. -->
-    <div id="ph-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4500] hidden items-center justify-center bg-slate-900/60 p-4 transition-opacity">
-        <div class="bg-white rounded-none shadow-2xl flex flex-col w-full max-w-lg border border-slate-200">
-            <div class="bg-emerald-800 p-4 text-white flex justify-between items-center border-b border-emerald-900">
-                <h2 class="text-base font-black uppercase tracking-widest flex items-center gap-2">
-                    <span class="material-icons">apartment</span> Selección de Unidad (PH)
-                </h2>
-                <button type="button" onclick="closePhModal()" class="text-emerald-100 hover:text-white transition-colors bg-emerald-900/50 p-1 rounded-none flex items-center justify-center">
-                    <span class="material-icons leading-none block">close</span>
-                </button>
-            </div>
-            <div class="p-4 bg-slate-100 border-b border-slate-200">
-                <p class="text-[11px] text-slate-600 font-medium">Esta parcela está sometida al régimen de <strong>Propiedad Horizontal</strong>. Seleccione el Padrón (Unidad Funcional) que desea consultar a continuación:</p>
+    <div id="ph-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4500] hidden items-center justify-center bg-slate-900/60 p-4">
+        <div class="caja-ventana w-full max-w-lg">
+            <div class="ventana-cab">
+                <div><h2>Elegir unidad</h2><p>Esta parcela es propiedad horizontal. ¿Qué padrón querés ver?</p></div>
+                <button type="button" onclick="closePhModal()" aria-label="Cerrar"><span class="material-icons" aria-hidden="true">close</span></button>
             </div>
             <div class="p-5 max-h-[50vh] overflow-y-auto modal-scroll bg-slate-50" id="ph-list-container">
                 <!-- Lista de padrones inyectada dinámicamente -->
@@ -472,21 +468,12 @@
 
     <!-- 3. Resultados de filtros: lista en tabla lo que devuelven las
             busquedas por superficie o por estado de edificacion. -->
-    <div id="filter-table-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4000] hidden items-center justify-center bg-slate-900/60 p-4 transition-opacity">
+    <div id="filter-table-modal" data-html2canvas-ignore="true" class="fixed inset-0 z-[4000] hidden items-center justify-center bg-slate-900/60 p-4">
         <div class="modal-dialog modal-dialog-centered w-full max-w-3xl my-auto">
-            <div class="modal-content bg-white rounded-none shadow-2xl flex flex-col max-h-[85vh] relative overflow-hidden border border-slate-200">
-                <!-- Modal Header -->
-                <div class="modal-header bg-emerald-800 p-4 text-white relative flex-shrink-0 flex justify-between items-center border-b border-emerald-900">
-                    <h2 class="text-lg font-black tracking-widest uppercase flex items-center gap-2" id="filter-modal-title">
-                        <span class="material-icons">table_chart</span> Resultados del Filtro
-                    </h2>
-                    <button type="button" onclick="closeFilterModal()" class="btn-close p-1.5 bg-emerald-900/50 rounded-none text-emerald-100 hover:text-white hover:bg-emerald-950 transition-colors z-10" aria-label="Close">
-                        <span class="material-icons text-lg leading-none block">close</span>
-                    </button>
-                </div>
-                <!-- Sub Header Info -->
-                <div class="bg-slate-100 px-4 py-2 border-b border-slate-200 flex justify-between items-center shadow-inner">
-                    <span class="text-xs font-black text-slate-600 uppercase tracking-wider" id="filter-modal-count">0 Registros</span>
+            <div class="modal-content caja-ventana max-h-[85vh] relative overflow-hidden">
+                <div class="modal-header ventana-cab">
+                    <div><h2 id="filter-modal-title">Resultados del filtro</h2><p id="filter-modal-count"></p></div>
+                    <button type="button" onclick="closeFilterModal()" class="btn-close" aria-label="Cerrar"><span class="material-icons" aria-hidden="true">close</span></button>
                 </div>
                 <!-- Avisos: explican por que el mapa puede pintar menos
                      parcelas que las que muestra esta lista. Van aca, y no solo
@@ -496,19 +483,18 @@
                 <div id="filtro-avisos-modal" class="hidden px-4 py-3 space-y-2 bg-slate-50 border-b border-slate-200"></div>
                 <!-- Modal Body (Tabla) -->
                 <div class="modal-body overflow-y-auto flex-1 bg-white p-0 modal-scroll relative">
-                    <table class="w-full text-left text-xs text-slate-700">
-                        <thead id="filter-modal-thead" class="bg-slate-50 sticky top-0 border-b border-slate-200 z-10 shadow-sm"></thead>
-                        <tbody id="filter-modal-tbody" class="divide-y divide-slate-100">
-                        </tbody>
+                    <table class="tabla-resultados">
+                        <thead id="filter-modal-thead"></thead>
+                        <tbody id="filter-modal-tbody"></tbody>
                     </table>
                 </div> 
                 <!-- Modal Footer -->
-                <div class="modal-footer p-4 bg-slate-50 border-t border-slate-200 flex-shrink-0 flex justify-between shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-                    <button onclick="closeFilterModal()" class="px-6 py-2 bg-slate-300 hover:bg-slate-400 text-slate-700 text-[11px] font-black uppercase tracking-wider rounded-none transition-colors">
+                <div class="modal-footer ventana-pie">
+                    <button type="button" onclick="closeFilterModal()" class="boton-secundario">
                         Cancelar
                     </button>
-                    <button id="btn-paint-map" class="px-6 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black uppercase tracking-wider rounded-none transition-colors shadow-lg flex items-center gap-2">
-                        <span class="material-icons text-sm">format_paint</span> Pintar Parcelas en Mapa
+                    <button id="btn-paint-map" class="boton-primario">
+                        <span class="material-icons" aria-hidden="true">format_paint</span>Pintar parcelas en el mapa
                     </button>
                 </div>
             </div>
@@ -551,8 +537,9 @@
     <!-- Logica del visor: mapa, ficha, plancheta y filtros -->
     <!-- config.js va primero: define a qué servidor le pide los datos app.js -->
     <script src="js/config.js?v=24"></script>
-    <script src="js/app.js?v=46"></script>
-    <script src="js/herramientas.js?v=1"></script>
-    <script src="js/tablero.js?v=1"></script>
+    <script src="js/interaccion.js?v=1"></script>
+    <script src="js/app.js?v=47"></script>
+    <script src="js/herramientas.js?v=2"></script>
+    <script src="js/tablero.js?v=2"></script>
 </body>
 </html>

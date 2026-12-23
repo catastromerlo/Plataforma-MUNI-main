@@ -49,11 +49,15 @@
   .barra a:hover,.barra button:hover{background:var(--bosque)}
   .barra :focus-visible{outline-color:var(--brote);outline-offset:-2px}
 
-  nav{display:flex;flex-direction:column;padding:16px 0;background:#fff;border-right:1px solid var(--linea)}
-  nav button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 20px 12px 21px;border:0;border-left:3px solid transparent;background:none;text-align:left;font-weight:500}
+  nav{position:relative;display:flex;flex-direction:column;padding:16px 0;background:#fff;border-right:1px solid var(--linea)}
+  nav button{display:flex;align-items:center;gap:12px;width:100%;position:relative;padding:12px 20px 12px 24px;border:0;background:none;text-align:left;font-weight:500}
   nav button .material-icons{color:var(--gris)}
-  nav button:hover{background:var(--papel)}
-  nav button.act{border-left-color:var(--verde);background:var(--velo);color:var(--bosque);font-weight:700}
+  nav button:hover{color:var(--bosque)}
+  nav button:not(.act):hover{background:var(--papel)}
+  nav button:not(.act):hover .material-icons{color:var(--bosque)}
+  nav button.act{color:var(--bosque);font-weight:700}
+  /* La marca de la sección elegida se desliza de una a otra (marcarSeccion en admin.js) */
+  nav::before{content:"";position:absolute;top:0;left:0;right:0;height:45px;background:var(--velo);box-shadow:inset 3px 0 0 var(--verde);transform:translateY(var(--donde,16px));transition:transform .22s cubic-bezier(.2,.8,.2,1)}
   nav button.act .material-icons{color:var(--verde)}
   nav button:focus-visible{outline-offset:-2px}
   nav .corte{margin-top:9px;box-shadow:0 -5px 0 #fff,0 -6px 0 var(--linea)}
@@ -140,7 +144,7 @@
   /* Para revisar */
   .filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
   .filtros button{padding:7px 12px;border:1px solid #b6c3be;background:#fff;font-size:13px}
-  .filtros button:hover{border-color:var(--verde)}
+  .filtros button:not([aria-pressed=true]):hover{border-color:var(--verde);background:var(--velo)}
   .filtros button[aria-pressed=true]{background:var(--bosque);border-color:var(--bosque);color:#fff}
   .filtros b{margin-left:6px;font-variant-numeric:tabular-nums}
   .solo{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px}
@@ -150,7 +154,7 @@
   #tbRevisar small{display:block;color:var(--gris)}
   .resp{display:flex;gap:6px}
   .resp button{padding:5px 10px;border:1px solid #b6c3be;background:#fff;font-size:13px}
-  .resp button:hover{border-color:var(--verde)}
+  .resp button:not(.si,.no):hover{border-color:var(--verde);background:var(--velo)}
   .resp button.si{background:#d1fae5;border-color:var(--verde);font-weight:700}
   .resp button.no{background:#fef3c7;border-color:var(--cambio);font-weight:700}
 
@@ -159,14 +163,16 @@
   table{width:100%;border-collapse:collapse}
   th,td{padding:11px 18px;border-bottom:1px solid var(--linea);text-align:left;white-space:nowrap}
   tbody tr:last-child td{border-bottom:0}
-  tbody tr:hover{background:var(--papel)}
+  tbody tr:not(:has(.vacio,.err)):hover{background:var(--papel)}
   th{position:sticky;top:0;background:#fff;box-shadow:inset 0 -1px 0 var(--linea);font-size:13px;font-weight:600;color:var(--gris)}
   td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-  td.vacio{padding:28px 18px;color:var(--gris);white-space:normal}
+  td.vacio{padding:40px 18px;color:var(--gris);white-space:normal;text-align:center}
+  td.vacio .material-icons{display:block;margin-bottom:8px;font-size:34px;color:#94a39d}
 
   /* Buscar parcela */
   .buscar{display:flex;gap:10px;padding:20px 24px}
   .buscar input,.gate input{min-width:0;padding:10px 13px;border:1px solid #a9b8b2;background:#fff}
+  .buscar input:hover,.gate input:hover,.alerta input:hover{border-color:#6f827a}
   .buscar input:focus,.gate input:focus,.alerta input:focus{outline:none;border-color:var(--verde);box-shadow:0 0 0 3px #0478572e}
   .buscar input{flex:0 1 340px}
   #historia:not(:empty){padding:20px 24px;border-top:1px solid var(--linea)}
@@ -177,7 +183,9 @@
   .tl li:last-child{padding-bottom:0}
   .tl li::before{content:"";position:absolute;left:-7px;top:5px;width:12px;height:12px;border-radius:50%;background:#94a39d;border:2px solid #fff}
   .tl li.vig::before{background:var(--verde)}
-  .ir{padding:0;border:0;background:none;color:var(--verde);text-decoration:underline}
+  .ir,.gate form>a{text-decoration:underline;text-decoration-color:#04785766;text-underline-offset:3px;transition:text-decoration-color .14s}
+  .ir{padding:0;border:0;background:none;color:var(--verde)}
+  .ir:hover,.gate form>a:hover{text-decoration-color:currentColor}
   .tl small{display:block;font-size:13px;color:var(--gris)}
 
   /* Entrada con clave: misma pantalla que el ingreso al visor */
@@ -200,7 +208,8 @@
     .barra{padding:0 12px}
     .barra .texto{display:none}
     nav{flex-direction:row;overflow-x:auto;padding:0;border-right:0;border-bottom:1px solid var(--linea)}
-    nav button{width:auto;gap:8px;padding:12px 14px;border-left:0;border-bottom:3px solid transparent;white-space:nowrap}
+    nav::before{display:none}
+    nav button{width:auto;gap:8px;padding:12px 14px;border-bottom:3px solid transparent;white-space:nowrap}
     nav button.act{border-bottom-color:var(--verde)}
     nav .corte{margin:0;box-shadow:none}
     .conexion{display:none}
@@ -375,6 +384,6 @@
   </div>
 </div>
 
-<script src="js/admin.js?v=5"></script>
+<script src="js/admin.js?v=6"></script>
 </body>
 </html>

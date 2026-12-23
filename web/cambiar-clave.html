@@ -37,6 +37,7 @@
         form { padding: 24px; display: grid; gap: 14px; }
         label { display: grid; gap: 6px; font-weight: 600; }
         input { min-width: 0; padding: 10px 13px; border: 1px solid #a9b8b2; background: #fff; transition: border-color .14s, box-shadow .14s; }
+        input:hover { border-color: #6f827a; }
         input:focus { outline: none; border-color: #047857; box-shadow: 0 0 0 3px rgba(4, 120, 87, .18); }
         button {
             display: flex; align-items: center; justify-content: center; gap: 9px; padding: 11px 18px; border: 1px solid #047857;
@@ -55,7 +56,8 @@
         .no-entra { animation: no-entra .3s ease-in-out; }
         .aviso { margin: 0; color: #334155; }
         .ayuda { margin: 0; font-size: 13px; color: #56665f; }
-        .volver { justify-self: center; font-size: 13px; color: #047857; }
+        .volver { justify-self: center; font-size: 13px; color: #047857; text-decoration-color: rgba(4, 120, 87, .4); text-underline-offset: 3px; transition: text-decoration-color .14s; }
+        .volver:hover { text-decoration-color: currentColor; }
         @keyframes entra { from { opacity: 0; transform: translateY(14px); } }
         @keyframes fondo { from { transform: scale(1.05); } }
         @keyframes aparece { from { opacity: 0; } }

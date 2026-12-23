@@ -205,6 +205,17 @@ Si no se recompila, la clase nueva simplemente no tiene efecto.
 
 El código está en `web/js/herramientas.js` y `web/js/tablero.js`.
 
+## Menús, cursor y animaciones
+
+Las reglas están en `web/css/app.css`, secciones MOVIMIENTO y CURSOR Y MENÚS: solo se
+anima `opacity` y `transform`, y se respeta el pedido de menos movimiento del sistema.
+`web/js/interaccion.js` tiene lo que comparten los menús: el resalte que sigue al
+cursor, las flechas del teclado y la ayuda de cada botón, que sale de su `title`.
+
+El realce de la parcela bajo el cursor no redibuja el plano. `LienzoDelPlano`
+(`web/js/app.js`) pisa una función interna de Leaflet 1.9.4: revisarla si se cambia
+de versión.
+
 ---
 
 ## Trabajar sin acceso a la base
@@ -266,6 +277,7 @@ web/                     frontend — es lo que se publica
   index.html             maquetado del visor
   css/app.css            estilos
   js/config.js           a qué servidor le pide los datos
+  js/interaccion.js      menús, resalte del cursor y ayudas
   js/app.js              lógica del mapa, la ficha y la plancheta
   img/                   escudo y miniaturas de los mapas base
   datos/                 GeoJSON (no versionados)

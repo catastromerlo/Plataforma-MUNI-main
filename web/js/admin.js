@@ -68,16 +68,22 @@
   function entrar() {
     $('gate').classList.add('hide');
     $('app').classList.remove('hide');
+    marcarSeccion(document.querySelector('nav .act'));
     cargarEstado();
     cargarRevisar();
     retomar().catch(() => {});
   }
 
   // -------- navegación ------------------------------------------------------
+  function marcarSeccion(boton) {
+    boton.parentNode.style.setProperty('--donde', boton.offsetTop + 'px');
+  }
+
   const vistas = [...document.querySelectorAll('nav button')];
   vistas.forEach((a) => a.addEventListener('click', () => {
     vistas.forEach((x) => { x.classList.remove('act'); x.removeAttribute('aria-current'); });
     a.classList.add('act'); a.setAttribute('aria-current', 'page');
+    marcarSeccion(a);
     const v = a.dataset.v;
     document.querySelectorAll('section[data-view]').forEach((s) => s.classList.toggle('hide', s.dataset.view !== v));
     if (v === 'historial') cargarLotes();
@@ -265,7 +271,7 @@
         '<tr><td>#' + l.id + '</td><td>' + fechaDe(l.aplicado_en) + '</td><td>' + esc(l.archivo) + '</td>' +
         celda(l.altas, 'v-alta') + celda(l.bajas, 'v-baja') + celda(l.cambios_forma, 'v-cambio') +
         celda(l.cambios_datos, 'v-cambio') + '<td>' + esc(l.aplicado_por || 'Sin registrar') + '</td><td>' + (l.publicado_en ? fechaDe(l.publicado_en) : 'No') + '</td></tr>'
-      ).join('') : '<tr><td colspan="9" class="vacio">Todavía no se cargó ningún plano. Empezá por Cargar plano nuevo.</td></tr>';
+      ).join('') : '<tr><td colspan="9" class="vacio"><span class="material-icons" aria-hidden="true">upload_file</span>Todavía no se cargó ningún plano. Empezá por Cargar plano nuevo.</td></tr>';
     } catch (e) { errTabla('tbLotes', 9, e); }
   }
 
@@ -305,7 +311,7 @@
       '<button type="button" data-e="bien" class="' + (c.estado === 'bien' ? 'si' : '') + '" aria-pressed="' + (c.estado === 'bien') + '">Está bien</button>' +
       '<button type="button" data-e="corregir" class="' + (c.estado === 'corregir' ? 'no' : '') + '" aria-pressed="' + (c.estado === 'corregir') + '">Corregir</button></div>' +
       (c.usuario ? '<small>' + esc(c.usuario) + '</small>' : '') + '</td></tr>'
-    ).join('') : '<tr><td colspan="5" class="vacio">No queda nada por mirar acá.</td></tr>';
+    ).join('') : '<tr><td colspan="5" class="vacio"><span class="material-icons" aria-hidden="true">task_alt</span>No queda nada por mirar acá.</td></tr>';
   }
 
   $('filtros').addEventListener('click', (e) => {

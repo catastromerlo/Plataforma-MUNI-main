@@ -71,6 +71,14 @@
             lista.hidden = !abrir;
             document.getElementById('boton-usuario').setAttribute('aria-expanded', String(abrir));
         }
+        moverConFlechas(document.getElementById('menu-usuario'));
+        resaltarAlPasar(document.getElementById('menu-usuario'), 'a, button');
+        document.getElementById('boton-usuario').addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            alternarMenuUsuario(true);
+            document.querySelector('#menu-usuario :is(a, button):not([hidden])').focus();
+        });
         document.addEventListener('click', (e) => {
             if (!e.target.closest('.usuario-menu')) alternarMenuUsuario(false);
         });
@@ -380,8 +388,49 @@
             attribution: 'Esri'
         });
 
+        // --------------------------------------------------------------------
+        // LIENZO QUE NO REVISA EL PLANO ENTERO CON CADA MOVIMIENTO DEL CURSOR
+        // Para saber sobre qué polígono está el cursor, Leaflet recorre los
+        // 46.000 del plano hasta 30 veces por segundo. Este recorre solo los
+        // que están en pantalla, y rehace esa lista cuando cambia el dibujo.
+        // Pisa funciones internas de Leaflet 1.9.4, que está en web/vendor: si
+        // se cambia de versión, revisar _handleMouseHover.
+        // --------------------------------------------------------------------
+        const LienzoDelPlano = L.Canvas.extend({
+            _handleMouseHover(e, punto) {
+                if (this._mouseHoverThrottled) return;
+                if (!this._enPantalla) {
+                    this._enPantalla = [];
+                    for (let o = this._drawFirst; o; o = o.next) {
+                        const caja = o.layer._pxBounds;
+                        if (o.layer.options.interactive && (!caja || this._bounds.intersects(caja))) this._enPantalla.push(o.layer);
+                    }
+                }
+                let encontrada;
+                for (const capa of this._enPantalla) if (capa._containsPoint(punto)) encontrada = capa;
+                if (encontrada !== this._hoveredLayer) {
+                    this._handleMouseOut(e);
+                    if (encontrada) {
+                        L.DomUtil.addClass(this._container, 'leaflet-interactive');
+                        this._fireEvent([encontrada], e, 'mouseover');
+                        this._hoveredLayer = encontrada;
+                    }
+                }
+                this._fireEvent(this._hoveredLayer ? [this._hoveredLayer] : false, e);
+                this._mouseHoverThrottled = true;
+                setTimeout(() => { this._mouseHoverThrottled = false; }, 32);
+            }
+        });
+        for (const cambio of ['_update', '_updatePaths', '_updatePath', '_initPath', '_removePath', '_bringToFront', '_bringToBack']) {
+            LienzoDelPlano.prototype[cambio] = function (...datos) {
+                this._enPantalla = null;
+                return L.Canvas.prototype[cambio].apply(this, datos);
+            };
+        }
+
         const map = L.map('map', { 
             zoomControl: false, 
+            renderer: new LienzoDelPlano(),
             layers: [osm], 
             preferCanvas: true,
             zoomSnap: 0.25,          
@@ -392,7 +441,7 @@
             markerZoomAnimation: !REDUCIR_MOVIMIENTO.matches
         }).setView([-32.3435, -65.0112], 15);
         
-        L.control.zoom({ position: 'bottomright' }).addTo(map);
+        L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(map);
 
         // Se comprueba cuál de los proveedores de mapa de calles responde desde
         // esta red y se usa el primero que conteste. No hace esperar a nada: el
@@ -829,6 +878,89 @@
                 requestAnimationFrame(() => { if (selectedLayer === capa) trazarContorno(capa); });
             };
             map.once('moveend', trazoPendiente);
+        }
+
+        // ====================================================================
+        // PARCELA BAJO EL CURSOR
+        // --------------------------------------------------------------------
+        // El realce es un polígono suelto que va arriba del plano. Antes se le
+        // cambiaba el estilo a la propia parcela, y cada vez que el cursor
+        // entraba o salía de un lote había que redibujar ese pedazo del lienzo.
+        // Son dos que se turnan: uno se apaga mientras el otro se enciende.
+        // ====================================================================
+        const realce = { lienzo: null, turnos: [], turno: 0, debajo: null, capa: null, etiqueta: null, espera: 0, x: 0, y: 0 };
+
+        function prepararRealce() {
+            const panel = map.createPane('realce');
+            panel.setAttribute('data-html2canvas-ignore', 'true');
+            realce.lienzo = L.svg({ pane: 'realce' });
+            realce.etiqueta = document.createElement('div');
+            realce.etiqueta.className = 'etiqueta-parcela';
+            realce.etiqueta.setAttribute('data-html2canvas-ignore', 'true');
+            realce.etiqueta.setAttribute('aria-hidden', 'true');
+            map.getContainer().appendChild(realce.etiqueta);
+            map.on('mousemove', (e) => {
+                ({ x: realce.x, y: realce.y } = e.containerPoint);
+                // Después de mover o acercar el mapa el cursor puede seguir en el
+                // mismo lote, y ahí Leaflet no vuelve a avisar que entró.
+                if (!realce.capa && realce.debajo && !map.dragging.moving()) encenderRealce(realce.debajo);
+                if (realce.etiqueta.classList.contains('visible')) seguirConEtiqueta();
+            });
+            map.on('zoomstart movestart', () => apagarRealce());
+        }
+
+        function seguirConEtiqueta() {
+            realce.etiqueta.style.transform = `translate(${realce.x + 14}px, ${realce.y + 18}px)`;
+        }
+
+        function encenderRealce(capa) {
+            apagarRealce();
+            if (!realce.lienzo) prepararRealce();
+            realce.capa = capa;
+            // Solo se realza lo que está en el estilo base: una selección, una
+            // manzana buscada o el resultado de un filtro conservan su color.
+            if (capa.options.color === ESTILO_BASE.color && capa.options.weight === ESTILO_BASE.weight) {
+                realce.turno = 1 - realce.turno;
+                let forma = realce.turnos[realce.turno];
+                if (!forma) {
+                    forma = realce.turnos[realce.turno] = L.polygon(capa.getLatLngs(), {
+                        renderer: realce.lienzo, pane: 'realce', interactive: false, smoothFactor: 0, className: 'realce-parcela'
+                    }).addTo(map);
+                    void forma.getElement().getBoundingClientRect();
+                } else forma.setLatLngs(capa.getLatLngs());
+                forma.setStyle(ESTILO_HOVER);
+                forma.getElement().classList.add('visible');
+            }
+            // El padrón se busca recién cuando el cursor se queda quieto en el
+            // lote: al cruzar el mapa no se hace ninguna cuenta de más.
+            if (!medicion.activa) realce.espera = setTimeout(() => {
+                realce.etiqueta.innerHTML = textoDeEtiqueta(capa);
+                seguirConEtiqueta();
+                realce.etiqueta.classList.add('visible');
+            }, 220);
+        }
+
+        function apagarRealce() {
+            clearTimeout(realce.espera);
+            realce.capa = null;
+            for (const forma of realce.turnos) if (forma) forma.getElement().classList.remove('visible');
+            if (realce.etiqueta) realce.etiqueta.classList.remove('visible');
+        }
+
+        // El mismo padrón que va a mostrar la ficha si se hace clic (ver el
+        // evento click de las parcelas).
+        function textoDeEtiqueta(capa) {
+            const f = capa.feature;
+            const punto = labelsData && labelsData.length ? getPointInLayer(capa, labelsData) : null;
+            const p = punto && puntoEsDeLaParcela(punto, f, capa) ? punto.properties : {};
+            const limpio = (v) => String(v || '').trim();
+            if (!limpio(p.PADRON) && limpio(p.PADRON_1)) {
+                let unidades = 0;
+                for (let i = 1; i <= 50; i++) if (limpio(p[`PADRON_${i}`])) unidades++;
+                return `<strong>Propiedad horizontal</strong><span>${unidades} ${unidades === 1 ? 'unidad' : 'unidades'}</span>`;
+            }
+            const padron = limpio(p.PADRON || f.properties.NRO_RENTA || f.properties.PADRON);
+            return padron ? `<span>Padrón</span><strong>${escaparHtml(padron)}</strong>` : '<span>Sin padrón en el plano</span>';
         }
 
         // Recupera el punto exacto asociado al polígono haciendo un análisis topológico espacial
@@ -1524,6 +1656,9 @@
             if (lista) lista.hidden = true;
             if (boton) boton.setAttribute('aria-expanded', 'false');
         }
+
+        moverConFlechas(document.getElementById('menu-documentos'));
+        resaltarAlPasar(document.getElementById('menu-documentos'), 'button');
 
         function alternarMenuDocumentos(event) {
             event.stopPropagation();
@@ -2693,9 +2828,9 @@ ${p._DEMO ? `
             phList.forEach(ph => {
                 html += `
                     <button onclick="seleccionarPH('${ph.padron}', '${ph.index}')" 
-                        class="flex flex-col items-center justify-center p-3 bg-white border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 transition-all rounded-none shadow-sm cursor-pointer group">
-                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest group-hover:text-emerald-600 transition-colors">Sub-Parcela ${ph.index}</span>
-                        <span class="text-sm font-bold text-slate-700 mt-1">${ph.padron}</span>
+                        class="unidad-ph">
+                        <span>Subparcela ${ph.index}</span>
+                        <strong>${ph.padron}</strong>
                     </button>
                 `;
             });
@@ -2733,18 +2868,18 @@ ${p._DEMO ? `
 
         function abrirModalResultados(titulo, data, columnaValor, configPintado, tipoFiltro, opciones = {}) {
             document.getElementById('filter-modal-title').textContent = titulo;
-            document.getElementById('filter-modal-count').innerText = `${data.length} Registros Encontrados`;
+            document.getElementById('filter-modal-count').innerText = data.length === 1 ? '1 registro encontrado' : `${numero(data.length)} registros encontrados`;
 
             const columnas = opciones.columnas || [
                 { clave: 'PADRON', titulo: 'Padrón / Nro Renta' },
                 { clave: 'NOMENCLA', titulo: 'Nomenclatura' },
-                { clave: columnaValor, titulo: columnaValor }
+                { clave: columnaValor, titulo: columnaValor === 'SUP_TER' ? 'Superficie (m²)' : columnaValor }
             ];
             const encabezado = document.getElementById('filter-modal-thead');
             const filaEncabezado = document.createElement('tr');
             for (const columna of columnas) {
                 const celda = document.createElement('th');
-                celda.className = `px-5 py-3 font-bold uppercase tracking-widest ${columna.clave === columnaValor ? 'text-emerald-700' : 'text-slate-500'}`;
+                if (columna.clave === columnaValor) celda.className = 'destacada';
                 celda.textContent = columna.titulo;
                 filaEncabezado.appendChild(celda);
             }
@@ -2757,20 +2892,17 @@ ${p._DEMO ? `
                 const filaVacia = document.createElement('tr');
                 const celdaVacia = document.createElement('td');
                 celdaVacia.colSpan = columnas.length;
-                celdaVacia.className = 'px-4 py-8 text-center text-slate-400 font-bold uppercase tracking-widest';
-                celdaVacia.textContent = 'No se encontraron resultados en la Base de Datos';
+                celdaVacia.className = 'resultados-vacio';
+                celdaVacia.innerHTML = '<span class="material-icons" aria-hidden="true">search_off</span><strong>Ninguna coincidencia</strong>Probá con menos condiciones o con un rango más amplio.';
                 filaVacia.appendChild(celdaVacia);
                 tbody.appendChild(filaVacia);
             } else {
                 const previewData = data.slice(0, 100);
                 for (const row of previewData) {
                     const fila = document.createElement('tr');
-                    fila.className = 'hover:bg-slate-50 transition-colors';
                     for (const columna of columnas) {
                         const celda = document.createElement('td');
-                        celda.className = columna.clave === columnaValor
-                            ? 'px-5 py-2 font-black text-emerald-600 bg-emerald-50/30'
-                            : 'px-5 py-2 font-mono';
+                        if (columna.clave === columnaValor) celda.className = 'destacada';
                         const valor = row[columna.clave];
                         celda.textContent = valor == null || valor === '' ? '-' : String(valor);
                         fila.appendChild(celda);
@@ -2782,8 +2914,8 @@ ${p._DEMO ? `
                     const filaAviso = document.createElement('tr');
                     const celdaAviso = document.createElement('td');
                     celdaAviso.colSpan = columnas.length;
-                    celdaAviso.className = 'px-5 py-4 text-center text-slate-500 font-bold text-[10px] uppercase bg-slate-100 tracking-widest shadow-inner';
-                    celdaAviso.textContent = `... y ${data.length - 100} ${opciones.nombrePlural || 'parcelas'} más ocultas en la tabla por rendimiento. Haga click en "Pintar en Mapa" para visualizar la totalidad.`;
+                    celdaAviso.className = 'resultados-mas';
+                    celdaAviso.textContent = `Hay ${numero(data.length - 100)} ${opciones.nombrePlural || 'parcelas'} más que no entran en esta lista. Pintalas en el mapa para verlas todas.`;
                     filaAviso.appendChild(celdaAviso);
                     tbody.appendChild(filaAviso);
                 }
@@ -2794,7 +2926,7 @@ ${p._DEMO ? `
             // nunca: aunque el pintado hubiera terminado, la pantalla quedaba
             // tapada por el cartel y el visor parecía colgado.
             const btnPaint = document.getElementById('btn-paint-map');
-            btnPaint.innerHTML = `<span class="material-icons text-sm">format_paint</span> ${opciones.etiquetaPintar || 'Pintar Parcelas en Mapa'}`;
+            btnPaint.innerHTML = `<span class="material-icons" aria-hidden="true">format_paint</span>${opciones.etiquetaPintar || 'Pintar parcelas en el mapa'}`;
             btnPaint.onclick = () => {
                 closeFilterModal();
                 const cartel = document.getElementById('loader');
@@ -3346,7 +3478,7 @@ ${p._DEMO ? `
                             { clave: 'RUBRO', titulo: 'Rubro' }
                         ],
                         nombrePlural: 'comercios',
-                        etiquetaPintar: 'Pintar Comercios en Mapa',
+                        etiquetaPintar: 'Pintar comercios en el mapa',
                         pintar: (resultados) => pintarComerciosEnMapa(resultados, config)
                     }
                 );
@@ -4759,15 +4891,8 @@ ${p._DEMO ? `
                     L.geoJSON(data, {
                         style: ESTILO_BASE,
                         onEachFeature: (f, l) => {
-                            // Resaltado al pasar el mouse. Solo toca parcelas que
-                            // están en el estilo base: nunca pisa una selección,
-                            // una manzana resaltada ni el resultado de un filtro.
-                            l.on('mouseover', () => {
-                                if (l.options.color === ESTILO_BASE.color && l.options.weight === ESTILO_BASE.weight) l.setStyle(ESTILO_HOVER);
-                            });
-                            l.on('mouseout', () => {
-                                if (l.options.color === ESTILO_HOVER.color && l.options.weight === ESTILO_HOVER.weight) l.setStyle(ESTILO_BASE);
-                            });
+                            l.on('mouseover', () => { realce.debajo = l; encenderRealce(l); });
+                            l.on('mouseout', () => { if (realce.debajo === l) { realce.debajo = null; apagarRealce(); } });
 
                             // Índices de manzanas, padrones y nomenclaturas: se arman
                             // mientras Leaflet crea las capas, sin recorrer
@@ -4778,6 +4903,7 @@ ${p._DEMO ? `
 
                             // --- EVENTO CLIC EN PARCELA REFACTORIZADO (SOPORTE PARA PH) ---
                             l.on('click', async (e) => {
+                                apagarRealce();
                                 limpiarResaltadoManzana();
                                 if(selectedLayer) selectedLayer.setStyle(ESTILO_BASE);
                                 l.setStyle(ESTILO_SELECCION);
@@ -4872,6 +4998,7 @@ ${p._DEMO ? `
 
                 const ctrl = L.control.layers(null, overlays, { collapsed: false }).addTo(map);
                 document.getElementById('layer-control-container').appendChild(ctrl.getContainer());
+                resaltarAlPasar(document.getElementById('layer-control-container'), '.leaflet-control-layers-overlays label');
 
                 // Estas dos salen de la base del plano. Se suman cuando llegan,
                 // para no demorar el resto de las capas.
@@ -4922,7 +5049,10 @@ ${p._DEMO ? `
             }
         }
 
-        function toggleLayers() { document.getElementById('layers-drawer').classList.toggle('active'); }
+        function toggleLayers(mostrar) {
+            const abierto = document.getElementById('layers-drawer').classList.toggle('active', mostrar);
+            document.getElementById('boton-capas').setAttribute('aria-expanded', String(abierto));
+        }
         
         function switchBaseLayer(type) {
             // La capa de calles puede haber cambiado de proveedor sola, si el
@@ -5139,6 +5269,7 @@ ${p._DEMO ? `
         function cerrarSugerencias() {
             const lista = document.getElementById('sugerencias-busqueda');
             if (lista) lista.hidden = true;
+            document.getElementById('search-input').setAttribute('aria-expanded', 'false');
         }
 
         function iniciarBuscador() {
@@ -5149,32 +5280,39 @@ ${p._DEMO ? `
             lista.className = 'sugerencias';
             lista.setAttribute('role', 'listbox');
             lista.hidden = true;
-            input.parentNode.style.position = 'relative';
             input.after(lista);
             input.setAttribute('autocomplete', 'off');
             input.setAttribute('role', 'combobox');
             input.setAttribute('aria-controls', 'sugerencias-busqueda');
+            input.setAttribute('aria-expanded', 'false');
+            const resalte = resaltarAlPasar(lista, 'li[data-valor]');
             let activa = -1;
 
             const pintar = () => {
                 const items = sugerenciasPara(input.value);
                 activa = -1;
-                if (!items.length) { lista.hidden = true; return; }
-                lista.innerHTML = items.map((it, i) =>
-                    `<li role="option" data-valor="${escaparHtml(it.valor)}" data-i="${i}"><span>${escaparHtml(it.valor)}</span><small>${it.tipo}</small></li>`
-                ).join('');
+                const escrito = input.value.trim();
+                if (escrito.length < 3 || !indiceBusqueda) return cerrarSugerencias();
+                // Lo ya escrito va en gris: resalta lo que falta para completar.
+                lista.innerHTML = items.length ? items.map((it, i) => {
+                    const n = (it.tipo === 'Padrón' ? escrito : normalizarNomenclatura(escrito)).length;
+                    return `<li role="option" data-valor="${escaparHtml(it.valor)}" data-i="${i}"><span><i>${escaparHtml(it.valor.slice(0, n))}</i>${escaparHtml(it.valor.slice(n))}</span><small>${it.tipo}</small></li>`;
+                }).join('') : '<li class="sin-sugerencias">Nada en el plano empieza así</li>';
                 lista.hidden = false;
+                input.setAttribute('aria-expanded', 'true');
             };
             const elegir = (valor) => { input.value = valor; cerrarSugerencias(); buscarPadron(); };
             const marcar = (i) => {
-                const items = lista.querySelectorAll('li');
+                const items = lista.querySelectorAll('li[data-valor]');
                 items.forEach((li, j) => li.classList.toggle('activa', j === i));
+                if (items[i]) resalte.ir(items[i]);
                 activa = i;
             };
 
             input.addEventListener('input', pintar);
             input.addEventListener('keydown', (e) => {
-                const items = lista.querySelectorAll('li');
+                const items = lista.querySelectorAll('li[data-valor]');
+                if (!items.length && e.key.startsWith('Arrow')) return;
                 if (e.key === 'ArrowDown' && !lista.hidden) { e.preventDefault(); marcar(Math.min(activa + 1, items.length - 1)); }
                 else if (e.key === 'ArrowUp' && !lista.hidden) { e.preventDefault(); marcar(Math.max(activa - 1, 0)); }
                 else if (e.key === 'Enter') {
@@ -5184,8 +5322,9 @@ ${p._DEMO ? `
                 } else if (e.key === 'Escape') cerrarSugerencias();
             });
             lista.addEventListener('mousedown', (e) => {
-                const li = e.target.closest('li');
-                if (li) { e.preventDefault(); elegir(li.dataset.valor); }
+                e.preventDefault();
+                const li = e.target.closest('li[data-valor]');
+                if (li) elegir(li.dataset.valor);
             });
             input.addEventListener('blur', () => setTimeout(cerrarSugerencias, 120));
         }
@@ -5194,10 +5333,30 @@ ${p._DEMO ? `
         function toggleFilter(contentId, iconId) {
             const content = document.getElementById(contentId);
             const icon = document.getElementById(iconId);
-            const abrir = content.classList.contains('hidden');
-            content.classList.toggle('hidden', !abrir);
+            const cabecera = document.querySelector(`[aria-controls="${contentId}"]`);
+            const abrir = cabecera.getAttribute('aria-expanded') !== 'true';
+            cabecera.setAttribute('aria-expanded', String(abrir));
             icon.style.transform = abrir ? 'rotate(180deg)' : 'rotate(0deg)';
-            if (abrir) animar(content, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 220);
+            desplegar(cabecera.parentNode, content, abrir);
+        }
+
+        // Abre o cierra un bloque sin animar su alto, que obligaría a acomodar
+        // todo el panel en cada cuadro. El bloque ocupa su lugar de una vez y lo
+        // que se mueve es lo de abajo, mientras un recorte lo va descubriendo.
+        function desplegar(caja, contenido, abrir) {
+            (caja.moviendo || []).forEach((a) => a.cancel());
+            contenido.classList.remove('hidden');
+            const alto = contenido.offsetHeight;
+            const cerrado = `inset(-24px -24px ${alto}px)`;
+            const pasos = (a, b) => (abrir ? [a, b] : [b, a]);
+            const animaciones = [animar(caja, pasos({ clipPath: cerrado }, { clipPath: 'inset(-24px)' }), 220)];
+            for (let el = caja.nextElementSibling; el; el = el.nextElementSibling) {
+                animaciones.push(animar(el, pasos({ transform: `translateY(${-alto}px)` }, { transform: 'none' }), 220));
+            }
+            caja.moviendo = animaciones.filter(Boolean);
+            if (abrir) return;
+            if (caja.moviendo.length) caja.moviendo[0].onfinish = () => contenido.classList.add('hidden');
+            else contenido.classList.add('hidden');
         }
 
         let moveTimer;

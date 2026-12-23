@@ -51,6 +51,11 @@ web/datos-originales-backup/
 # publico. Se regeneran corriendo la herramienta de nuevo.
 informes/
 
+# --- GIS público ------------------------------------------------------------
+# Los arma el visor con el mapa y la base. Son propios de cada instalación.
+web-publica/datos/
+web-publica/.estado.json
+
 # --- Carpeta de material sin clasificar -------------------------------------
 # Archivos apartados a la espera de una decision (ver _revisar/LEEME.md).
 _revisar/*

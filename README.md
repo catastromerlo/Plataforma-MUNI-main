@@ -255,6 +255,7 @@ explica qué hace.
 | **Cargar un plano nuevo** con más parcelas  | `web/js/app.js` → const `PLANO`, y `docs/actualizar-el-plano.md` |
 | A qué base de datos se conecta              | `servidor/.env` (se edita con `CONFIGURAR.bat`)    |
 | El **GIS público** (lo que ven los vecinos)   | `web-publica/` y `docs/gis-publico.md`              |
+| Armar el GIS público para subirlo a la web   | `ARMAR-GIS-PUBLICO.bat` y `docs/gis-publico.md`     |
 | Qué datos salen en el GIS público            | `servidor/publico/generar.js` → `armarParcelas()`   |
 | Las fichas de las zonas                      | `web-publica/zonas.json`                            |
 | A qué servidor le pide los datos el frente  | `web/js/config.js`                                 |

@@ -205,27 +205,27 @@ function armarParcelas({ parcelas, puntos }, renta, zonas) {
     return { listas, p, cuenta, sinReconocer: [...sinReconocer].sort((a, b) => b[1] - a[1]) };
 }
 
-function escribir(nombre, contenido) {
-    fs.mkdirSync(DESTINO, { recursive: true });
-    const ruta = path.join(DESTINO, nombre);
+function escribir(destino, nombre, contenido) {
+    fs.mkdirSync(destino, { recursive: true });
+    const ruta = path.join(destino, nombre);
     fs.writeFileSync(ruta + '.tmp', JSON.stringify(contenido));
     fs.renameSync(ruta + '.tmp', ruta);
 }
 
 // renta = { padrones: Map(padrón -> { superficie, frente, calle, numero, barrio,
 //           ubicacion, estado }), zonas: Map(padrón -> [nombres]), fecha, demo }
-function generar(renta) {
+function generar(renta, destino = DESTINO) {
     const { zonas } = JSON.parse(fs.readFileSync(RUTA_ZONAS, 'utf8'));
     const r = armarParcelas({ parcelas: leer('parcelas'), puntos: leer('puntos') }, renta, zonas);
     if (!r.p.length) throw new Error('El plano no tiene parcelas. Se conservan los datos públicos anteriores.');
 
-    escribir('edificado.json', leer('edificado').features.flatMap((f) => poligonosDe(f.geometry).map((a) => codificar(a[0], ESCALA.fondo))));
-    escribir('fondo.json', {
+    escribir(destino, 'edificado.json', leer('edificado').features.flatMap((f) => poligonosDe(f.geometry).map((a) => codificar(a[0], ESCALA.fondo))));
+    escribir(destino, 'fondo.json', {
         barrios: leer('barrios').features.flatMap((f) => poligonosDe(f.geometry).map((a) => [texto(f.properties.Nombre), codificar(a[0], ESCALA.fondo)])),
         arroyos: (leer('arroyos').geometries || []).flatMap((g) => (g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [])
             .map((l) => codificar(l, ESCALA.fondo)))
     });
-    escribir('parcelas.json', { fecha: renta.fecha, demo: Boolean(renta.demo), ...r.listas, p: r.p });
+    escribir(destino, 'parcelas.json', { fecha: renta.fecha, demo: Boolean(renta.demo), ...r.listas, p: r.p });
     return r;
 }
 

@@ -72,7 +72,7 @@ function adentro(x, y, anillos) {
 }
 
 async function pedir(ruta) {
-    const r = await fetch(ruta);
+    const r = await fetch(ruta, { cache: 'no-cache' });   // al reemplazar los datos se ven enseguida
     if (!r.ok) throw new Error(`${ruta}: ${r.status}`);
     return r.json();
 }

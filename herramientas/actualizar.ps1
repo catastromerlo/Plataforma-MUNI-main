@@ -129,6 +129,7 @@ try {
         "docs",
         "INICIAR.bat",
         "INICIAR-PUBLICO.bat",
+        "ARMAR-GIS-PUBLICO.bat",
         "INSTALAR.bat",
         "CONFIGURAR.bat",
         "ACTUALIZAR.bat",

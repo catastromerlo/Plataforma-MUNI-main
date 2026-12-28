@@ -5,6 +5,7 @@
  *   - que se rehagan solos cuando cambia el mapa del visor
  *   - que un problema con la base no borre lo publicado
  *   - que el servidor público no entregue nada del visor interno
+ *   - que el paquete para la web ande solo, en cualquier carpeta de otro sitio
  *
  * Trabaja sobre una copia temporal: no toca los datos reales ni usa la base.
  *
@@ -16,7 +17,8 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const http = require('http');
+const { spawn, spawnSync } = require('child_process');
 
 const RAIZ = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'gis-publico-'));
@@ -128,6 +130,37 @@ const pruebas = {
             for (const u of ['/.estado.json', '/.env', '/..%2fservidor%2f.env', '/datos/Merlo2026Parcelas-V1.json', '/datos/MerloPuntosNomeclaParcelasV2.json',
                 '/vendor/..%2fdatos%2fMerloPuntosNomeclaParcelasV2.json', '/api/catastro', '/admin', '/login.html', '/js/herramientas.js']) assert.strictEqual(await estado(u), 404, u);
         } finally { s.kill(); }
+    },
+    'el paquete para la web anda solo y no lleva nada interno': async () => {
+        const antes = textoPublicado();
+        const armar = (...a) => spawnSync(process.execPath, ['servidor/publico/empaquetar.js', ...a], { cwd: TMP, encoding: 'utf8', env: { ...process.env, DB_SERVER: '', DB_USER: '' } });
+        const r = armar('--prueba');
+        assert.strictEqual(r.status, 0, r.stderr);
+        assert(textoPublicado() === antes, 'la prueba pisó los datos del visor');
+        const sitio = path.join(TMP, 'entrega', 'gis-publico');
+        const archivos = fs.readdirSync(sitio, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.join(f.parentPath || f.path, f.name));
+        for (const f of archivos) {
+            assert(/\.(html|css|js|json|png|woff2)$|LICENSE$/.test(f), `archivo de más: ${f}`);
+            if (/\.(html|css|js|json)$/.test(f)) assert(!/TRAMPA|DB_PASSWORD|\b13-\d{3,}/.test(fs.readFileSync(f, 'utf8')), `dato interno en ${f}`);
+        }
+        // Un servidor cualquiera que solo entrega archivos, con la página en una subcarpeta.
+        const s = http.createServer((q, resp) => {
+            const f = path.join(sitio, decodeURIComponent(q.url.replace(/^\/turismo\/mapa\//, '')) || 'index.html');
+            if (!q.url.startsWith('/turismo/mapa/') || !fs.existsSync(f)) { resp.writeHead(404).end(); return; }
+            resp.end(fs.readFileSync(f));
+        }).listen(0, '127.0.0.1');
+        try {
+            await new Promise((ok) => s.once('listening', ok));
+            const raiz = `http://127.0.0.1:${s.address().port}/turismo/mapa/`;
+            const html = await (await fetch(raiz)).text();
+            const enlaces = [...html.matchAll(/(?:src|href)="([^"#]+)"/g)].map((m) => m[1]).filter((u) => !/^(https?|data|mailto):/.test(u));
+            assert(enlaces.length > 3);
+            for (const u of [...enlaces, 'zonas.json', 'datos/parcelas.json', 'datos/edificado.json', 'datos/fondo.json']) {
+                assert.strictEqual((await fetch(new URL(u, raiz))).status, 200, u);
+            }
+        } finally { s.close(); }
+        assert.strictEqual(armar().status, 1, 'sin base no tiene que armar nada');
+        assert(!fs.existsSync(sitio), 'quedó un paquete a medias');
     }
 };
 

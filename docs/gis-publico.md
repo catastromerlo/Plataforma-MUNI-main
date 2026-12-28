@@ -39,14 +39,31 @@ Es un programa aparte del visor: no lee el `.env`, no tiene la contraseña de la
 base ni puede consultarla. El puerto se cambia con la variable
 `PUERTO_PUBLICO`.
 
-## Antes de abrirlo a internet
+## Entregarlo para la web de Merlo
 
-- Tener el dominio con HTTPS. Sin eso, el botón "dónde estoy" no funciona: los
-  navegadores no dan la ubicación en sitios sin candado.
-- Apuntar el túnel **solo al puerto 8010**. Nunca al 8002, que es el visor
-  interno.
+La página que se sube **no usa base de datos**. La computadora de la Muni lee la
+base una vez, saca solo los datos públicos y los deja escritos en archivos. Lo
+que sale es esa copia: no tiene contraseña, ni conexión, ni camino de vuelta.
+
+1. En la computadora de la Muni, con el visor configurado, doble clic en
+   `ARMAR-GIS-PUBLICO.bat`.
+2. Queda `entrega/gis-publico.zip`. Adentro va un `LEEME.txt` con los pasos para
+   quien administra el sitio.
+3. Se sube la carpeta entera por FTP o por el administrador de archivos del
+   hosting. Anda en cualquier subcarpeta. En WordPress no va en la biblioteca de
+   medios: se sube al lado y se enlaza desde el menú.
+
+Para actualizarla se repite lo mismo y se reemplaza la carpeta. El paquete no se
+actualiza solo: eso lo hace nada más el puerto 8010 de la red interna.
+
+Si la base no responde, trae pocos datos o aparece un padrón en los archivos, no
+se arma nada. Con `ARMAR-GIS-PUBLICO.bat --prueba` sale con datos inventados y un
+aviso en pantalla: sirve para probar la subida, no para publicar.
+
+Antes de entregar la versión final:
+
 - Que Catastro revise las fichas de las zonas.
-- Dejarlo como servicio de Windows. Hoy se abre a mano.
+- Que el sitio tenga HTTPS. Sin eso, el botón "dónde estoy" no funciona.
 
 ## Fichas de las zonas
 

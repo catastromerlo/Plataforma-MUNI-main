@@ -55,6 +55,7 @@ informes/
 # Los arma el visor con el mapa y la base. Son propios de cada instalación.
 web-publica/datos/
 web-publica/.estado.json
+entrega/
 
 # --- Carpeta de material sin clasificar -------------------------------------
 # Archivos apartados a la espera de una decision (ver _revisar/LEEME.md).

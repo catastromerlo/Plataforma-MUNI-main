@@ -68,18 +68,6 @@ La zona de cada parcela es la que figura en Renta. Si el nombre no coincide con
 ninguna ficha, no se publica y queda anotado en el registro del visor. Los
 nombres equivalentes se agregan en `alias`.
 
-## Espacios verdes
-
-Están en `web-publica/espacios-verdes.json`. La lista inicial sale de
-OpenStreetMap, porque el plano de Catastro no los distingue de los lotes. Cuando
-en ese lugar el plano tiene un lote de tamaño parecido, se dibuja con ese
-contorno, y se corrige solo si el plano cambia.
-
-Con `"publicar": false` no salen en el sitio. Así están los que falta confirmar:
-no se puede mostrar como plaza pública un terreno que quizás es privado.
-
-Los datos de OpenStreetMap obligan a citar la fuente. Ya figura en el mapa.
-
 ## Verificar
 
 ```

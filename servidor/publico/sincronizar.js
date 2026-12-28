@@ -12,7 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { generar, FUENTES, ORIGEN, DESTINO, RUTA_ZONAS, RUTA_VERDES, clave } = require('./generar');
+const { generar, FUENTES, ORIGEN, DESTINO, RUTA_ZONAS, clave } = require('./generar');
 
 const UN_MINUTO = 60 * 1000;
 const UN_DIA = 24 * 60 * UN_MINUTO;
@@ -73,7 +73,7 @@ function inventarRenta(atributos) {
 }
 
 function huella() {
-    const rutas = Object.values(FUENTES).map((n) => path.join(ORIGEN, n)).concat(RUTA_ZONAS, RUTA_VERDES, path.join(__dirname, 'generar.js'));
+    const rutas = Object.values(FUENTES).map((n) => path.join(ORIGEN, n)).concat(RUTA_ZONAS, path.join(__dirname, 'generar.js'));
     return rutas.map((r) => { const s = fs.statSync(r); return `${s.size}-${Math.floor(s.mtimeMs)}`; }).join('|');
 }
 

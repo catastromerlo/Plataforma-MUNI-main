@@ -1,7 +1,7 @@
 /* global L */
 import { cargarParcelas, cargarEdificado, cargarFondo, sinAcentos } from './datos.js';
 import { capaPlano } from './plano.js';
-import { esc, CERRAR, direccion, partes, titulo, fichaParcela, fichaZona, fichaVerde, listaDeVerdes, listaDeZonas } from './fichas.js';
+import { esc, CERRAR, direccion, partes, titulo, fichaParcela, fichaZona, listaDeZonas } from './fichas.js';
 import { crearMedidor } from './medir.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,18 +12,17 @@ const mapa = L.map('mapa', { zoomControl: false, minZoom: 12, maxZoom: 20, attri
 L.control.attribution({ position: 'topright', prefix: false }).addTo(mapa);
 if (!L.Browser.mobile) L.control.zoom({ position: 'topright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa);
 mapa.createPane('plano').style.zIndex = 350;
-mapa.createPane('reservas').style.zIndex = 340;
 
 // ---------------------------------------------------------------- mapas base
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
-const fondo = (servicio, zoomPropio) => L.tileLayer(`${ESRI}/${servicio}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 20, maxNativeZoom: zoomPropio, attribution: '© Esri, espacios verdes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+const fondo = (servicio, zoomPropio) => L.tileLayer(`${ESRI}/${servicio}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 20, maxNativeZoom: zoomPropio, attribution: '© Esri' });
 const calles = fondo('World_Street_Map', 18).addTo(mapa);
 const satelite = fondo('World_Imagery', 18);
 
 // -------------------------------------------------------------------- estado
 let datos = null, zonas = new Map(), elegida = null, contorno = null, tocada = -1;
 const capas = {};
-const visibles = { verdes: true, edificado: true, barrios: true, arroyos: true };
+const visibles = { edificado: true, barrios: true, arroyos: true };
 const medidor = crearMedidor(mapa, contenido);
 
 // ---------------------------------------------------------------------- hoja
@@ -97,10 +96,10 @@ function elegir(p) {
     if (elegida === p) return;
     elegida = p;
     if (contorno) contorno.remove();
-    contorno = p && L.polygon(p.anillos || p.contorno, { color: '#0b5d43', weight: 4, fillColor: p.anillos ? '#f0a92e' : '#5dbb4e', fillOpacity: p.tipo === 'reserva' ? .15 : .45, interactive: false }).addTo(mapa);
+    contorno = p && L.polygon(p.anillos, { color: '#0b5d43', weight: 4, fillColor: '#f0a92e', fillOpacity: .45, interactive: false }).addTo(mapa);
 }
 function encuadrar() {
-    const caja = L.polygon(elegida.anillos || elegida.contorno).getBounds();
+    const caja = L.polygon(elegida.anillos).getBounds();
     const celular = esCelular();
     mapa.fitBounds(caja.pad(.6), {
         maxZoom: Math.max(18, Math.min(mapa.getZoom(), 19)), animate: false,
@@ -122,7 +121,6 @@ function inicio() {
     mostrar(`<h1>Tocá una parcela</h1>
         <p class="suave">Vas a ver su tamaño, su dirección y qué se puede construir en la zona.</p>
         <button type="button" class="boton entero" data-ir="zonas">Ver las zonas de la Villa</button>
-        <button type="button" class="boton entero hoja-verde" data-ir="verdes">Ver los espacios verdes</button>
         <p class="suave" style="font-size:13px;margin-top:12px">Datos actualizados el ${fecha}</p>`);
 }
 
@@ -137,23 +135,13 @@ function pantalla() {
         const z = zonas.get(valor);
         return mostrar(z ? fichaZona(z, datos.normativa, { volver: 'zonas', textoVolver: 'Todas las zonas' }) : listaDeZonas(datos.normativa));
     }
-    if (que === 'verdes') { elegir(null); return mostrar(listaDeVerdes(datos.espacios)); }
-    if (que === 'verde') {
-        const v = datos.espacios.find((e) => e.id === valor);
-        if (!v) return inicio();
-        const nuevo = v !== elegida;
-        elegir(v);
-        mostrar(fichaVerde(v));
-        if (nuevo) encuadrar();
-        return undefined;
-    }
     if ((que === 'parcela' || que === 'lugar') && valor) {
         const p = buscarParcela(que, valor);
         if (!p) { avisar('No encontramos esa parcela en el plano actual.'); return inicio(); }
         const nueva = p !== elegida;
         elegir(p);
         const z = sub === 'zona' && zonas.get(codigo);
-        mostrar(z ? fichaZona(z, datos.normativa, { parcela: p, volver: rutaDe(p), textoVolver: 'Volver a la parcela' }) : fichaParcela(p, zonas, rutaDe(p), verdeDe(p)));
+        mostrar(z ? fichaZona(z, datos.normativa, { parcela: p, volver: rutaDe(p), textoVolver: 'Volver a la parcela' }) : fichaParcela(p, zonas, rutaDe(p)));
         if (nueva) encuadrar();
         return undefined;
     }
@@ -162,19 +150,9 @@ function pantalla() {
 window.addEventListener('hashchange', pantalla);
 window.addEventListener('popstate', () => { if (!location.hash) pantalla(); });
 
-function verdeDe(p) {
-    const punto = { lat: p.centro[0], lng: p.centro[1] };
-    let cercano = null, distancia = Infinity;
-    for (const v of datos.plazas) {
-        const d = Math.min(...v.contorno.map((c) => mapa.distance(p.centro, c)));
-        if (d < distancia) { cercano = v; distancia = d; }
-    }
-    return { reserva: datos.reservas[datos.dibujoReserva.enPunto(punto)], cercano: distancia < 5000 ? cercano : null, distancia };
-}
-
 async function compartir() {
     const enlace = location.href;
-    if (navigator.share) { try { await navigator.share({ title: document.title, text: elegida.nombre || (elegida.anillos ? direccion(elegida) : 'Espacio verde'), url: enlace }); } catch { /* canceló */ } return; }
+    if (navigator.share) { try { await navigator.share({ title: document.title, text: direccion(elegida), url: enlace }); } catch { /* canceló */ } return; }
     try {
         await navigator.clipboard.writeText(enlace);
     } catch {
@@ -197,13 +175,9 @@ mapa.on('click', (e) => {
     cerrarResultados();
     if (medidor.activo()) return medidor.tocar(e.latlng);
     if (!datos) return undefined;
-    const plaza = visibles.verdes && datos.plazas[datos.dibujoVerde.enPunto(e.latlng)];
-    if (plaza) return ir(`verde/${plaza.id}`);
     if (mapa.getZoom() < 15) return mapa.setView(e.latlng, 17);
     tocada = datos.dibujo.enPunto(e.latlng);
-    if (tocada >= 0) return ir(rutaDe(datos.parcelas[tocada]));
-    const reserva = visibles.verdes && datos.reservas[datos.dibujoReserva.enPunto(e.latlng)];
-    return ir(reserva ? `verde/${reserva.id}` : '');
+    return tocada >= 0 ? ir(rutaDe(datos.parcelas[tocada])) : ir('');
 });
 
 // ------------------------------------------------------------------ buscador
@@ -234,22 +208,18 @@ function buscar(texto) {
 function sugerir() {
     if (!datos || campo.value.trim().length < 3) return cerrarResultados();
     const lista = buscar(campo.value);
-    const palabras = sinAcentos(campo.value).split(/\s+/).filter(Boolean);
-    const verdes = datos.espacios.filter((v) => palabras.every((w) => ` ${sinAcentos(v.nombre)}`.includes(` ${w}`))).slice(0, 4);
-    resultados.innerHTML = verdes.map((v) => `<li><button type="button" data-verde="${esc(v.id)}">${esc(v.nombre)}<small>Espacio verde${v.barrio ? ` · ${esc(v.barrio)}` : ''}</small></button></li>`).join('') + lista.map((p) => {
+    resultados.innerHTML = lista.map((p) => {
         const { manzana, parcela } = partes(p.nomenclatura);
         return `<li><button type="button" data-indice="${p.indice}">${esc(direccion(p) || p.nomenclatura)}<small>${esc([titulo(p.barrio), manzana && `Manzana ${manzana}, parcela ${parcela}`].filter(Boolean).join(' · '))}</small></button></li>`;
-    }).join('');
-    if (!resultados.innerHTML) resultados.innerHTML = '<li><p>No encontramos esa dirección. Probá solo con el nombre de la calle.</p></li>';
+    }).join('') || '<li><p>No encontramos esa dirección. Probá solo con el nombre de la calle.</p></li>';
     resultados.hidden = false;
     return undefined;
 }
 function abrirResultado(b) {
+    tocada = Number(b.dataset.indice);
     cerrarResultados();
     campo.blur();
-    if (b.dataset.verde) return ir(`verde/${b.dataset.verde}`);
-    tocada = Number(b.dataset.indice);
-    return ir(rutaDe(datos.parcelas[tocada]));
+    ir(rutaDe(datos.parcelas[tocada]));
 }
 let espera;
 campo.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(sugerir, 150); });
@@ -262,7 +232,7 @@ $('busca').addEventListener('submit', (e) => {
     const lista = resultados.querySelectorAll('button');
     if (lista.length === 1) abrirResultado(lista[0]); else if (lista.length) lista[0].focus();
 });
-resultados.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) abrirResultado(b); });
+resultados.addEventListener('click', (e) => { const b = e.target.closest('[data-indice]'); if (b) abrirResultado(b); });
 
 // -------------------------------------------------------------- herramientas
 $('b-medir').addEventListener('click', () => {
@@ -284,7 +254,7 @@ function panelCapas() {
             <button type="button" class="boton" data-base="calles" aria-pressed="${!conSatelite}">Calles</button>
             <button type="button" class="boton" data-base="satelite" aria-pressed="${conSatelite}">Satélite</button>
         </div>
-        ${opcion('verdes', 'Espacios verdes')}${opcion('edificado', 'Construcciones')}${opcion('barrios', 'Nombres de barrios')}${opcion('arroyos', 'Arroyos')}`);
+        ${opcion('edificado', 'Construcciones')}${opcion('barrios', 'Nombres de barrios')}${opcion('arroyos', 'Arroyos')}`);
 }
 $('b-capas').addEventListener('click', panelCapas);
 contenido.addEventListener('click', (e) => {
@@ -303,7 +273,6 @@ contenido.addEventListener('change', (e) => {
 
 // Los nombres de barrio se ven de lejos; de cerca taparían los lotes.
 function actualizarCapas() {
-    mapa.getContainer().classList.toggle('lejos', mapa.getZoom() < 16);
     for (const [id, capa] of Object.entries(capas)) {
         const z = mapa.getZoom();
         const va = visibles[id] && (id !== 'barrios' || (z >= 14 && z <= 16));
@@ -352,12 +321,6 @@ async function arrancar() {
     const planoSatelite = capaPlano(datos.dibujo, { borde: '#fff', orden: 2 });
     satelite.on('add', () => { planoCalles.remove(); planoSatelite.addTo(mapa); });
     satelite.on('remove', () => { planoSatelite.remove(); planoCalles.addTo(mapa); });
-    capas.verdes = L.layerGroup([
-        ...datos.reservas.map((v) => L.polygon(v.contorno, { pane: 'reservas', stroke: false, fillColor: '#6fbf5a', fillOpacity: .28, interactive: false })),
-        ...datos.plazas.map((v) => L.polygon(v.contorno, { color: '#2f8a2b', weight: 2.5, fillColor: '#5dbb4e', fillOpacity: .75, interactive: false })),
-        ...datos.espacios.map((v) => L.marker(v.punto, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: 'arbol', html: `<span><i></i><b>${esc(v.nombre)}</b></span>` }) }))
-    ]);
-    actualizarCapas();
     pantalla();
 
     const [edificado, fondo] = await Promise.allSettled([cargarEdificado(), cargarFondo()]);

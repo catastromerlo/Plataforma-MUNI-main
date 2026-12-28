@@ -119,12 +119,19 @@ const pruebas = {
             ['RESIDENCIAL', null], ['R6', null], ['C11', null], ['', null]]) assert.strictEqual(t(dice), espera, `"${dice}"`);
         assert.strictEqual(new Set(zonas.map((z) => z.codigo)).size, zonas.length);
     },
+    'los espacios verdes salen solo si están confirmados y calzan con el plano': async () => {
+        const verdes = leer(path.join(PUBLICADO, 'verdes.json'));
+        const { espacios } = leer(path.join(TMP, 'web-publica/espacios-verdes.json'));
+        assert.deepStrictEqual(verdes.map((v) => v.id), espacios.filter((e) => e.publicar).map((e) => e.id));
+        for (const v of verdes) assert.deepStrictEqual(Object.keys(v).sort(), ['barrio', 'contorno', 'id', 'nombre', 'punto', 'superficie', 'tipo']);
+        assert.strictEqual(verdes.find((v) => v.id === 'parque-recreativo').superficie, 68023);   // el del lote, no el de OpenStreetMap
+    },
     'el servidor público no entrega nada del visor interno': async () => {
         const s = spawn(process.execPath, ['publico.js'], { cwd: path.join(TMP, 'servidor'), env: { ...process.env, PUERTO_PUBLICO: PUERTO, HOST_PUBLICO: '127.0.0.1' } });
         try {
             await new Promise((ok, mal) => { s.stdout.once('data', ok); s.once('exit', () => mal(new Error('no arrancó'))); });
             const estado = async (u) => (await fetch(`http://127.0.0.1:${PUERTO}${u}`)).status;
-            for (const u of ['/', '/zonas.json', '/datos/parcelas.json', '/js/app.js', '/vendor/leaflet/leaflet.js', '/img/escudo.png']) assert.strictEqual(await estado(u), 200, u);
+            for (const u of ['/', '/zonas.json', '/datos/parcelas.json', '/datos/verdes.json', '/js/app.js', '/vendor/leaflet/leaflet.js', '/img/escudo.png']) assert.strictEqual(await estado(u), 200, u);
             for (const u of ['/.estado.json', '/.env', '/..%2fservidor%2f.env', '/datos/Merlo2026Parcelas-V1.json', '/datos/MerloPuntosNomeclaParcelasV2.json',
                 '/vendor/..%2fdatos%2fMerloPuntosNomeclaParcelasV2.json', '/api/catastro', '/admin', '/login.html', '/js/herramientas.js']) assert.strictEqual(await estado(u), 404, u);
         } finally { s.kill(); }

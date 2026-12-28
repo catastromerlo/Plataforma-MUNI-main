@@ -21,6 +21,7 @@ const RAIZ = path.join(__dirname, '..', '..');
 const ORIGEN = path.join(RAIZ, 'web', 'datos');
 const DESTINO = path.join(RAIZ, 'web-publica', 'datos');
 const RUTA_ZONAS = path.join(RAIZ, 'web-publica', 'zonas.json');
+const RUTA_VERDES = path.join(RAIZ, 'web-publica', 'espacios-verdes.json');
 
 const FUENTES = {
     parcelas: 'Merlo2026Parcelas-V1.json',
@@ -205,6 +206,29 @@ function armarParcelas({ parcelas, puntos }, renta, zonas) {
     return { listas, p, cuenta, sinReconocer: [...sinReconocer].sort((a, b) => b[1] - a[1]) };
 }
 
+// Plazas, parques y reservas. Si en ese lugar el plano de Catastro tiene un lote
+// de un tamaño parecido se usa su contorno: así la plaza calza con las manzanas
+// y se corrige sola cuando cambia el plano.
+function armarVerdes({ espacios }, parcelas, barrios) {
+    const publicados = espacios.filter((e) => e.publicar);
+    const poligonos = parcelas.features.flatMap((f) => poligonosDe(f.geometry));
+    return publicados.map((e) => {
+        const punto = [e.punto[1], e.punto[0]];
+        const propia = areaDibujada([[e.contorno]]);
+        const lote = e.tipo === 'reserva' ? null : poligonos.find((p) => {
+            if (!adentro(punto, p[0])) return false;
+            const area = areaDibujada([p]);
+            return area > propia * 0.7 && area < propia * 1.45;
+        });
+        const barrio = barrios.features.find((f) => poligonosDe(f.geometry).some((a) => adentro(punto, a[0])));
+        return {
+            id: e.id, nombre: e.nombre, tipo: e.tipo, barrio: texto(barrio && barrio.properties.Nombre),
+            superficie: e.tipo === 'reserva' ? null : lote ? areaDibujada([lote]) : propia,
+            punto: e.punto, contorno: codificar(lote ? lote[0] : e.contorno, ESCALA.plano)
+        };
+    });
+}
+
 function escribir(nombre, contenido) {
     fs.mkdirSync(DESTINO, { recursive: true });
     const ruta = path.join(DESTINO, nombre);
@@ -220,8 +244,10 @@ function generar(renta) {
     if (!r.p.length) throw new Error('El plano no tiene parcelas. Se conservan los datos públicos anteriores.');
 
     escribir('edificado.json', leer('edificado').features.flatMap((f) => poligonosDe(f.geometry).map((a) => codificar(a[0], ESCALA.fondo))));
+    const barrios = leer('barrios');
+    escribir('verdes.json', armarVerdes(JSON.parse(fs.readFileSync(RUTA_VERDES, 'utf8')), leer('parcelas'), barrios));
     escribir('fondo.json', {
-        barrios: leer('barrios').features.flatMap((f) => poligonosDe(f.geometry).map((a) => [texto(f.properties.Nombre), codificar(a[0], ESCALA.fondo)])),
+        barrios: barrios.features.flatMap((f) => poligonosDe(f.geometry).map((a) => [texto(f.properties.Nombre), codificar(a[0], ESCALA.fondo)])),
         arroyos: (leer('arroyos').geometries || []).flatMap((g) => (g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [])
             .map((l) => codificar(l, ESCALA.fondo)))
     });
@@ -229,4 +255,4 @@ function generar(renta) {
     return r;
 }
 
-module.exports = { generar, armarParcelas, traductorDeZonas, FUENTES, ORIGEN, DESTINO, RUTA_ZONAS, clave, texto };
+module.exports = { generar, armarParcelas, traductorDeZonas, FUENTES, ORIGEN, DESTINO, RUTA_ZONAS, RUTA_VERDES, clave, texto };

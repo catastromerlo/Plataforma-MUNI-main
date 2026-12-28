@@ -78,7 +78,7 @@ async function pedir(ruta) {
 }
 
 export async function cargarParcelas() {
-    const [d, normativa] = await Promise.all([pedir('datos/parcelas.json'), pedir('zonas.json')]);
+    const [d, normativa, verdes] = await Promise.all([pedir('datos/parcelas.json'), pedir('zonas.json'), pedir('datos/verdes.json')]);
     const dibujo = new Dibujo();
     const parcelas = d.p.map(([nomenclatura, g, superficie, segunPlano, frente, calle, numero, barrio, zonas, estado, ubicacion, ph], indice) => {
         const anillos = g.map((a) => decodificar(a, 1e7));
@@ -89,7 +89,15 @@ export async function cargarParcelas() {
             estado, ubicacion, ph: Boolean(ph)
         };
     });
-    return { parcelas, dibujo, normativa, fecha: d.fecha, demo: d.demo };
+    // Las reservas van aparte: adentro puede haber lotes, y al tocar gana el lote.
+    const dibujoVerde = new Dibujo(), dibujoReserva = new Dibujo();
+    const espacios = verdes.map((v) => {
+        const contorno = decodificar(v.contorno, 1e7);
+        (v.tipo === 'reserva' ? dibujoReserva : dibujoVerde).agregar([contorno]);
+        return { ...v, contorno };
+    });
+    const plazas = espacios.filter((v) => v.tipo !== 'reserva'), reservas = espacios.filter((v) => v.tipo === 'reserva');
+    return { parcelas, dibujo, normativa, espacios, plazas, reservas, dibujoVerde, dibujoReserva, fecha: d.fecha, demo: d.demo };
 }
 
 export async function cargarEdificado() {

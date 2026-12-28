@@ -26,7 +26,33 @@ export function partes(nomenclatura) {
         ? { manzana: sinCeros(nomenclatura.slice(4, 10)), parcela: sinCeros(nomenclatura.slice(10, 16)) } : {};
 }
 
-export function fichaParcela(p, zonas, ruta) {
+const cuadras = (m) => (m < 1000 ? `${numero(Math.round(m / 10) * 10, 0)} m` : `${numero(m / 1000, 1)} km`);
+const ARBOL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a5 5 0 0 1 4.5 7.3A4 4 0 0 1 14 17h-4a4 4 0 0 1-2.5-6.7A5 5 0 0 1 12 3z"/><path d="M12 17v4"/></svg>';
+
+export function fichaVerde(v) {
+    const [lat, lng] = v.punto;
+    return `
+        <div class="cabeza"><div><h1>${esc(v.nombre || 'Espacio verde')}</h1><p class="suave">${esc([{ plaza: 'Plaza', parque: 'Parque', reserva: 'Reserva natural' }[v.tipo], v.barrio && `Barrio ${v.barrio}`].filter(Boolean).join(' · '))}</p></div>${CERRAR}</div>
+        ${v.superficie ? `<div class="numeros verdes"><div><b>${metros2(v.superficie)}</b><span>Superficie aproximada</span></div></div>` : ''}
+        <div class="acciones">
+            <a class="boton" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}">Cómo llegar</a>
+            <button type="button" class="boton" data-hacer="compartir">Compartir</button>
+        </div>
+        <button type="button" class="boton entero" data-ir="verdes">Ver todos los espacios verdes</button>`;
+}
+
+export function listaDeVerdes(espacios) {
+    const grupos = [['Plazas', 'plaza'], ['Parques y paseos', 'parque'], ['Reservas naturales', 'reserva']];
+    return `
+        <div class="cabeza"><h1>Espacios verdes</h1>${CERRAR}</div>
+        ${grupos.map(([titular, tipo]) => {
+            const lista = espacios.filter((v) => v.tipo === tipo);
+            return lista.length ? `<h2>${titular}</h2><ul class="lista-zonas">${lista.map((v) =>
+                `<li><button type="button" data-ir="verde/${esc(v.id)}">${esc(v.nombre || 'Espacio verde')}<small>${esc([v.barrio, v.superficie && metros2(v.superficie)].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul>` : '';
+        }).join('')}`;
+}
+
+export function fichaParcela(p, zonas, ruta, { reserva, cercano, distancia } = {}) {
     const { manzana, parcela } = partes(p.nomenclatura);
     const dir = direccion(p);
     const encabezado = dir || (parcela ? `Manzana ${manzana}, parcela ${parcela}` : 'Parcela sin identificar');
@@ -39,6 +65,8 @@ export function fichaParcela(p, zonas, ruta) {
         </div>
         ${p.zonas.map((c) => `<button type="button" class="zona" data-ir="${esc(ruta)}/zona/${encodeURIComponent(c)}"><span><b>${esc(zonas.get(c).nombre)}</b>Qué se puede construir acá</span>${FLECHA}</button>`).join('')
             || '<p class="sin-zona">La zona de esta parcela no está cargada. Consultala en Catastro.</p>'}
+        ${reserva ? `<button type="button" class="verde" data-ir="verde/${esc(reserva.id)}">${ARBOL}<span>Está dentro de<b>${esc(reserva.nombre)}</b></span></button>` : ''}
+        ${cercano ? `<button type="button" class="verde" data-ir="verde/${esc(cercano.id)}">${ARBOL}<span>Espacio verde más cercano, a ${cuadras(distancia)} en línea recta<b>${esc(cercano.nombre || 'Espacio verde')}</b></span></button>` : ''}
         <dl>
             ${fila('Estado', { B: 'Baldío', E: 'Construido' }[p.estado] || 'Sin dato')}
             ${fila('Ubicación en la manzana', { E: 'Esquina', M: 'Medial (entre otros lotes)' }[p.ubicacion] || 'Sin dato')}

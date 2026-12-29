@@ -443,7 +443,7 @@
       "nombre": "Central Comercial Cerro de Oro, polígonos 1 y 3",
       "grupo": "Centrales",
       "resumen": "Centro de Cerro de Oro, con comercio, servicios y actividades públicas en un entorno de baja densidad.",
-      "alias": [],
+      "alias": ["CENTRAL POLIGONO 1","CENTRAL POLIGONO 3"],
       "usos": {
         "principales": "Comercio minorista, cultura, administración pública, gastronomía, educación y salud",
         "tambien": "Hotelería y vivienda"
@@ -473,7 +473,7 @@
       "nombre": "Central Comercial Cerro de Oro, polígono 2",
       "grupo": "Centrales",
       "resumen": "Centro comercial de Cerro de Oro. La norma le fija las mismas condiciones que a la zona C8.",
-      "alias": [],
+      "alias": ["CENTRAL POLIGONO 2"],
       "usos": {
         "principales": "Comercio minorista de todo tipo",
         "tambien": "Hotelería, vivienda, administración pública, cultura, educación, salud, talleres y servicios",
@@ -885,7 +885,7 @@
       "nombre": "Turística T1",
       "grupo": "Turísticas",
       "resumen": "Franja de vivienda y hoteles a lo largo de la Avenida Dos Venados y su continuación.",
-      "alias": [],
+      "alias": ["TURISTICO 1"],
       "usos": {
         "principales": "Vivienda y hotelería",
         "tambien": "Complejos turísticos y gastronomía"
@@ -916,7 +916,7 @@
       "nombre": "Turística T2",
       "grupo": "Turísticas",
       "resumen": "Zona de sierra con lotes muy grandes, donde casi todo el terreno queda verde.",
-      "alias": [],
+      "alias": ["TURISTICO 2"],
       "usos": {
         "principales": "Vivienda",
         "tambien": "Complejos turísticos y hotelería",
@@ -948,7 +948,7 @@
       "nombre": "Turística T3",
       "grupo": "Turísticas",
       "resumen": "Zona de sierra de máxima preservación entre las que admiten vivienda.",
-      "alias": [],
+      "alias": ["TURISTICO 3"],
       "usos": {
         "principales": "Vivienda"
       },
@@ -977,7 +977,7 @@
       "nombre": "Turística T4",
       "grupo": "Turísticas",
       "resumen": "Reserva Natural Protegida de la Sierra de los Comechingones. Es para recorrerla, no para edificar.",
-      "alias": ["RESERVA NATURAL"],
+      "alias": ["RESERVA NATURAL","TURISTICO 4"],
       "usos": {
         "principales": "Paseo serrano y senderos peatonales"
       },
@@ -992,7 +992,7 @@
       "nombre": "Esparcimiento",
       "grupo": "Otras zonas",
       "resumen": "Zona de recreación sobre la Ruta Provincial 1: salones, deportes y parques.",
-      "alias": ["E1","ESPARCIMIENTO E","ESPARCIMIENTO E1"],
+      "alias": ["E1","ESPARCIMIENTO E","ESPARCIMIENTO E1","ESPARCIMIENTO 1"],
       "usos": {
         "principales": "Esparcimiento: salones, boliches, deportes y parques de diversiones",
         "tambien": "Gastronomía, servicios turísticos, vivienda y hotelería"

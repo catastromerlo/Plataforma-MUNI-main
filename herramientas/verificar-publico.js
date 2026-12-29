@@ -118,6 +118,9 @@ const pruebas = {
         const t = traductorDeZonas(zonas);
         for (const [dice, espera] of [['RESIDENCIAL R1', 'R1'], ['R 2', 'R2'], ['Zona Residencial R3-A', 'R3'], ['COMERCIAL C10', 'C10'],
             ['ZONA CENTRAL', 'CENTRAL'], ['Casco Histórico', 'CASCO'], ['r7b', 'R7B'], ['TURÍSTICA T2', 'T2'],
+            // Nombres reales de Renta, leídos el 29/12/2026.
+            ['CASCO HISTORICO', 'CASCO'], ['TURISTICO 1', 'T1'], ['TURISTICO 4', 'T4'], ['ESPARCIMIENTO 1', 'E'], ['CENTRAL POLIGONO 2', 'CENTRAL CO 2'],
+            ['CENTRAL POLIGONO 3', 'CENTRAL CO 1-3'], ['R1A', null], ['R T1', null], ['INDUSTRIAL AII', null], ['SIN DEFINIR', null],
             ['RESIDENCIAL', null], ['R6', null], ['C11', null], ['', null]]) assert.strictEqual(t(dice), espera, `"${dice}"`);
         assert.strictEqual(new Set(zonas.map((z) => z.codigo)).size, zonas.length);
     },

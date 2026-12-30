@@ -90,6 +90,18 @@ node herramientas\usuarios.js listar
 
 `alta` crea uno, `clave` le da una contraseña nueva si la olvidó.
 
+### El panel de administración
+
+Sirve para cargar un plano nuevo desde el navegador. Se abre tocando el nombre de
+usuario en el visor. Necesita dos cosas:
+
+1. **Permiso.** El primer usuario ya lo tiene. Para darle permiso a otro:
+   `node herramientas\usuarios.js panel nombre.apellido si`
+2. **La base del plano**, que es PostgreSQL con PostGIS y va en esta misma
+   computadora. Se instala una sola vez, siguiendo
+   **[base-del-plano.md](base-del-plano.md)**. Sin ella el panel abre, pero no
+   puede cargar planos. El resto del visor funciona igual.
+
 ### Si dice que falta Node.js
 
 El instalador pregunta si se desea instalar Node.js LTS desde el sitio oficial

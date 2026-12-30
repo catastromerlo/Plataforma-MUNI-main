@@ -1,6 +1,6 @@
 # =============================================================================
 #  VISOR CATASTRAL - VILLA DE MERLO
-#  Actualizador: baja la ultima version y la aplica sobre esta instalacion
+#  Actualizador: aplica el ZIP de una version sobre esta instalacion
 # -----------------------------------------------------------------------------
 #  POR QUE EXISTE
 #    Actualizar bajando el ZIP y descomprimiendo a mano falla de maneras que no
@@ -9,25 +9,32 @@
 #    archivos de dos versiones. El visor abre igual y parece actualizado, pero
 #    se comporta como antes.
 #
-#    Este script baja la version publicada, reemplaza los archivos del programa
-#    y CONSERVA lo que es de esta computadora: la configuracion de la base
-#    (.env) y los componentes ya instalados (node_modules).
+#    Este script toma el ZIP descargado de GitHub, reemplaza los archivos del
+#    programa y CONSERVA lo que es de esta computadora: la configuracion de la
+#    base (.env), los usuarios y los componentes instalados (node_modules).
+#
+#    El repositorio es privado: el ZIP lo descarga una persona con acceso. Asi
+#    no queda ninguna clave de GitHub guardada en esta computadora.
+#
+#    Antes de tocar nada guarda la version actual en "respaldos", con el mismo
+#    formato. Volver atras es aplicar ese ZIP.
 #
 #  CODIGOS DE SALIDA
 #    0 = actualizado
 #    1 = fallo (el motivo queda escrito en pantalla)
 # =============================================================================
 
+param([string]$Zip = "")
+
 $ErrorActionPreference = "Stop"
 
 $carpeta = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $raiz    = Split-Path -Parent $carpeta
-$origen  = "https://github.com/catastromerlo/Plataforma-MUNI-main/archive/refs/heads/main.zip"
 
 # -----------------------------------------------------------------------------
-# SERVICIO DE WINDOWS (si esta instalado con INSTALAR.bat)
+# SERVICIOS DE WINDOWS (si estan instalados con INSTALAR.bat)
 # -----------------------------------------------------------------------------
-#   Se detecta aca, antes de descargar nada, para saber si mas abajo hay que
+#   Se detecta aca, antes de tocar nada, para saber si mas abajo hay que
 #   pararlo antes de tocar archivos y volver a levantarlo despues.
 #
 #   Sin esto, la actualizacion reemplaza server.js en disco pero el proceso
@@ -35,27 +42,26 @@ $origen  = "https://github.com/catastromerlo/Plataforma-MUNI-main/archive/refs/h
 #   alguien reinicie el servicio a mano: el deploy "termina bien" pero el
 #   cambio real nunca se aplica, y nadie lo nota a simple vista.
 #
-#   Si esta computadora sigue con INICIAR.bat (sin servicio), $servicioInstalado
-#   queda en $false y todo lo demas se salta solo, sin tocar nada.
+#   Si esta computadora sigue con INICIAR.bat (sin servicio), la lista queda
+#   vacia y todo lo demas se salta solo, sin tocar nada.
 # -----------------------------------------------------------------------------
-$NombreServicioVisor = "VisorCatastralMerlo"
 $arqVisor     = if ([Environment]::Is64BitOperatingSystem) { "win64" } else { "win32" }
 $nssmExeVisor = Join-Path $carpeta "nssm\$arqVisor\nssm.exe"
-$servicioInstalado = $false
-$servicioDetenido  = $false
+$servicios          = @()
+$serviciosDetenidos = @()
 
-if (Test-Path $nssmExeVisor) {
-    # nssm.exe devuelve un codigo de salida distinto de cero -y a veces
-    # tambien texto por su salida de error- cuando el servicio no existe.
-    # Con $ErrorActionPreference = "Stop" (como esta arriba en este archivo)
-    # eso cortaria el script como si fuera un error real, asi que la
-    # preferencia se acota SOLO a esta llamada puntual.
-    $prefAnterior = $ErrorActionPreference
+# nssm.exe devuelve un codigo distinto de cero, y a veces texto por su salida de
+# error, cuando el servicio no existe. Con "Stop" eso cortaria el script, asi que
+# la preferencia se acota a estas llamadas.
+function Usar-Nssm([string]$accion, [string]$servicio) {
     $ErrorActionPreference = "Continue"
     $PSNativeCommandUseErrorActionPreference = $false
-    & $nssmExeVisor status $NombreServicioVisor *> $null
-    $servicioInstalado = ($LASTEXITCODE -eq 0)
-    $ErrorActionPreference = $prefAnterior
+    & $nssmExeVisor $accion $servicio *> $null
+    return ($LASTEXITCODE -eq 0)
+}
+
+if (Test-Path $nssmExeVisor) {
+    $servicios = @(@("VisorCatastralMerlo", "GisPublicoMerlo") | Where-Object { Usar-Nssm "status" $_ })
 }
 
 Write-Host ""
@@ -71,38 +77,60 @@ Write-Host "  Version instalada: $versionAntes"
 Write-Host ""
 
 $temporal = Join-Path $env:TEMP ("visor-actualizacion-" + [Guid]::NewGuid().ToString("N").Substring(0,8))
-$zip      = Join-Path $temporal "programa.zip"
+
+# Donde empieza el programa adentro de un ZIP: GitHub lo mete en una carpeta.
+function Buscar-Programa([string]$donde) {
+    foreach ($d in @($donde) + @(Get-ChildItem -Path $donde -Directory | ForEach-Object { $_.FullName })) {
+        if ((Test-Path (Join-Path $d "servidor\server.js")) -and (Test-Path (Join-Path $d "VERSION.txt"))) { return $d }
+    }
+    return $null
+}
+
+# Los servicios solo se pueden parar y arrancar como administrador.
+if ($servicios.Count -gt 0) {
+    $yo = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+    if (-not $yo.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        Write-Host "  El visor corre como servicio de Windows." -ForegroundColor Yellow
+        Write-Host "  Cerrar esta ventana y abrir ACTUALIZAR.bat con clic derecho,"
+        Write-Host "  Ejecutar como administrador. No se cambio nada."
+        exit 1
+    }
+}
+
+if (-not $Zip) {
+    Write-Host "  Elegir el ZIP descargado de GitHub..."
+    Add-Type -AssemblyName System.Windows.Forms
+    $dialogo = New-Object System.Windows.Forms.OpenFileDialog
+    $dialogo.Title  = "Elegir el ZIP de la version nueva"
+    $dialogo.Filter = "Archivo ZIP|*.zip"
+    $descargas = Join-Path $env:USERPROFILE "Downloads"
+    if (Test-Path $descargas) { $dialogo.InitialDirectory = $descargas }
+    if ($dialogo.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
+        Write-Host "  No se eligio ningun archivo. No se cambio nada."
+        exit 1
+    }
+    $Zip = $dialogo.FileName
+}
+$tocado = $false
 
 try {
     New-Item -ItemType Directory -Path $temporal -Force | Out-Null
 
-    Write-Host "  [1/4] Descargando la ultima version..."
-    # TLS 1.2 explicito: Windows Server y equipos con configuracion antigua no
-    # lo negocian solo, y la descarga desde GitHub falla sin decir por que.
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -Uri $origen -OutFile $zip -UseBasicParsing
-    Write-Host "        Descargada."
-
-    Write-Host "  [2/4] Descomprimiendo..."
-    Expand-Archive -Path $zip -DestinationPath $temporal -Force
-    $descomprimida = Get-ChildItem -Path $temporal -Directory | Select-Object -First 1
-    if (-not $descomprimida) { throw "El archivo descargado no tiene el contenido esperado." }
-    Write-Host "        Listo."
-
-    Write-Host "  [3/4] Aplicando la actualizacion..."
-
-    if ($servicioInstalado) {
-        Write-Host "        Deteniendo el servicio antes de reemplazar archivos..."
-        $prefAnterior = $ErrorActionPreference
-        $ErrorActionPreference = "Continue"
-        & $nssmExeVisor stop $NombreServicioVisor | Out-Null
-        $ErrorActionPreference = $prefAnterior
-        $servicioDetenido = $true
+    Write-Host "  [1/4] Abriendo $(Split-Path -Leaf $Zip)..."
+    if (-not (Test-Path -LiteralPath $Zip)) { throw "No se encuentra el archivo: $Zip" }
+    Expand-Archive -LiteralPath $Zip -DestinationPath $temporal -Force
+    $origen = Buscar-Programa $temporal
+    if (-not $origen) { throw "Ese ZIP no es del visor: no tiene servidor\server.js y VERSION.txt." }
+    if (-not (Test-Path (Join-Path $origen "servidor\auth.js"))) {
+        Write-Host "        AVISO: esta version es anterior al login. Cualquiera que" -ForegroundColor Yellow
+        Write-Host "        abra el visor en la red va a entrar sin usuario." -ForegroundColor Yellow
     }
+    Write-Host "        Version $((Get-Content (Join-Path $origen 'VERSION.txt') -Raw).Trim())."
 
     # Se reemplaza SOLO lo que es el programa. Todo lo que pertenece a esta
     # computadora se deja como esta:
     #   servidor\.env           configuracion de la base
+    #   servidor\usuarios.json  quienes pueden entrar
     #   servidor\node_modules   componentes instalados
     #   web\datos               los GeoJSON, si fueran distintos a los publicados
     $aReemplazar = @(
@@ -119,12 +147,17 @@ try {
         "servidor\server.js",
         "servidor\auth.js",
         "servidor\plano",
+        "servidor\publico.js",
+        "servidor\publico",
+        "web-publica",
         "servidor\package.json",
         "servidor\package-lock.json",
         "servidor\.env.example",
         "herramientas",
         "docs",
         "INICIAR.bat",
+        "INICIAR-PUBLICO.bat",
+        "ARMAR-GIS-PUBLICO.bat",
         "INSTALAR.bat",
         "CONFIGURAR.bat",
         "ACTUALIZAR.bat",
@@ -135,13 +168,36 @@ try {
         "README.md"
     )
 
+    Write-Host "  [2/4] Guardando la version actual..."
+    $copia = Join-Path $temporal "copia"
+    foreach ($item in $aReemplazar) {
+        $desde = Join-Path $raiz $item
+        if (-not (Test-Path $desde)) { continue }
+        $hasta = Join-Path $copia $item
+        New-Item -ItemType Directory -Path (Split-Path -Parent $hasta) -Force | Out-Null
+        Copy-Item -Path $desde -Destination $hasta -Recurse -Force
+    }
+    $respaldos = Join-Path $raiz "respaldos"
+    New-Item -ItemType Directory -Path $respaldos -Force | Out-Null
+    $respaldo = Join-Path $respaldos ("visor-$versionAntes-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".zip")
+    Compress-Archive -Path (Join-Path $copia "*") -DestinationPath $respaldo
+    Write-Host "        $respaldo"
+
+    Write-Host "  [3/4] Aplicando la actualizacion..."
+    foreach ($nombre in $servicios) {
+        Write-Host "        Deteniendo $nombre..."
+        $serviciosDetenidos += $nombre
+        Usar-Nssm "stop" $nombre | Out-Null
+    }
+    $tocado = $true
+
     # Huella de las dependencias antes de copiar: si la version nueva trae
     # otras, hay que instalarlas despues (ver mas abajo).
     $rutaLock = Join-Path $raiz "servidor\package-lock.json"
     $lockAntes = if (Test-Path $rutaLock) { (Get-FileHash $rutaLock).Hash } else { "" }
 
     foreach ($item in $aReemplazar) {
-        $desde = Join-Path $descomprimida.FullName $item
+        $desde = Join-Path $origen $item
         $hasta = Join-Path $raiz $item
         if (-not (Test-Path $desde)) { continue }
 
@@ -153,6 +209,9 @@ try {
         if (Test-Path $desde -PathType Container) {
             # Copia el contenido de la carpeta, sin borrar lo que no viene en
             # la actualizacion (por ejemplo, node_modules dentro de servidor).
+            # La carpeta de destino tiene que existir: si no, Windows PowerShell
+            # toma ese nombre como un archivo y se corta con la segunda copia.
+            New-Item -ItemType Directory -Path $hasta -Force | Out-Null
             Copy-Item -Path (Join-Path $desde "*") -Destination $hasta -Recurse -Force
         } else {
             Copy-Item -Path $desde -Destination $hasta -Force
@@ -162,7 +221,7 @@ try {
     # Los GeoJSON solo se copian si esta computadora no los tiene. Si ya estan,
     # se dejan: pueden ser una carga mas nueva que la publicada.
     $datosLocales = Join-Path $raiz "web\datos"
-    $datosNuevos  = Join-Path $descomprimida.FullName "web\datos"
+    $datosNuevos  = Join-Path $origen "web\datos"
     if ((Test-Path $datosNuevos) -and (-not (Test-Path $datosLocales) -or
         ((Get-ChildItem $datosLocales -Filter *.json -EA SilentlyContinue).Count -eq 0))) {
         New-Item -ItemType Directory -Path $datosLocales -Force | Out-Null
@@ -195,6 +254,15 @@ try {
 
     Write-Host "        Aplicada."
 
+    # Sin ningun usuario cargado no puede entrar nadie: se crea ahora, antes de
+    # volver a arrancar. Una version anterior al login no trae esta herramienta.
+    if (Test-Path (Join-Path $raiz "servidor\auth.js")) {
+        $prefAnterior = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        & node (Join-Path $raiz "herramientas\usuarios.js") primero
+        $ErrorActionPreference = $prefAnterior
+    }
+
     Write-Host "  [4/4] Verificando..."
     $versionDespues = if (Test-Path $rutaVersion) { (Get-Content $rutaVersion -Raw).Trim() } else { "desconocida" }
 
@@ -206,11 +274,13 @@ try {
         Write-Host "   Antes:  $versionAntes"
         Write-Host "   Ahora:  $versionDespues"
     } else {
-        Write-Host "   YA ESTABA AL DIA (version $versionDespues)"
+        Write-Host "   APLICADA. El numero de version es el mismo: $versionDespues"
     }
     Write-Host ""
-    Write-Host "   La configuracion de la base NO se toco."
-    if ($servicioInstalado) {
+    Write-Host "   La configuracion de la base y los usuarios NO se tocaron."
+    Write-Host "   Para volver atras: abrir ACTUALIZAR.bat y elegir el archivo"
+    Write-Host "   $respaldo"
+    if ($servicios.Count -gt 0) {
         Write-Host "   El visor corre como servicio: se reinicia solo con la version nueva."
     } else {
         Write-Host "   Para usar el visor: doble clic en INICIAR.bat"
@@ -227,12 +297,13 @@ try {
     Write-Host ""
     Write-Host "   $($_.Exception.Message)"
     Write-Host ""
-    Write-Host "   La causa mas comun es que esta computadora no tenga salida a"
-    Write-Host "   internet. En ese caso hay que bajar el ZIP desde otra maquina:"
-    Write-Host "     https://github.com/catastromerlo/Plataforma-MUNI-main"
-    Write-Host "   y reemplazar los archivos a mano, SIN tocar servidor\.env"
-    Write-Host ""
-    Write-Host "   La instalacion actual quedo intacta."
+    if ($tocado) {
+        Write-Host "   Se corto a mitad de camino. Para dejar la version anterior,"
+        Write-Host "   abrir ACTUALIZAR.bat y elegir el archivo:"
+        Write-Host "   $respaldo"
+    } else {
+        Write-Host "   La instalacion actual quedo intacta."
+    }
     Write-Host ""
     exit 1
 
@@ -245,11 +316,8 @@ try {
     # arranca igual (con lo que haya quedado en disco) y el motivo del fallo
     # ya se avisa arriba, en pantalla y en servidor\logs\servicio-error.log
     # si hiciera falta revisarlo despues.
-    if ($servicioDetenido) {
-        Write-Host "  Reiniciando el servicio..."
-        $prefAnterior = $ErrorActionPreference
-        $ErrorActionPreference = "Continue"
-        & $nssmExeVisor start $NombreServicioVisor | Out-Null
-        $ErrorActionPreference = $prefAnterior
+    foreach ($nombre in $serviciosDetenidos) {
+        Write-Host "  Arrancando $nombre..."
+        Usar-Nssm "start" $nombre | Out-Null
     }
 }

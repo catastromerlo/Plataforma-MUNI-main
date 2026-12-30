@@ -28,6 +28,7 @@ if errorlevel 1 (
 )
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "herramientas\servicio-detener.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "herramientas\servicio-detener.ps1" -NombreServicio GisPublicoMerlo
 
 echo.
 pause

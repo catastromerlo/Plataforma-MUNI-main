@@ -32,5 +32,8 @@ if errorlevel 1 (
     exit /b 1
 )
 
+sc query "GisPublicoMerlo" >nul 2>nul
+if not errorlevel 1 powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Restart-Service -Name 'GisPublicoMerlo' -ErrorAction Stop; Write-Host 'Listo. GIS publico reiniciado.' -ForegroundColor Green } catch { Write-Host ('No se pudo reiniciar el GIS publico: ' + $_.Exception.Message) -ForegroundColor Red }"
+
 echo.
 pause

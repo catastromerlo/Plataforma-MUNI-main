@@ -3,7 +3,7 @@
 #  Instalacion limpia en una carpeta, de una sola vez
 # -----------------------------------------------------------------------------
 #  QUE HACE
-#    Descarga la ultima version, la instala en la carpeta indicada, instala los
+#    Toma el ZIP descargado de GitHub, lo instala en la carpeta indicada, instala los
 #    componentes, abre la ventana de configuracion de la base, deja el visor
 #    instalado como Servicio de Windows (si esta consola es de administrador;
 #    si no, queda para hacerlo despues) y crea un acceso directo en el
@@ -18,16 +18,19 @@
 #    donde equivocarse.
 #
 #  USO
-#    powershell -ExecutionPolicy Bypass -File instalacion-limpia.ps1
-#    powershell -ExecutionPolicy Bypass -File instalacion-limpia.ps1 -Destino "C:\OtraCarpeta"
+#    powershell -ExecutionPolicy Bypass -File instalacion-limpia.ps1 -Zip "C:\...\programa.zip"
+#    powershell -ExecutionPolicy Bypass -File instalacion-limpia.ps1 -Zip "C:\...\programa.zip" -Destino "C:\OtraCarpeta"
+#
+#    El repositorio es privado: el ZIP lo descarga una persona con acceso
+#    (Code, Download ZIP).
 # =============================================================================
 
 param(
+    [Parameter(Mandatory = $true)][string]$Zip,
     [string]$Destino = "C:\VisorCatastral"
 )
 
 $ErrorActionPreference = "Stop"
-$origen = "https://github.com/catastromerlo/Plataforma-MUNI-main/archive/refs/heads/main.zip"
 
 Write-Host ""
 Write-Host "  ============================================================"
@@ -64,22 +67,17 @@ if (Test-Path $envPrevio) {
 }
 
 # --- Descarga ----------------------------------------------------------------
-Write-Host "  [2/7] Descargando la ultima version..."
+Write-Host "  [2/7] Abriendo el ZIP..."
 $temporal = Join-Path $env:TEMP ("visor-" + [Guid]::NewGuid().ToString("N").Substring(0,8))
 New-Item -ItemType Directory -Path $temporal -Force | Out-Null
-$zip = Join-Path $temporal "programa.zip"
 
 try {
-    # TLS 1.2 explicito: en equipos con configuracion antigua la descarga desde
-    # GitHub falla sin explicar el motivo.
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -Uri $origen -OutFile $zip -UseBasicParsing
-    Write-Host "        Descargada."
+    if (-not (Test-Path -LiteralPath $Zip)) { throw "No se encuentra el archivo: $Zip" }
 
     Write-Host "  [3/7] Instalando los archivos..."
-    Expand-Archive -Path $zip -DestinationPath $temporal -Force
+    Expand-Archive -LiteralPath $Zip -DestinationPath $temporal -Force
     $contenido = Get-ChildItem -Path $temporal -Directory | Select-Object -First 1
-    if (-not $contenido) { throw "El archivo descargado no tiene el contenido esperado." }
+    if (-not $contenido -or -not (Test-Path (Join-Path $contenido.FullName "servidor\server.js"))) { throw "Ese ZIP no es del visor." }
 
     New-Item -ItemType Directory -Path $Destino -Force | Out-Null
     Copy-Item -Path (Join-Path $contenido.FullName "*") -Destination $Destino -Recurse -Force
@@ -123,6 +121,13 @@ if (Test-Path (Join-Path $Destino "servidor\.env")) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Destino "herramientas\configurar.ps1")
 }
 
+# --- Usuarios ------------------------------------------------------------------
+# Sin ningun usuario cargado no puede entrar nadie.
+$prefAnterior = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& node (Join-Path $Destino "herramientas\usuarios.js") primero
+$ErrorActionPreference = $prefAnterior
+
 # --- Servicio de Windows ------------------------------------------------------
 # Mejor esfuerzo: servicio-instalar.ps1 chequea por su cuenta si esta consola
 # es de administrador. Si no lo es, lo dice el solo y no instala nada; este
@@ -138,6 +143,7 @@ $prefAnterior = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Destino "herramientas\servicio-instalar.ps1")
 $servicioOk = ($LASTEXITCODE -eq 0)
+if ($servicioOk) { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Destino "herramientas\servicio-instalar.ps1") -Publico }
 $ErrorActionPreference = $prefAnterior
 if (-not $servicioOk) {
     Write-Host ""

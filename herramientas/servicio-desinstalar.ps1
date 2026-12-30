@@ -57,5 +57,5 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host ""
 Write-Host "Listo. El servicio se quito de esta computadora." -ForegroundColor Green
-Write-Host "El visor vuelve a necesitar INICIAR.bat (doble clic) para abrirse."
+Write-Host "Vuelve a necesitar su .bat (doble clic) para abrirse."
 Write-Host ""

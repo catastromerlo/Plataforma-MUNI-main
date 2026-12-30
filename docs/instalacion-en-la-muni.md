@@ -12,11 +12,12 @@ pero las fichas de las parcelas salen sin datos.
 
 ## 1. Descargar el programa
 
-Entrar a <https://github.com/catastromerlo/Plataforma-MUNI-main>
+El repositorio es privado. Hay que entrar a GitHub con una cuenta que tenga
+acceso y abrir <https://github.com/catastromerlo/Plataforma-MUNI-main>
 
 Botón verde **Code** → **Download ZIP**.
 
-Se baja un archivo de unos 60 MB.
+Se baja un archivo ZIP.
 
 ## 2. Descomprimir
 
@@ -43,8 +44,11 @@ Se abre una ventana negra que va contando los pasos. Va a:
 2. Descargar los componentes que el visor necesita
 3. Pedir los datos de conexión a la base
 4. Probar que la conexión funcione
-5. Dejar el visor instalado como servicio de Windows, arrancando solo con la
-   computadora, en `http://localhost:8002`
+5. Pedir el nombre del primer usuario (ver más abajo)
+6. Dejar instalados como servicios de Windows, arrancando solos con la
+   computadora:
+   - el visor, en `http://localhost:8002`
+   - el GIS público, en `http://localhost:8010`
 
 Cuando llegue el paso 3 se abre una ventana con cuatro campos:
 
@@ -67,6 +71,36 @@ falla si algo falla. Después, **Guardar**.
 
 Si no tenés esos datos, apretá Cancelar y pedíselos a quien administre el
 sistema de catastro. Se cargan una sola vez y quedan guardados.
+
+### El primer usuario
+
+Al visor se entra con usuario y contraseña. **Si no hay ninguno cargado no puede
+entrar nadie**, así que la instalación pide crear el primero, que es el de quien
+administra el visor. Muestra una contraseña temporal **una sola vez**: anotarla.
+Vence a las 72 horas y al entrar el visor pide cambiarla.
+
+Para los demás, abrir una consola en la carpeta del visor (escribir `cmd` en la
+barra de direcciones del Explorador y Enter):
+
+```
+node herramientas\usuarios.js alta nombre.apellido
+node herramientas\usuarios.js clave nombre.apellido
+node herramientas\usuarios.js listar
+```
+
+`alta` crea uno, `clave` le da una contraseña nueva si la olvidó.
+
+### El panel de administración
+
+Sirve para cargar un plano nuevo desde el navegador. Se abre tocando el nombre de
+usuario en el visor. Necesita dos cosas:
+
+1. **Permiso.** El primer usuario ya lo tiene. Para darle permiso a otro:
+   `node herramientas\usuarios.js panel nombre.apellido si`
+2. **La base del plano**, que es PostgreSQL con PostGIS y va en esta misma
+   computadora. Se instala una sola vez, siguiendo
+   **[base-del-plano.md](base-del-plano.md)**. Sin ella el panel abre, pero no
+   puede cargar planos. El resto del visor funciona igual.
 
 ### Si dice que falta Node.js
 
@@ -116,6 +150,49 @@ ventana que haya que mantener abierta.
 Para no tener que buscar la carpeta cada vez: clic derecho sobre `INICIAR.bat`
 → **Enviar a** → **Escritorio (crear acceso directo)**. Funciona igual corra
 el visor como servicio o en modo manual.
+
+## 5. El GIS público
+
+Es otra página, para los vecinos, sin titulares, deudas ni padrones. Queda en
+`http://localhost:8010`. Toma los datos del visor: la primera vez tarda un minuto
+en tenerlos.
+
+**Esa dirección es para verlo adentro de la Municipalidad.** Para publicarlo en
+la web se arma un paquete aparte con `ARMAR-GIS-PUBLICO.bat` y no hace falta
+abrir esta computadora a internet. Está explicado en `docs\gis-publico.md`.
+
+---
+
+## Si ya hay un visor funcionando
+
+Conviene probar la versión nueva al lado de la actual antes de reemplazarla:
+
+1. Descomprimirla en **otra carpeta**, por ejemplo `C:\VisorNuevo`. **No** correr
+   `INSTALAR.bat` ahí: cambiaría el servicio que se está usando.
+2. En esa carpeta, abrir una consola y preparar la prueba:
+   ```
+   cd servidor
+   npm install --omit=dev
+   cd ..
+   CONFIGURAR.bat
+   node herramientas\usuarios.js primero
+   ```
+3. Abrirla en otro puerto y solo para esa computadora:
+   ```
+   cd servidor
+   set PORT=8003
+   set HOST=127.0.0.1
+   node server.js
+   ```
+   Entrar a <http://localhost:8003>.
+4. Comparar unas 20 parcelas con el visor actual: titular, superficie, cuenta,
+   dirección y zona tienen que coincidir.
+5. Si está todo bien, fuera del horario de atención, cerrar esa ventana y correr
+   `INSTALAR.bat` como administrador en la carpeta nueva. El servicio pasa a usar
+   esa carpeta. **No borrar la carpeta anterior.**
+
+**Para volver al visor anterior**, correr `INSTALAR.bat` como administrador en la
+carpeta vieja. El servicio vuelve a usar esa.
 
 ---
 
@@ -214,21 +291,31 @@ archivos que están en la propia computadora.
 
 ## Actualizar a una versión nueva
 
-Doble clic en:
+1. Entrar a GitHub con una cuenta que tenga acceso y bajar el ZIP desde
+   <https://github.com/catastromerlo/Plataforma-MUNI-main> (**Code** →
+   **Download ZIP**). Se puede bajar en otra computadora y traerlo en un pendrive.
+2. Clic derecho en `ACTUALIZAR.bat` → **Ejecutar como administrador**.
+3. Elegir el ZIP. No hace falta descomprimirlo.
 
-```
-ACTUALIZAR.bat
-```
+**No toca la configuración de la base, los usuarios ni el mapa cargado.** Detiene
+los servicios mientras reemplaza los archivos y los vuelve a arrancar solo. Al
+final muestra qué versión había antes y cuál quedó.
 
-Baja la última versión y la aplica sola. **No toca la configuración de la base
-ni los componentes instalados**, así que al terminar el visor funciona sin
-volver a configurar nada.
+Si el GIS público todavía no está como servicio, después de actualizar correr una
+vez `INSTALAR.bat` como administrador.
 
-Si el visor está instalado como servicio, `ACTUALIZAR.bat` lo detiene antes de
-reemplazar los archivos y lo vuelve a arrancar solo al terminar, ya con la
-versión nueva funcionando. No hay que reiniciar nada a mano.
+**La primera vez, si la versión instalada es la 2026.10.29.1 o anterior:** el
+`ACTUALIZAR.bat` que ya está ahí no sabe aplicar un ZIP. Antes del paso 2, sacar
+del ZIP nuevo `ACTUALIZAR.bat` y `herramientas\actualizar.ps1`, y copiarlos sobre
+los de la instalación. Desde esa vez en adelante ya no hace falta.
 
-Al final muestra qué versión había antes y cuál quedó.
+### Volver a la versión anterior
+
+Antes de cambiar nada, `ACTUALIZAR.bat` guarda la versión que había en la carpeta
+`respaldos`. Para volver, abrirlo de nuevo como administrador y elegir ese ZIP.
+
+> **Ojo:** la 2026.10.29.1 y las anteriores no tienen login. Si se vuelve a una de
+> esas, cualquiera que abra el visor en la red entra sin usuario.
 
 Para reiniciar el servicio manualmente —por ejemplo, después de aplicar
 cambios locales—, hacer clic derecho en `SERVICIO-REINICIAR.bat` y elegir
@@ -243,17 +330,6 @@ coordenadas. También al arrancar, en la ventana negra.
 Esto importa: si algo que ya se corrigió sigue fallando, casi siempre es que la
 computadora está ejecutando una instalación vieja. Antes de buscar el problema
 en otro lado, mirá ese número.
-
-### Si la computadora no tiene internet
-
-`ACTUALIZAR.bat` necesita salida a internet para bajar la versión nueva. Si el
-equipo no la tiene, hay que hacerlo a mano desde otra máquina:
-
-1. Bajar el ZIP de <https://github.com/catastromerlo/Plataforma-MUNI-main>
-2. Descomprimirlo y copiar **encima** de la carpeta del visor, eligiendo
-   **Reemplazar los archivos** cuando Windows pregunte
-3. **No tocar `servidor\.env`**: ahí están los datos de conexión
-4. Comprobar que el número de versión abajo a la derecha del mapa haya cambiado
 
 ---
 

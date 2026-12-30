@@ -50,7 +50,7 @@ const DURACION_SESION_MS = HORAS_SESION * 60 * 60 * 1000;
 const MAX_FALLOS = 5;
 const VENTANA_FALLOS_MS = 15 * 60 * 1000;
 
-const LARGO_MINIMO_CLAVE = 10;
+const LARGO_MINIMO_CLAVE = 6;
 const HORAS_TEMPORAL = 72;
 
 // Sin letras ni números que se confundan al dictarlos o leerlos (0/O, 1/l/I).

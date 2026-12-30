@@ -25,7 +25,7 @@ está desactivada por defecto y se habilita desde el control de capas.
 
 **Dos doble clics, sin saber programar:**
 
-1. Descargar el ZIP con el botón verde **Code → Download ZIP**
+1. Con una cuenta que tenga acceso, descargar el ZIP con el botón verde **Code → Download ZIP**
 2. Descomprimirlo en una carpeta fija (por ejemplo `C:\VisorCatastral`)
 3. Doble clic en **`INSTALAR.bat`** — una sola vez
 4. Doble clic en **`INICIAR.bat`** — cada vez que se quiera usar
@@ -43,7 +43,7 @@ prueba la conexión y dice el motivo si algo falla.
 `CONFIGURAR.bat` vuelve a abrir esa ventana para corregir el servidor, el
 usuario o la contraseña sin reinstalar nada.
 
-`ACTUALIZAR.bat` baja la última versión y la aplica **conservando la
+`ACTUALIZAR.bat` aplica el ZIP de una versión nueva **conservando la
 configuración de la base y los componentes ya instalados**. Es la forma
 recomendada de actualizar: bajar el ZIP y descomprimir a mano falla de maneras
 que no se notan —se descomprime en otra carpeta, o Windows omite archivos al
@@ -84,7 +84,7 @@ Equivale a lo que hace `INSTALAR.bat`, para quien prefiera la consola:
 
 ### Regla obligatoria: separar la copia de pruebas de producción
 
-La instalación que descarga `ACTUALIZAR.bat` desde GitHub debe conservar el
+La versión que aplica `ACTUALIZAR.bat` debe conservar el
 puerto `8002` y el servicio `VisorCatastralMerlo`. La copia paralela
 `C:\Prueba-GIS\Plataforma-MUNI-main` es solo para pruebas: usa el puerto `8003`
 y el servicio `VisorCatastralMerloPrueba`.
@@ -153,6 +153,7 @@ node herramientas/usuarios.js alta juan.perez    # crea el usuario con una contr
 node herramientas/usuarios.js clave juan.perez   # blanquea: nueva temporal y corta su sesión
 node herramientas/usuarios.js baja juan.perez    # lo elimina y corta su sesión
 node herramientas/usuarios.js listar             # estado de cada uno
+node herramientas/usuarios.js primero            # si no hay ninguno, lo pide y lo crea
 ```
 
 `alta` y `clave` muestran **una sola vez** una contraseña temporal que vence a
@@ -167,8 +168,8 @@ intento fallido queda en `servidor/logs/accesos.log` con fecha, usuario e IP.
 Las sesiones duran `SESION_HORAS` (8 por defecto) y se pierden si se reinicia
 el servicio.
 
-**Al actualizar a esta versión, crear al menos un usuario antes de reiniciar
-el servicio**: sin usuarios nadie puede entrar.
+Sin usuarios nadie puede entrar. `INSTALAR.bat` y `ACTUALIZAR.bat` piden crear el
+primero si no hay ninguno; ese queda con permiso para el panel del plano.
 
 ---
 
@@ -254,6 +255,10 @@ explica qué hace.
 | Qué datos trae la ficha de una parcela      | `servidor/server.js` → `/api/catastro`             |
 | **Cargar un plano nuevo** con más parcelas  | `web/js/app.js` → const `PLANO`, y `docs/actualizar-el-plano.md` |
 | A qué base de datos se conecta              | `servidor/.env` (se edita con `CONFIGURAR.bat`)    |
+| El **GIS público** (lo que ven los vecinos)   | `web-publica/` y `docs/gis-publico.md`              |
+| Armar el GIS público para subirlo a la web   | `ARMAR-GIS-PUBLICO.bat` y `docs/gis-publico.md`     |
+| Qué datos salen en el GIS público            | `servidor/publico/generar.js` → `armarParcelas()`   |
+| Las fichas de las zonas                      | `web-publica/zonas.json`                            |
 | A qué servidor le pide los datos el frente  | `web/js/config.js`                                 |
 
 **Regla de oro del proyecto:** la forma de las parcelas sale de los archivos
@@ -268,7 +273,7 @@ la base municipal, en vivo. Por eso el mapa se ve sin conexión y las fichas no.
 INSTALAR.bat             instalación en un doble clic (una sola vez)
 INICIAR.bat              arranca el visor y lo abre en el navegador
 CONFIGURAR.bat           cambia los datos de conexión a la base
-ACTUALIZAR.bat           baja la última versión conservando la configuración
+ACTUALIZAR.bat           aplica el ZIP de una versión nueva conservando la configuración
 SERVICIO-REINICIAR.bat   reinicia el servicio del visor (como administrador)
 DIAGNOSTICO.bat          informe del estado real de la instalación
 VERSION.txt              versión del programa
@@ -282,6 +287,8 @@ web/                     frontend — es lo que se publica
   img/                   escudo y miniaturas de los mapas base
   datos/                 GeoJSON (no versionados)
 
+web-publica/             GIS público: el mapa para los vecinos, sin datos sensibles
+
 servidor/                backend — corre dentro de la red municipal
   server.js              API Express + conexión a SQL Server
   .env                   credenciales (no versionado)
@@ -289,6 +296,7 @@ servidor/                backend — corre dentro de la red municipal
 
 herramientas/            diagnóstico y verificación
   verificar-equivalencia.js   que un refactor no cambie ningún resultado
+  verificar-publico.js        que el GIS público no filtre datos y se actualice solo
   verificar-funcionalidad.js  que no se haya perdido nada del programa original
   probar-conexion.js          diagnóstico de la base desde Node
   diagnostico.sql             el mismo diagnóstico para SSMS
@@ -301,6 +309,7 @@ herramientas/            diagnóstico y verificación
 docs/                    documentación
   instalacion-en-la-muni.md   guía paso a paso para quien no programa
   actualizar-el-plano.md      cómo cargar parcelas nuevas en el visor
+  gis-publico.md              el mapa para los vecinos
   acceso-remoto.md            usar el visor desde fuera de la red municipal
   conexion-con-la-base.md     qué campo sale de qué vista y qué falta confirmar
 ```

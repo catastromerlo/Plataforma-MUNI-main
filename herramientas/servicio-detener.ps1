@@ -51,14 +51,15 @@ if ($LASTEXITCODE -ne 0) {
 
 & $nssmExe stop $NombreServicio | Out-Null
 Start-Sleep -Seconds 1
-$estado = & $nssmExe status $NombreServicio
+# NSSM responde en UTF-16: sin sacar los nulos, Windows PowerShell no reconoce el estado.
+$estado = "$(& $nssmExe status $NombreServicio)" -replace "`0", ""
 
 Write-Host ""
 if ($estado -match "SERVICE_STOPPED") {
     Write-Host "Listo. El servicio esta detenido." -ForegroundColor Green
-    Write-Host "El visor no responde en su puerto mientras este parado."
+    Write-Host "No responde en su puerto mientras este parado."
     Write-Host "Para volver a levantarlo: services.msc, o como administrador:"
-    Write-Host "  net start VisorCatastralMerlo"
+    Write-Host "  net start $NombreServicio"
 } else {
     Write-Host "El servicio quedo en estado: $estado" -ForegroundColor Yellow
 }

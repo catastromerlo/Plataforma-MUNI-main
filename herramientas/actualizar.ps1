@@ -121,6 +121,10 @@ try {
     Expand-Archive -LiteralPath $Zip -DestinationPath $temporal -Force
     $origen = Buscar-Programa $temporal
     if (-not $origen) { throw "Ese ZIP no es del visor: no tiene servidor\server.js y VERSION.txt." }
+    if (-not (Test-Path (Join-Path $origen "servidor\auth.js"))) {
+        Write-Host "        AVISO: esta version es anterior al login. Cualquiera que" -ForegroundColor Yellow
+        Write-Host "        abra el visor en la red va a entrar sin usuario." -ForegroundColor Yellow
+    }
     Write-Host "        Version $((Get-Content (Join-Path $origen 'VERSION.txt') -Raw).Trim())."
 
     # Se reemplaza SOLO lo que es el programa. Todo lo que pertenece a esta

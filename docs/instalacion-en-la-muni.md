@@ -292,10 +292,18 @@ final muestra qué versión había antes y cuál quedó.
 Si el GIS público todavía no está como servicio, después de actualizar correr una
 vez `INSTALAR.bat` como administrador.
 
+**La primera vez, si la versión instalada es la 2026.10.29.1 o anterior:** el
+`ACTUALIZAR.bat` que ya está ahí no sabe aplicar un ZIP. Antes del paso 2, sacar
+del ZIP nuevo `ACTUALIZAR.bat` y `herramientas\actualizar.ps1`, y copiarlos sobre
+los de la instalación. Desde esa vez en adelante ya no hace falta.
+
 ### Volver a la versión anterior
 
 Antes de cambiar nada, `ACTUALIZAR.bat` guarda la versión que había en la carpeta
 `respaldos`. Para volver, abrirlo de nuevo como administrador y elegir ese ZIP.
+
+> **Ojo:** la 2026.10.29.1 y las anteriores no tienen login. Si se vuelve a una de
+> esas, cualquiera que abra el visor en la red entra sin usuario.
 
 Para reiniciar el servicio manualmente —por ejemplo, después de aplicar
 cambios locales—, hacer clic derecho en `SERVICIO-REINICIAR.bat` y elegir

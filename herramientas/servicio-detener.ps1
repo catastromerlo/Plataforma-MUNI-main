@@ -51,7 +51,8 @@ if ($LASTEXITCODE -ne 0) {
 
 & $nssmExe stop $NombreServicio | Out-Null
 Start-Sleep -Seconds 1
-$estado = & $nssmExe status $NombreServicio
+# NSSM responde en UTF-16: sin sacar los nulos, Windows PowerShell no reconoce el estado.
+$estado = "$(& $nssmExe status $NombreServicio)" -replace "`0", ""
 
 Write-Host ""
 if ($estado -match "SERVICE_STOPPED") {

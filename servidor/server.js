@@ -44,6 +44,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const path = require('path');
 const sql = require('mssql');
 const auth = require('./auth');
+const copiaRenta = require('./plano/copia-renta');
 
 const app = express();
 
@@ -79,44 +80,7 @@ const VERSION = (() => {
 // ============================================================================
 // IMPORTANTE: crear un archivo .env (ver .env.example) con estos valores
 // y agregar .env al .gitignore. Nunca commitear credenciales reales.
-/**
- * Nombre de la base, o vacio para usar la predeterminada del usuario.
- *
- * En SQL Server Management Studio este campo se puede dejar en
- * "<predeterminado>", que significa "la base por defecto de este login". Muchos
- * se conectan asi y nunca escriben el nombre.
- *
- * Si se manda un nombre de base que no existe, SQL Server NO dice que la base
- * no existe: responde "Login failed for user", el mismo error que da una
- * contrasena equivocada. Es de los errores mas dificiles de diagnosticar.
- *
- * Las consultas del visor nombran la base completa (PROGRAM.dbo.VI_...), asi
- * que funcionan igual sin especificarla en la conexion.
- */
-const nombreBase = String(process.env.DB_DATABASE || '').trim();
-const baseEsPredeterminada = nombreBase === '' ||
-                             nombreBase.toLowerCase() === '<predeterminado>' ||
-                             nombreBase.toLowerCase() === 'predeterminado';
-
-const dbConfig = {
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    server: process.env.DB_SERVER,
-    ...(baseEsPredeterminada ? {} : { database: nombreBase }),
-    requestTimeout: 120000,
-    options: {
-        // TODO (roadmap seguridad): habilitar cifrado en tránsito cuando el
-        // SQL Server municipal soporte TLS. Hoy se mantiene igual al original
-        // para no romper la conexión existente en producción.
-        encrypt: process.env.DB_ENCRYPT === 'true',
-        trustServerCertificate: process.env.DB_TRUST_CERT !== 'false'
-    },
-    pool: {
-        max: 20,
-        min: 0,
-        idleTimeoutMillis: 30000
-    }
-};
+const { dbConfig } = require('./plano/conexion-renta');
 
 // Límite duro de filas devueltas por los endpoints de listado (superficie,
 // edificación). Protege contra scraping/descarga masiva del padrón completo
@@ -540,6 +504,15 @@ const apiLimiter = rateLimit({
 });
 app.use('/api/', apiLimiter);
 
+// Copia diaria de Renta (opcional, apagada por defecto). Con
+// PLANO_COPIA_RENTA=true atiende las mismas rutas que las de más abajo, pero
+// leyendo de la copia, así que las consultas en vivo no se llegan a usar.
+// Ver docs/copia-de-renta.md
+const LEE_DE_LA_COPIA = copiaRenta.activada();
+if (LEE_DE_LA_COPIA) {
+    require('./plano/consultas-copia').montar(app, express, { MAX_ROWS, validarRangos: validarRangosSuperficieInforme });
+}
+
 // ============================================================================
 // 4. ENDPOINT: Health check (nuevo)
 // ----------------------------------------------------------------------------
@@ -552,11 +525,13 @@ app.get('/version', (req, res) => {
     res.type('text').send(VERSION);
 });
 
-app.get('/health', (req, res) => {
+app.get('/health', async (req, res) => {
+    const copia = LEE_DE_LA_COPIA ? await copiaRenta.resumen() : null;
     res.json({
         status: 'ok',
         version: VERSION,
-        database: getPool() ? 'connected' : 'disconnected',
+        database: copia ? (copia.fecha ? 'copia' : 'sin copia') : (getPool() ? 'connected' : 'disconnected'),
+        ...(copia ? { copia } : {}),
         timestamp: new Date().toISOString()
     });
 });
@@ -1419,7 +1394,8 @@ app.use((err, req, res, next) => {
 // 9. ARRANQUE Y APAGADO ORDENADO
 // ============================================================================
 async function start() {
-    await initDb(); // Intenta conectar a SQL Server (no bloquea el arranque si falla)
+    if (LEE_DE_LA_COPIA) copiaRenta.programar();
+    else await initDb(); // Intenta conectar a SQL Server (no bloquea el arranque si falla)
 
     // ------------------------------------------------------------------------
     // A QUÉ INTERFAZ SE ATA EL SERVIDOR
@@ -1443,7 +1419,7 @@ async function start() {
     VERSION ${VERSION}
     ====================================================
     > Local:    http://localhost:${PORT}
-    > DB:       ${getPool() ? 'conectada' : 'NO conectada (modo degradado)'}
+    > DB:       ${LEE_DE_LA_COPIA ? 'copia diaria de Renta' : (getPool() ? 'conectada' : 'NO conectada (modo degradado)')}
     ====================================================
     `);
         if (auth.cantidadDeUsuarios() === 0) {
@@ -1514,6 +1490,7 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 //   servidor quedo sin base desde el arranque.
 // ============================================================================
 setInterval(async () => {
+    if (LEE_DE_LA_COPIA) return;
     if (getPool()) return; // ya conectado, no hace nada
     console.log('🔄 Reintentando conexión a SQL Server...');
     await initDb();

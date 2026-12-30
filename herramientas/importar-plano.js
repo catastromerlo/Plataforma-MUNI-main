@@ -52,6 +52,9 @@ async function crearUsuario(cli) {
         await cli.query(`GRANT CONNECT, TEMPORARY ON DATABASE "${yo.base.replace(/"/g, '""')}" TO ${USUARIO}`);
         await cli.query(`GRANT USAGE, CREATE ON SCHEMA public TO ${USUARIO}`);
         for (const t of ['lote_import', 'parcela_version', 'staging', 'revision']) await cli.query(`ALTER TABLE ${t} OWNER TO ${USUARIO}`);
+        // Las de la copia de Renta, si se usa (ver servidor/plano/copia-renta.js).
+        const { rows: copia } = await cli.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename LIKE 'renta\\_%'");
+        for (const { tablename } of copia) await cli.query(`ALTER TABLE ${tablename} OWNER TO ${USUARIO}`);
         await cli.query(`ALTER VIEW parcela_vigente OWNER TO ${USUARIO}`);
         for (const f of ['huella_geom(geometry)', 'emparejar()', 'calcular_delta(bigint)', 'aplicar_delta(bigint)']) await cli.query(`ALTER FUNCTION ${f} OWNER TO ${USUARIO}`);
         await cli.query('COMMIT');

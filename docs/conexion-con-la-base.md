@@ -5,6 +5,9 @@ contra datos simulados**, esperando la conexión a la base. Acá está qué toca
 base, qué falta hacer, y cómo verificar que quedó bien cuando la conexión
 exista.
 
+> Esto describe la consulta en vivo, que es lo normal. Hay una opción apagada para
+> leer de una copia diaria: ver [copia-de-renta.md](copia-de-renta.md).
+
 ---
 
 ## La regla que ordena todo

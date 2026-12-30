@@ -22,17 +22,12 @@
     try {
       const s = await api('/api/admin/sesion');
       usuario = s.usuario;
+      $('quien').textContent = usuario;
       if (s.porUsuario && !s.permiso) {
-        $('gate').classList.remove('hide');
-        avisoPuerta('El usuario ' + s.usuario + ' no tiene permiso para administrar el plano. Se da en el servidor con: node herramientas\\usuarios.js panel ' + s.usuario + ' si');
-        $('campoClave').classList.add('hide'); $('btnEntrar').classList.add('hide');
-        return;
+        return avisoPuerta('Tu usuario no tiene acceso al panel', 'Entraste como ' + usuario + ', que puede usar el visor pero no cambiar el plano. Si lo necesitás para tu trabajo, pedile el permiso a quien maneja los usuarios del visor en Catastro.');
       }
       if (!s.porUsuario && !s.claveConfigurada) {
-        $('gate').classList.remove('hide');
-        avisoPuerta('Nadie tiene permiso para el panel todavía. Se da en el servidor con: node herramientas\\usuarios.js panel ' + s.usuario + ' si');
-        $('campoClave').classList.add('hide'); $('btnEntrar').classList.add('hide');
-        return;
+        return avisoPuerta('El panel todavía no está habilitado', 'Ningún usuario tiene permiso para cambiar el plano. Lo tiene que dar quien instaló el visor, desde la computadora donde está el servidor.');
       }
       if (s.admin) return entrar();
       if (s.porUsuario) {
@@ -43,14 +38,18 @@
       $('gate').classList.remove('hide');
       $('clave').focus();
     } catch (e) {
-      $('gate').classList.remove('hide');
-      avisoPuerta('No hay conexión con el servidor. Revisá que esté encendido y recargá la página.');
+      avisoPuerta('No se puede conectar con el visor', 'Puede que el servidor esté apagado o que se haya cortado la red. Recargá la página en un momento. Si sigue igual, avisale a quien lo administra.');
     }
   }
 
-  function avisoPuerta(texto) {
-    $('gateMsg').textContent = texto;
+  // Cuando no hay nada para escribir: se dice qué pasa y a quién acudir.
+  function avisoPuerta(titulo, texto) {
+    $('gateTitulo').textContent = titulo;
+    $('gateTexto').textContent = texto;
     $('gateMsg').classList.remove('hide');
+    $('campoClave').classList.add('hide'); $('btnEntrar').classList.add('hide');
+    $('volver').className = 'btn';
+    $('gate').classList.remove('hide');
   }
 
   async function login() {
@@ -87,7 +86,6 @@
     const v = a.dataset.v;
     document.querySelectorAll('section[data-view]').forEach((s) => s.classList.toggle('hide', s.dataset.view !== v));
     if (v === 'historial') cargarLotes();
-    if (v === 'estado') cargarEstado();
   }));
 
   // -------- cargar plano ----------------------------------------------------
@@ -212,20 +210,48 @@
   }
   $('confirmar').addEventListener('input', revisarBoton);
 
-  function mostrarDelta({ delta: d, carga, informe }) {
-    const valores = {
-      kAlta: d.altas, kBaja: d.bajas, kCambio: d.cambios_forma, kDatos: d.cambios_datos,
-      kSin: d.sin_cambio, kRev: d.para_revisar
-    };
-    Object.entries(valores).forEach(([id, n]) => {
-      $(id).textContent = fmt(n);
-      $(id).parentElement.classList.toggle('cero', !n);
-    });
+  const CAMBIOS = [
+    ['alta', 'altas', 'Altas', 'Parcelas que no estaban', 'alta'],
+    ['baja', 'bajas', 'Bajas', 'Ya no vienen en el archivo', 'baja'],
+    ['cambio_forma', 'cambios_forma', 'Cambios de forma', 'La misma parcela con otro dibujo', 'cambio'],
+    ['cambio_datos', 'cambios_datos', 'Cambios de datos', 'Otro padrón, nomenclatura u otro dato', 'cambio'],
+    ['revisar', 'para_revisar', 'Conviene mirar', 'Sin padrón, o reconocidas solo por su ubicación', 'cambio']
+  ];
+
+  // Un renglón por cada cosa que cambia; al abrirlo se ven las parcelas.
+  function pintarDelta(d, detalle) {
+    $('delta').innerHTML = CAMBIOS.filter(([, campo]) => d[campo]).map(([tipo, campo, nombre, que, clase]) => {
+      const filas = (detalle && detalle[tipo]) || [];
+      const resto = d[campo] - filas.length;
+      return '<details><summary class="' + clase + '"><span class="k">' + fmt(d[campo]) + '</span><span class="t">' + nombre + '</span><span class="que">' + que + '</span></summary>' +
+        '<div class="lista"><table>' + filas.map((f) => filaDelta(f, tipo)).join('') + '</table>' +
+        (resto > 0 ? '<p class="nota">Y ' + fmt(resto) + ' más.</p>' : '') + '</div></details>';
+    }).join('') + '<div class="igual"><span class="k">' + fmt(d.sin_cambio) + '</span><span class="t">Sin cambios</span><span class="que">Quedan igual que antes</span></div>';
+  }
+
+  function filaDelta(f, tipo) {
+    const antes = [];
+    if (tipo === 'cambio_datos') {
+      if (f.padron !== f.padron_antes) antes.push('padrón ' + (f.padron_antes || 'sin dato'));
+      if (f.nomencla !== f.nomencla_antes) antes.push('nomenclatura ' + (f.nomencla_antes || 'sin dato'));
+    }
+    return '<tr><td><b>' + esc(f.padron || 'Sin padrón') + '</b></td><td>' + esc(f.nomencla || 'Sin nomenclatura') +
+      (antes.length ? '<small>Antes: ' + esc(antes.join(', ')) + '</small>' : '') + '</td><td>' + enElMapa(f, tipo === 'alta' ? 'Ver el lugar' : '') + '</td></tr>';
+  }
+
+  // Una parcela nueva todavía no está dibujada en el mapa: se ofrece ver el lugar.
+  function enElMapa(p, texto) {
+    return p.lat == null ? 'Sin ubicación' : '<a href="/?ver=' + p.lat.toFixed(7) + ',' + p.lng.toFixed(7) + '" target="visor">' + (texto || 'Ver en el mapa') + '</a>';
+  }
+
+  function mostrarDelta({ delta: d, carga, informe, detalle }) {
+    pintarDelta(d, detalle);
     const afuera = carga.descartados + ((informe && informe.fueraDeMerlo) || 0);
     $('tituloResultado').textContent = 'El plano trae ' + fmt(carga.cargados) + ' parcelas' +
-      (afuera ? ' (' + fmt(afuera) + ' dibujos quedaron afuera por no tener una forma válida)' : '') + '. Todavía no se guardó nada.';
+      (afuera ? ' (' + fmt(afuera) + ' dibujos quedaron afuera por no tener una forma válida)' : '') + '. ' +
+      (d.altas + d.bajas + d.cambios_forma + d.cambios_datos ? 'Todavía no se guardó nada.' : 'Es igual al plano vigente.');
     $('btnAplicar').disabled = false; $('btnAplicar').textContent = APLICAR;
-    mostrar('btnAplicar', true);
+    mostrar('btnAplicar', true); mostrar('btnDescartar', true);
     pedirConfirmacion(d.alertas, d.confirmar);
     mostrar('esperaResultado', false);
     mostrar('resultado', true);
@@ -233,15 +259,30 @@
     $('paso2').scrollIntoView({ behavior: quieto() ? 'auto' : 'smooth', block: 'nearest' });
   }
 
+  $('btnDescartar').addEventListener('click', async () => {
+    error('errAplicar');
+    $('btnDescartar').disabled = true;
+    try {
+      await api('/api/admin/plano/descartar', { method: 'POST', body: JSON.stringify({ loteId }) });
+      ocultarResultado();
+      drop.classList.remove('hay');
+      $('dropIcono').textContent = 'upload_file';
+      $('dropTxt').textContent = 'Elegir el DXF';
+      $('dropNota').textContent = 'También podés arrastrarlo hasta acá';
+      drop.focus();
+    } catch (e) { error('errAplicar', e.message); }
+    finally { $('btnDescartar').disabled = false; }
+  });
+
   $('btnAplicar').addEventListener('click', async () => {
     if (!loteId) return;
     error('errAplicar');
-    $('btnAplicar').disabled = true; $('btnAplicar').textContent = 'Aplicando…';
+    $('btnAplicar').disabled = $('btnDescartar').disabled = true; $('btnAplicar').textContent = 'Aplicando…';
     try {
       const r = await api('/api/admin/plano/aplicar', { method: 'POST', body: JSON.stringify({ loteId, confirmar }) });
       $('tituloResultado').textContent = 'Diferencias que se guardaron.';
-      mostrar('btnAplicar', false); mostrar('alerta', false);
-      $('aplicado').innerHTML = '<p><b>Cambios aplicados en el lote #' + r.loteId + '.</b></p>' + (r.publicado
+      mostrar('btnAplicar', false); mostrar('btnDescartar', false); mostrar('alerta', false);
+      $('aplicado').innerHTML = '<p><b>Listo, los cambios quedaron guardados.</b></p>' + (r.publicado
         ? '<p>El mapa ya muestra el plano nuevo. Quien tenga el visor abierto lo ve al recargar la página.</p>'
         : '<p>No se pudo pasar al mapa: ' + esc(r.errorPublicar) + ' Los cambios están guardados. Probá con Publicar en el mapa.</p>');
       mostrar('aplicado', true);
@@ -252,7 +293,7 @@
       $('btnAplicar').textContent = APLICAR; $('btnAplicar').disabled = false;
       if (e.status === 422) pedirConfirmacion(e.cuerpo.alertas, e.cuerpo.confirmar);
       error('errAplicar', e.message);
-    }
+    } finally { $('btnDescartar').disabled = false; }
   });
 
   $('btnPublicar').addEventListener('click', async () => {
@@ -267,12 +308,25 @@
   async function cargarLotes() {
     try {
       const { lotes } = await api('/api/admin/plano/lotes');
-      $('tbLotes').innerHTML = lotes.length ? lotes.map((l) =>
-        '<tr><td>#' + l.id + '</td><td>' + fechaDe(l.aplicado_en) + '</td><td>' + esc(l.archivo) + '</td>' +
-        celda(l.altas, 'v-alta') + celda(l.bajas, 'v-baja') + celda(l.cambios_forma, 'v-cambio') +
-        celda(l.cambios_datos, 'v-cambio') + '<td>' + esc(l.aplicado_por || 'Sin registrar') + '</td><td>' + (l.publicado_en ? fechaDe(l.publicado_en) : 'No') + '</td></tr>'
-      ).join('') : '<tr><td colspan="9" class="vacio"><span class="material-icons" aria-hidden="true">upload_file</span>Todavía no se cargó ningún plano. Empezá por Cargar plano nuevo.</td></tr>';
-    } catch (e) { errTabla('tbLotes', 9, e); }
+      const enMapa = Math.max(0, ...lotes.filter((l) => l.publicado_en).map((l) => Number(l.id)));
+      const primero = Math.min(...lotes.map((l) => Number(l.id)));
+      $('tbLotes').innerHTML = lotes.length ? lotes.map((l) => {
+        const id = Number(l.id);
+        const estado = id === enMapa ? '<span class="estadop ok">En el mapa</span>'
+          : id > enMapa ? '<span class="estadop falta">Falta publicar</span>' : 'Reemplazado';
+        return '<tr><td>' + fechaDe(l.aplicado_en) + '<small>' + horaDe(l.aplicado_en) + '</small></td><td>' + esc(l.archivo) + '</td>' +
+          '<td>' + resumenDe(l, id === primero && lotes.length < 100) + '</td><td>' + esc(l.aplicado_por || 'Sin registrar') + '</td><td>' + estado + '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="vacio"><span class="material-icons" aria-hidden="true">upload_file</span>Todavía no se cargó ningún plano. Empezá por Cargar plano.</td></tr>';
+    } catch (e) { errTabla('tbLotes', 5, e); }
+  }
+
+  // La primera carga no tiene contra qué compararse: ahí todo es alta.
+  function resumenDe(l, esPrimera) {
+    if (esPrimera) return 'Primera carga, con ' + fmt(l.altas) + ' parcelas';
+    const partes = [[l.altas, 'alta', 'altas', 'v-alta'], [l.bajas, 'baja', 'bajas', 'v-baja'],
+      [l.cambios_forma, 'cambio de forma', 'cambios de forma', 'v-cambio'], [l.cambios_datos, 'cambio de datos', 'cambios de datos', 'v-cambio']]
+      .filter(([n]) => n).map(([n, uno, varios, clase]) => '<span><b class="' + clase + '">' + fmt(n) + '</b> ' + (n === 1 ? uno : varios) + '</span>');
+    return partes.length ? '<div class="cambios">' + partes.join('') + '</div>' : 'Igual al anterior';
   }
 
   // -------- para revisar ----------------------------------------------------
@@ -300,13 +354,17 @@
     const aLaVista = casos.filter((c) => !solo || !c.estado);
     const cuantos = (t) => aLaVista.filter((c) => !t || c.tipo === t).length;
     $('navRev').textContent = fmt(casos.filter((c) => !c.estado).length || null).replace('—', '');
+    const vistos = casos.filter((c) => c.estado).length;
+    mostrar('progreso', casos.length > 0);
+    $('progresoTxt').textContent = vistos ? 'Miraste ' + fmt(vistos) + ' de ' + fmt(casos.length) : fmt(casos.length) + ' casos para mirar';
+    $('progresoBarra').style.transform = 'scaleX(' + (casos.length ? vistos / casos.length : 0) + ')';
     $('filtros').innerHTML = ['', ...Object.keys(TIPOS)].map((t) =>
       '<button type="button" data-t="' + t + '" aria-pressed="' + (t === tipoElegido) + '">' + (TIPOS[t] || 'Todos') + '<b>' + fmt(cuantos(t)) + '</b></button>').join('');
     const filas = aLaVista.filter((c) => !tipoElegido || c.tipo === tipoElegido);
     $('tbRevisar').innerHTML = filas.length ? filas.map((c) =>
       '<tr><td>' + esc(c.nro_renta || 'Sin padrón') + '</td><td>' + esc(c.nomencla || 'Sin dato') + '<small>' + fmt(c.area_m2) + ' m²</small></td>' +
       '<td class="que">' + esc(TIPOS[c.tipo] || c.tipo) + (c.detalle ? '<small>' + esc(c.detalle) + '</small>' : '') + '</td>' +
-      '<td>' + (c.lat == null ? 'Sin ubicación' : '<a href="/?ver=' + c.lat.toFixed(7) + ',' + c.lng.toFixed(7) + '" target="visor">Ver en el mapa</a>') + '</td>' +
+      '<td>' + enElMapa(c) + '</td>' +
       '<td><div class="resp" data-i="' + casos.indexOf(c) + '">' +
       '<button type="button" data-e="bien" class="' + (c.estado === 'bien' ? 'si' : '') + '" aria-pressed="' + (c.estado === 'bien') + '">Está bien</button>' +
       '<button type="button" data-e="corregir" class="' + (c.estado === 'corregir' ? 'no' : '') + '" aria-pressed="' + (c.estado === 'corregir') + '">Corregir</button></div>' +
@@ -353,12 +411,11 @@
           : 'Del ' + fechaDe(h.vigente_desde) + ' al ' + fechaDe(h.vigente_hasta);
         const detalle = ['Padrón ' + (h.nro_renta || 'sin dato'), 'nomenclatura ' + (h.nomencla || 'sin dato')];
         if (h.area_m2) detalle.push(Number(h.area_m2).toLocaleString('es-AR') + ' m²');
-        detalle.push('lote #' + h.lote_alta);
         return '<li' + (h.vigente ? ' class="vig"' : '') + '><b>' + periodo + '</b><small>' + esc(detalle.join(', ')) + '</small>' + vinculo('Sale de', h.viene_de) + vinculo('Se reemplazó por', h.paso_a) + '</li>';
       }).join('');
       $('historia').innerHTML =
         '<h2>Padrón ' + esc(v.nro_renta || 'sin dato') +
-        (v.vigente ? '<span class="estadop ok">Vigente</span>' : '<span class="estadop">No vigente</span>') + '</h2>' +
+        (v.vigente ? '<span class="estadop ok">Vigente</span>' : '<span class="estadop">Ya no existe</span>') + '</h2>' + '<p>' + enElMapa(v) + '</p>' +
         '<ol class="tl">' + eventos + '</ol>';
     } catch (e) { $('historia').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
   }
@@ -367,30 +424,29 @@
   async function cargarEstado() {
     try {
       const e = await api('/api/admin/estado');
-      $('eVig').textContent = fmt(e.vigentes); $('eVer').textContent = fmt(e.versiones);
-      $('eCargas').textContent = fmt(e.cargas); $('eRev').textContent = fmt(e.revisar);
-      $('eUltima').textContent = $('vUltima').textContent = e.ultima_carga || 'Ninguna';
+      $('vUltima').textContent = e.ultima_carga || 'Ninguna';
       $('vParcelas').textContent = fmt(e.vigentes); $('vPublicado').textContent = e.ultima_publicacion || 'Sin publicar';
       mostrar('faltaPublicar', e.falta_publicar);
-      $('errEstado').classList.add('hide');
+      error('errBase');
       conexion('ok', 'Conectada');
     } catch (err) {
-      ['eVig', 'eVer', 'eCargas', 'eRev', 'eUltima', 'vParcelas', 'vUltima', 'vPublicado'].forEach((id) => { $(id).textContent = 'Sin datos'; });
+      ['vParcelas', 'vUltima', 'vPublicado'].forEach((id) => { $(id).textContent = 'Sin datos'; });
       conexion('mal', err.status === 503 ? 'Sin configurar' : 'Sin conexión');
-      $('errEstado').textContent = err.message; $('errEstado').classList.remove('hide');
+      error('errBase', err.status === 503
+        ? 'La base donde se guarda el plano no está configurada, así que no se puede cargar ni consultar nada. Avisale a quien instaló el visor.'
+        : 'No se puede leer la base donde se guarda el plano. El mapa sigue funcionando. Probá en un rato y, si sigue igual, avisale a quien administra el visor. Detalle: ' + err.message);
     }
   }
 
   function conexion(clase, texto) {
     $('estadoBase').className = 'conexion ' + clase;
     $('estadoBase').textContent = 'Base del plano: ' + texto.toLowerCase();
-    $('eBase').textContent = texto;
   }
 
   // Subdivisiones y unificaciones: de qué parcela salió o en cuáles se convirtió.
   function vinculo(texto, padrones) {
     if (!padrones || !padrones.length) return '';
-    return '<small>' + texto + ' ' + padrones.map((p) => '<button type="button" class="ir" data-p="' + esc(p) + '">' + esc(p) + '</button>').join(', ') + '</small>';
+    return '<small>' + texto + ' ' + padrones.map((p) => p === 'sin padrón' ? 'una parcela sin padrón' : '<button type="button" class="ir" data-p="' + esc(p) + '">' + esc(p) + '</button>').join(', ') + '</small>';
   }
   $('historia').addEventListener('click', (e) => {
     const b = e.target.closest('.ir');
@@ -400,8 +456,8 @@
   // -------- util ------------------------------------------------------------
   function quieto() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-  function celda(n, clase) { return '<td class="n' + (n && clase ? ' ' + clase : '') + '">' + fmt(n) + '</td>'; }
   function fechaDe(iso) { if (!iso) return '—'; const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleDateString('es-AR'); }
+  function horaDe(iso) { return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' h'; }
   function errTabla(id, cols, e) { $(id).innerHTML = '<tr><td colspan="' + cols + '"><div class="err">' + esc(e.message) + '</div></td></tr>'; }
 
   $('formClave').addEventListener('animationend', (e) => { if (e.target === e.currentTarget) e.target.classList.remove('no-entra'); });

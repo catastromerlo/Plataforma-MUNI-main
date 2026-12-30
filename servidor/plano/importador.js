@@ -142,6 +142,30 @@ async function simular(cli, loteId) {
     };
 }
 
+// Qué parcelas son las que cambian, para poder mirarlas antes de aplicar.
+// Hasta 200 de cada tipo: más que eso ya no se lee de a una.
+const TOPE_DETALLE = 200;
+async function detallar(cli) {
+    const { rows } = await cli.query(
+        `SELECT tipo, padron, nomencla, padron_antes, nomencla_antes, ST_Y(p) AS lat, ST_X(p) AS lng
+           FROM (SELECT x.tipo, row_number() OVER (PARTITION BY x.tipo ORDER BY coalesce(s.nomencla, v.nomencla), d.vid, d.sfid) AS orden,
+                        CASE WHEN d.sfid IS NULL THEN v.nro_renta ELSE s.nro_renta END AS padron,
+                        CASE WHEN d.sfid IS NULL THEN v.nomencla ELSE s.nomencla END AS nomencla,
+                        v.nro_renta AS padron_antes, v.nomencla AS nomencla_antes,
+                        ST_PointOnSurface(coalesce(s.geom, v.geom)) AS p
+                   FROM _sim d
+                   LEFT JOIN staging s ON s.fid = d.sfid
+                   LEFT JOIN parcela_version v ON v.id = d.vid,
+                        LATERAL (SELECT d.estado AS tipo WHERE d.estado <> 'sin_cambio'
+                                 UNION ALL SELECT 'revisar' WHERE d.revisar) x) y
+          WHERE orden <= ${TOPE_DETALLE}
+          ORDER BY tipo, orden`
+    );
+    const detalle = {};
+    for (const { tipo, ...fila } of rows) (detalle[tipo] ||= []).push(fila);
+    return detalle;
+}
+
 // Paso completo de simular: registra el lote, carga el borrador y calcula el
 // delta. Los lotes simulados antes y nunca aplicados se borran: su borrador
 // se acaba de reemplazar, así que ya no se pueden aplicar.
@@ -152,7 +176,8 @@ async function prepararLote(cli, { archivo, contenido, geojson }) {
         const loteId = await registrarLote(cli, { archivo, contenido, total });
         const carga = await cargarStaging(cli, geojson, loteId);
         if (!carga.cargados) throw new ErrorDeCarga('El archivo no trae ninguna parcela.', 400);
-        return { loteId, carga, delta: await simular(cli, loteId) };
+        const delta = await simular(cli, loteId);
+        return { loteId, carga, delta, detalle: await detallar(cli) };
     });
 }
 
@@ -355,6 +380,7 @@ async function historiaParcela(cli, q) {
         `SELECT p.id, p.clave_norm, p.nro_renta, p.nomencla, p.lote_alta, p.lote_baja,
                 p.vigente_hasta IS NULL AS vigente, p.vigente_desde, p.vigente_hasta,
                 round(ST_Area(p.geom::geography)::numeric, 1) AS area_m2,
+                ST_Y(ST_PointOnSurface(p.geom)) AS lat, ST_X(ST_PointOnSurface(p.geom)) AS lng,
                 (SELECT array_agg(DISTINCT coalesce(o.nro_renta, 'sin padrón')) FROM parcela_version o
                   WHERE o.lote_baja = p.lote_alta AND o.geom && p.geom
                     AND o.nro_renta IS DISTINCT FROM p.nro_renta

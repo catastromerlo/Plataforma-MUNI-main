@@ -42,6 +42,7 @@
   .app{display:grid;grid-template:64px minmax(0,1fr) / 248px minmax(0,1fr);height:100vh}
   .barra{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 24px;background:var(--noche);color:#fff}
   .barra img{width:44px;height:52px;object-fit:contain}
+  .quien{padding:0 12px;font-size:13px;color:#a7c4b9}
   .marca b{display:block;font-size:15px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
   .marca span{font-size:12.5px;color:var(--brote)}
   .barra .derecha{margin-left:auto;display:flex;align-items:center;gap:4px}
@@ -60,7 +61,6 @@
   nav::before{content:"";position:absolute;top:0;left:0;right:0;height:45px;background:var(--velo);box-shadow:inset 3px 0 0 var(--verde);transform:translateY(var(--donde,16px));transition:transform .22s cubic-bezier(.2,.8,.2,1)}
   nav button.act .material-icons{color:var(--verde)}
   nav button:focus-visible{outline-offset:-2px}
-  nav .corte{margin-top:9px;box-shadow:0 -5px 0 #fff,0 -6px 0 var(--linea)}
   nav .cuenta{margin-left:auto;font-size:12px;font-weight:700;color:var(--cambio);font-variant-numeric:tabular-nums}
   .conexion{display:flex;align-items:center;gap:9px;margin-top:auto;padding:14px 24px 0;border-top:1px solid var(--linea);font-size:12.5px;color:var(--gris)}
   .conexion::before{content:"";width:9px;height:9px;border-radius:50%;background:#eab308}
@@ -80,8 +80,8 @@
   .btn:hover:not(:disabled){background:var(--bosque);border-color:var(--bosque)}
   .btn:disabled{background:#e6ebe9;border-color:#c9d3cf;color:#52615b;cursor:not-allowed}
 
-  .paso.hecho .btn{background:#fff;color:var(--verde)}
-  .paso.hecho .btn:hover:not(:disabled){background:var(--velo);border-color:var(--verde)}
+  .btn.claro{background:#fff;color:var(--verde)}
+  .btn.claro:hover:not(:disabled){background:var(--velo);border-color:var(--verde)}
 
   /* Carga */
   .carga{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:24px;align-items:start}
@@ -103,13 +103,25 @@
   .drop b{display:block;font-size:15px;overflow-wrap:anywhere}
   .drop small{font-size:13px;color:var(--gris)}
 
-  .delta{width:100%;margin:0 0 18px;border-top:1px solid var(--linea)}
-  .delta div{display:grid;grid-template-columns:90px 160px minmax(0,1fr);gap:16px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--linea)}
-  .delta dd{margin:0}
-  .delta .k{order:-1;text-align:right;font-size:20px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-  .delta dt{font-weight:600}
+  .delta{margin:0 0 18px;border-top:1px solid var(--linea)}
+  .delta details,.delta .igual{border-bottom:1px solid var(--linea)}
+  .delta summary,.delta .igual{display:grid;grid-template-columns:72px 150px minmax(0,1fr) 20px;gap:14px;align-items:baseline;padding:10px 0}
+  .delta summary{list-style:none;cursor:pointer}
+  .delta summary::-webkit-details-marker{display:none}
+  .delta summary::after{content:"expand_more";font:20px/1 "Material Icons";font-feature-settings:"liga";color:var(--gris);align-self:center;transition:transform .18s}
+  .delta details[open] summary::after{transform:rotate(180deg)}
+  .delta summary:hover{background:var(--papel)}
+  .delta .k{text-align:right;font-size:20px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .delta .t{font-weight:600}
   .delta .que{color:var(--gris);font-size:13px}
-  .delta .cero .k{color:#7b8a84;font-weight:500}
+  .delta .igual .k{color:var(--gris);font-weight:500;font-size:16px}
+  .delta .igual .t{font-weight:500}
+  .lista{max-height:264px;overflow:auto;margin:0 0 12px;background:var(--papel)}
+  .lista td{padding:7px 14px;font-size:13px}
+  .lista td:last-child{text-align:right}
+  .lista small{color:var(--gris)}
+  .lista p{padding:8px 14px}
+  .acciones{display:flex;flex-wrap:wrap;gap:10px}
   .alta .k,.v-alta{color:var(--alta)} .baja .k,.v-baja{color:var(--baja)} .cambio .k,.v-cambio{color:var(--cambio)}
 
   .vigente{border-top:3px solid var(--verde)}
@@ -118,9 +130,6 @@
   .datos div{padding:10px 18px;border-top:1px solid var(--linea)}
   .datos dt{font-size:13px;color:var(--gris)}
   .datos dd{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
-  .datos.ancho{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--linea)}
-  .datos.ancho div{padding:18px 22px;border:0;background:#fff}
-  .datos.ancho dd{font-size:26px}
 
   /* Avisos */
   .err,.hecha{display:block;padding:12px 16px;margin-top:14px;border-left:3px solid}
@@ -158,6 +167,9 @@
   .resp button.si{background:#d1fae5;border-color:var(--verde);font-weight:700}
   .resp button.no{background:#fef3c7;border-color:var(--cambio);font-weight:700}
 
+  .progreso{display:grid;gap:8px;max-width:420px;margin-bottom:20px;font-weight:600}
+  main>.err{margin:0 0 24px;max-width:1160px}
+
   /* Tablas */
   .tabla{overflow:auto;max-height:calc(100vh - 230px)}
   table{width:100%;border-collapse:collapse}
@@ -176,7 +188,12 @@
   .buscar input:focus,.gate input:focus,.alerta input:focus{outline:none;border-color:var(--verde);box-shadow:0 0 0 3px #0478572e}
   .buscar input{flex:0 1 340px}
   #historia:not(:empty){padding:20px 24px;border-top:1px solid var(--linea)}
-  .estadop{display:inline-block;margin-left:8px;padding:2px 9px;background:#e6ebe9;font-size:12px;font-weight:700}
+  h2 .estadop{margin-left:8px}
+  .estadop.falta{background:#fef3c7;color:#7c3a06}
+  .cambios{display:flex;flex-wrap:wrap;gap:2px 16px}
+  .cambios b{font-variant-numeric:tabular-nums}
+  td small{display:block;font-size:13px;color:var(--gris)}
+  .estadop{display:inline-block;padding:2px 9px;background:#e6ebe9;font-size:12px;font-weight:700}
   .estadop.ok{background:#d1fae5;color:var(--bosque)}
   .tl{list-style:none;margin:18px 0 0 5px;padding:0;border-left:2px solid var(--linea)}
   .tl li{position:relative;padding:0 0 18px 22px}
@@ -196,6 +213,9 @@
   .gate form{display:grid;gap:14px;padding:24px}
   .gate label{display:grid;gap:6px;font-weight:600}
   .gate .err{margin:0}
+  #gateMsg{display:grid;gap:8px}
+  #gateMsg h2{font-size:17px;letter-spacing:-.01em}
+  .gate a.btn{justify-self:stretch;text-decoration:none;font-size:inherit}
   .gate form>a{justify-self:center;font-size:13px}
 
   @media (prefers-reduced-motion:reduce){
@@ -207,25 +227,36 @@
     .app{grid-template:60px auto minmax(0,1fr) / minmax(0,1fr)}
     .barra{padding:0 12px}
     .barra .texto{display:none}
-    nav{flex-direction:row;overflow-x:auto;padding:0;border-right:0;border-bottom:1px solid var(--linea)}
+    nav{display:grid;grid-template-columns:repeat(4,1fr);padding:0;border-right:0;border-bottom:1px solid var(--linea)}
     nav::before{display:none}
-    nav button{width:auto;gap:8px;padding:12px 14px;border-bottom:3px solid transparent;white-space:nowrap}
+    nav button{flex-direction:column;justify-content:flex-start;gap:3px;padding:9px 4px 8px;border-bottom:3px solid transparent;font-size:12px;line-height:1.25;text-align:center}
     nav button.act{border-bottom-color:var(--verde)}
-    nav .corte{margin:0;box-shadow:none}
+    nav .cuenta{position:absolute;top:5px;left:calc(50% + 12px);margin:0;font-size:11px}
     .conexion{display:none}
     main{padding:22px 16px 40px}
     .paso{grid-template-columns:minmax(0,1fr);padding:18px 16px}
     .paso>.n{display:none}
-    .delta div{grid-template-columns:64px minmax(0,1fr);gap:0 14px}
-    .delta .que{grid-column:2}
+    .delta summary,.delta .igual{grid-template-columns:52px minmax(0,1fr) 20px;gap:0 12px}
+    .delta .que{grid-column:2;grid-row:2}
+    .acciones .btn{width:100%}
     .carga .datos div{padding:10px 14px}
     .carga .datos dd{font-size:16px}
     .buscar{padding:16px}
-    .datos.ancho{grid-template-columns:repeat(2,1fr)}
-    .datos.ancho div{padding:14px 16px}
-    .datos.ancho dd{font-size:20px}
     .tabla{max-height:none}
     th,td{padding:10px 12px}
+    .lista td{padding:7px 8px}
+    /* En el celular cada fila pasa a ser una ficha: nada queda fuera de la pantalla */
+    .fichas,.fichas tbody,.fichas tr,.fichas td{display:block;white-space:normal}
+    .fichas thead{display:none}
+    .fichas tr{padding:12px 16px;border-bottom:1px solid var(--linea)}
+    .fichas tr:last-child{border-bottom:0}
+    .fichas td,#tbRevisar td.que{padding:3px 0;border:0;min-width:0}
+    .fichas td:first-child{font-weight:700;font-size:15px}
+    #tbLotes td:nth-child(4)::before{content:"Lo aplicó "}
+    .fichas .resp{margin-top:6px}
+    .fichas .resp button{flex:1;padding:10px}
+    .filtros{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:2px 16px 8px}
+    .filtros button{white-space:nowrap;flex:0 0 auto}
   }
 </style>
 </head>
@@ -236,23 +267,24 @@
     <div class="marca"><b>Catastro Digital</b><span>Administración del plano</span></div>
     <div class="derecha">
       <a href="/" title="Volver al visor"><span class="material-icons" aria-hidden="true">map</span><span class="texto">Volver al visor</span></a>
+      <span class="quien texto" id="quien"></span>
       <button type="button" id="salir" title="Salir del panel"><span class="material-icons" aria-hidden="true">logout</span><span class="texto">Salir del panel</span></button>
     </div>
   </header>
 
   <nav aria-label="Secciones del panel">
-    <button type="button" class="act" data-v="carga" aria-current="page"><span class="material-icons" aria-hidden="true">upload_file</span>Cargar plano nuevo</button>
-    <button type="button" data-v="historial"><span class="material-icons" aria-hidden="true">history</span>Historial de cargas</button>
+    <button type="button" class="act" data-v="carga" aria-current="page"><span class="material-icons" aria-hidden="true">upload_file</span>Cargar plano</button>
+    <button type="button" data-v="historial"><span class="material-icons" aria-hidden="true">history</span>Historial</button>
     <button type="button" data-v="revisar"><span class="material-icons" aria-hidden="true">rule</span>Para revisar<span class="cuenta" id="navRev"></span></button>
-    <button type="button" class="corte" data-v="explorar"><span class="material-icons" aria-hidden="true">search</span>Explorar parcelas</button>
-    <button type="button" data-v="estado"><span class="material-icons" aria-hidden="true">storage</span>Estado del sistema</button>
+    <button type="button" data-v="explorar"><span class="material-icons" aria-hidden="true">search</span>Buscar parcela</button>
     <div class="conexion" id="estadoBase">Conectando con la base</div>
   </nav>
 
   <main>
+    <div class="err hide" id="errBase" role="alert"></div>
     <section data-view="carga">
-      <h1>Cargar plano nuevo</h1>
-      <p class="bajada">Se compara el plano nuevo con el vigente y se guardan solo las diferencias.</p>
+      <h1>Cargar plano</h1>
+      <p class="bajada">El plano nuevo se compara con el vigente. Ves qué cambia y recién ahí decidís si lo aplicás.</p>
       <div class="carga">
         <div class="hoja">
           <div class="paso" id="paso1">
@@ -275,24 +307,20 @@
           <div class="paso espera" id="paso2">
             <span class="n" aria-hidden="true">2</span>
             <div>
-              <h2>Revisar y aplicar</h2>
+              <h2>Mirar qué cambia y aplicar</h2>
               <p class="nota" id="esperaResultado">Acá vas a ver qué cambia antes de guardarlo.</p>
               <div class="hide" id="resultado">
                 <p class="nota" id="tituloResultado"></p>
-                <dl class="delta">
-                  <div class="alta"><dt>Altas</dt><dd class="k" id="kAlta">0</dd><dd class="que">Parcelas que no estaban</dd></div>
-                  <div class="baja"><dt>Bajas</dt><dd class="k" id="kBaja">0</dd><dd class="que">Ya no vienen en el archivo</dd></div>
-                  <div class="cambio"><dt>Cambios de forma</dt><dd class="k" id="kCambio">0</dd><dd class="que">La misma parcela con otro dibujo</dd></div>
-                  <div class="cambio"><dt>Cambios de datos</dt><dd class="k" id="kDatos">0</dd><dd class="que">Otro padrón, nomenclatura u otro dato</dd></div>
-                  <div><dt>Sin cambios</dt><dd class="k" id="kSin">0</dd><dd class="que">Quedan igual que antes</dd></div>
-                  <div><dt>Conviene mirar</dt><dd class="k" id="kRev">0</dd><dd class="que">Sin padrón, o reconocidas solo por su ubicación</dd></div>
-                </dl>
                 <div class="alerta hide" id="alerta">
                   <div id="alertaTxt"></div>
                   <label for="confirmar" id="confirmarTxt"></label>
                   <input id="confirmar" inputmode="numeric" autocomplete="off">
                 </div>
-                <button type="button" class="btn" id="btnAplicar">Aplicar y publicar en el mapa</button>
+                <div class="delta" id="delta"></div>
+                <div class="acciones">
+                  <button type="button" class="btn" id="btnAplicar">Aplicar y publicar en el mapa</button>
+                  <button type="button" class="btn claro" id="btnDescartar">Descartar este plano</button>
+                </div>
                 <div class="err hide" id="errAplicar" role="alert"></div>
                 <div class="hecha hide" id="aplicado" role="status"></div>
               </div>
@@ -317,29 +345,30 @@
     </section>
 
     <section data-view="historial" class="hide">
-      <h1>Historial de cargas</h1>
-      <p class="bajada">Las versiones del plano que se aplicaron, de la más nueva a la más vieja. Cargar un plano no borra los anteriores.</p>
-      <div class="hoja tabla"><table>
-        <thead><tr><th>Lote</th><th>Fecha</th><th>Archivo</th><th class="n">Altas</th><th class="n">Bajas</th><th class="n">Forma</th><th class="n">Datos</th><th>Aplicado por</th><th>En el mapa</th></tr></thead>
-        <tbody id="tbLotes"><tr><td colspan="9" class="vacio">Cargando…</td></tr></tbody>
+      <h1>Historial</h1>
+      <p class="bajada">Los planos que se aplicaron, del más nuevo al más viejo. Cargar uno no borra los anteriores.</p>
+      <div class="hoja tabla"><table class="fichas">
+        <thead><tr><th>Fecha</th><th>Archivo</th><th>Qué cambió</th><th>Lo aplicó</th><th>Estado</th></tr></thead>
+        <tbody id="tbLotes"><tr><td colspan="5" class="vacio">Cargando…</td></tr></tbody>
       </table></div>
     </section>
 
     <section data-view="revisar" class="hide">
       <h1>Para revisar</h1>
-      <p class="bajada">Lo que parece raro en el plano vigente. No todo es un error: un cantero no lleva padrón. Mirá cada caso en el mapa y marcalo. La marca se conserva en los planos siguientes mientras la parcela no cambie.</p>
+      <p class="bajada">Lo que parece raro en el plano vigente. No todo es un error: un cantero no lleva padrón. La marca se conserva en los planos siguientes mientras la parcela no cambie.</p>
+      <div class="progreso hide" id="progreso"><span id="progresoTxt"></span><div class="riel"><i id="progresoBarra"></i></div></div>
       <div class="filtros" id="filtros" role="group" aria-label="Tipo de caso"></div>
       <label class="solo"><input type="checkbox" id="soloPendientes" checked> Mostrar solo lo que falta mirar</label>
       <div class="err hide" id="errRevisar" role="alert"></div>
-      <div class="hoja tabla"><table>
+      <div class="hoja tabla"><table class="fichas">
         <thead><tr><th>Padrón</th><th>Nomenclatura</th><th>Qué pasa</th><th>Mapa</th><th>Respuesta</th></tr></thead>
         <tbody id="tbRevisar"><tr><td colspan="5" class="vacio">Buscando casos…</td></tr></tbody>
       </table></div>
     </section>
 
     <section data-view="explorar" class="hide">
-      <h1>Explorar parcelas</h1>
-      <p class="bajada">Buscá una parcela por padrón o nomenclatura para ver todas sus versiones.</p>
+      <h1>Buscar parcela</h1>
+      <p class="bajada">Cómo fue cambiando una parcela en los planos que se cargaron. Buscala por padrón o nomenclatura completos.</p>
       <div class="hoja">
         <form class="buscar" id="formBuscar">
           <input id="qParcela" placeholder="Por ejemplo, 13-104872" aria-label="Padrón o nomenclatura" autocomplete="off">
@@ -347,20 +376,6 @@
         </form>
         <div id="historia" aria-live="polite"></div>
       </div>
-    </section>
-
-    <section data-view="estado" class="hide">
-      <h1>Estado del sistema</h1>
-      <p class="bajada">La base del plano y lo que tiene guardado.</p>
-      <div class="hoja"><dl class="datos ancho">
-        <div><dt>Parcelas vigentes</dt><dd id="eVig">…</dd></div>
-        <div><dt>Versiones guardadas</dt><dd id="eVer">…</dd></div>
-        <div><dt>Cargas aplicadas</dt><dd id="eCargas">…</dd></div>
-        <div><dt>Parcelas sin padrón</dt><dd id="eRev">…</dd></div>
-        <div><dt>Última carga</dt><dd id="eUltima">…</dd></div>
-        <div><dt>Base del plano</dt><dd id="eBase">…</dd></div>
-      </dl></div>
-      <div class="err hide" id="errEstado" role="alert"></div>
     </section>
   </main>
 </div>
@@ -372,18 +387,18 @@
       <div class="marca"><b>Catastro Digital</b><span>Administración del plano</span></div>
     </div>
     <form id="formClave">
-      <p class="err hide" id="gateMsg"></p>
+      <div class="hide" id="gateMsg"><h2 id="gateTitulo"></h2><p id="gateTexto"></p></div>
       <p class="nota hide" id="ayudaClave"></p>
       <label id="campoClave"><span id="campoClaveTxt">Clave del panel</span>
         <input type="password" id="clave" autocomplete="current-password" required>
       </label>
       <p class="err hide" id="gateErr" role="alert"></p>
       <button type="submit" class="btn" id="btnEntrar">Entrar al panel</button>
-      <a href="/">Volver al visor</a>
+      <a href="/" id="volver">Volver al visor</a>
     </form>
   </div>
 </div>
 
-<script src="js/admin.js?v=6"></script>
+<script src="js/admin.js?v=7"></script>
 </body>
 </html>

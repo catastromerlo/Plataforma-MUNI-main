@@ -89,11 +89,14 @@ Las tablas se crean y se ponen al día solas cuando el panel usa la base.
 ## Cargar un plano nuevo (cada semana)
 
 En el visor, tocar el nombre de usuario y elegir **Panel de administración**. Pide
-de nuevo la contraseña. Ahí, **Cargar plano nuevo**:
+de nuevo la contraseña. Ahí, **Cargar plano**:
 
 1. Elegir el DXF tal como sale de AutoCAD. El servidor lo convierte en un
    proceso aparte (el visor sigue respondiendo) y lo compara con el vigente.
-2. Mirar las diferencias y tocar **Aplicar y publicar en el mapa**.
+2. Mirar las diferencias. Cada renglón (altas, bajas, cambios) se abre y muestra
+   qué parcelas son, con un enlace al mapa. Se listan hasta 200 de cada tipo.
+3. Tocar **Aplicar y publicar en el mapa**, o **Descartar este plano** si algo no
+   cierra. Hasta acá no se guardó nada.
 
 Controles:
 
@@ -129,7 +132,7 @@ Para comprobar que la carga sigue siendo segura después de tocar el código:
 - **Cambio de datos**: la forma es la misma, pero cambió el padrón, la
   nomenclatura u otro dato del bloque. Se guarda una versión nueva.
 - **Alta**: una forma nueva que no estaba. Una subdivisión queda como baja de la
-  original y alta de cada lote, vinculadas en **Explorar parcelas**.
+  original y alta de cada lote, vinculadas en **Buscar parcela**.
 - **Baja**: una parcela vigente que ya no viene en el archivo.
 - **Conviene mirar**: altas o bajas sin clave, o cambios emparejados solo por
   superposición. Se aplican igual.

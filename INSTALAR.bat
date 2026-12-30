@@ -244,7 +244,7 @@ if "%RESULTADO_SERVICIO%"=="0" (
     echo   Windows no quedo instalado o no arranco.
     echo.
     echo   El visor se puede usar igual en modo manual: doble clic en
-    echo   INICIAR.bat (deja una ventana abierta mientras se usa).
+    echo   INICIAR.bat, que deja una ventana abierta mientras se usa.
     echo.
     echo   Para reintentar el servicio: volver a correr INSTALAR.bat
     echo   como administrador.

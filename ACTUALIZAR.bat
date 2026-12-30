@@ -15,7 +15,6 @@ REM ============================================================================
 title Actualizar el Visor Catastral - Villa de Merlo
 cd /d "%~dp0"
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "herramientas\actualizar.ps1" -Zip "%~1"
-
-echo.
-pause
+REM  Todo en una linea: este archivo tambien se reemplaza, y Windows lo va leyendo
+REM  a medida que lo ejecuta. Asi no sigue por la mitad de la version nueva.
+powershell -NoProfile -ExecutionPolicy Bypass -File "herramientas\actualizar.ps1" -Zip "%~1" & echo. & pause & exit /b

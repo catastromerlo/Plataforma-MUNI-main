@@ -205,6 +205,9 @@ try {
         if (Test-Path $desde -PathType Container) {
             # Copia el contenido de la carpeta, sin borrar lo que no viene en
             # la actualizacion (por ejemplo, node_modules dentro de servidor).
+            # La carpeta de destino tiene que existir: si no, Windows PowerShell
+            # toma ese nombre como un archivo y se corta con la segunda copia.
+            New-Item -ItemType Directory -Path $hasta -Force | Out-Null
             Copy-Item -Path (Join-Path $desde "*") -Destination $hasta -Recurse -Force
         } else {
             Copy-Item -Path $desde -Destination $hasta -Force

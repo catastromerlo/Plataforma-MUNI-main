@@ -13,6 +13,8 @@ const $ = (id) => document.getElementById(id);
 const hoja = $('hoja'), contenido = $('contenido');
 const sinMovimiento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esCelular = () => window.matchMedia('(max-width: 759px) and (min-height: 481px)').matches;
+// También con el celular acostado, donde la hoja va a un costado.
+const seGuarda = () => esCelular() || window.matchMedia('(max-height: 480px) and (max-width: 950px)').matches;
 
 const mapa = L.map('mapa', { zoomControl: false, minZoom: 12, maxZoom: 20, attributionControl: false }).setView([-32.3436, -65.0137], 16);
 L.control.attribution({ position: 'topright', prefix: false }).addTo(mapa);
@@ -32,20 +34,36 @@ const visibles = { edificado: true, barrios: true, arroyos: true };
 const medidor = crearMedidor(mapa, contenido);
 
 // ---------------------------------------------------------------------- hoja
-const ASOMA = 116;
-let abierta = true;
+// En el celular la hoja tiene tres alturas: entera, asomada (se lee el título) y
+// guardada (queda solo la manija). La portada pasa directo de entera a guardada.
+const ASOMA = 116, MANIJA = 30;
+let altura = 'entera', enPortada = false, portadaGuardada = false;
 
+function corridas() {
+    const alto = hoja.offsetHeight, borde = parseFloat(getComputedStyle(hoja).paddingBottom) || 0;
+    const c = { entera: 0, asomada: Math.max(0, alto - ASOMA), guardada: Math.max(0, alto - MANIJA - borde) };
+    if (enPortada || c.asomada < 40) delete c.asomada;
+    return c;
+}
 function acomodar() {
-    const alto = hoja.offsetHeight, corrida = abierta || !esCelular() ? 0 : Math.max(0, alto - ASOMA);
+    const c = corridas(), corrida = seGuarda() ? c[altura] ?? 0 : 0, guardada = seGuarda() && altura === 'guardada';
     hoja.style.transform = corrida ? `translateY(${corrida}px)` : '';
-    document.body.style.setProperty('--alto-hoja', `${alto - corrida}px`);
-    document.body.classList.toggle('hoja-alta', esCelular() && alto - corrida > window.innerHeight * .55);
+    contenido.inert = guardada;
+    $('asa').setAttribute('aria-expanded', String(!guardada));
+    document.body.style.setProperty('--alto-hoja', `${hoja.offsetHeight - corrida}px`);
+    document.body.classList.toggle('hoja-alta', esCelular() && hoja.offsetHeight - corrida > window.innerHeight * .55);
+}
+function poner(nueva) {
+    altura = nueva;
+    if (enPortada) portadaGuardada = nueva === 'guardada';
+    acomodar();
 }
 // quieto: cuando se repinta la misma pantalla no hay nada que anunciar.
 // asomada: en el celular deja ver el mapa y la ficha se sube con el dedo.
-function mostrar(html, { quieto = false, asomada = false } = {}) {
+function mostrar(html, { quieto = false, asomada = false, portada = false } = {}) {
     const antes = hoja.getBoundingClientRect().top;
-    abierta = !asomada;
+    enPortada = portada;
+    altura = portada && portadaGuardada ? 'guardada' : asomada ? 'asomada' : 'entera';
     contenido.innerHTML = html;
     contenido.scrollTop = 0;
     acomodar();
@@ -59,33 +77,70 @@ function mostrar(html, { quieto = false, asomada = false } = {}) {
 new ResizeObserver(acomodar).observe(hoja);
 window.addEventListener('resize', acomodar);
 
-let arrastre = null;
-$('asa').addEventListener('pointerdown', (e) => {
-    if (!esCelular()) return;
-    arrastre = { y: e.clientY, desde: abierta ? 0 : Math.max(0, hoja.offsetHeight - ASOMA), movio: false };
-    $('asa').setPointerCapture(e.pointerId);
+// Se arrastra de la manija o de cualquier parte de la ficha. Adentro de la ficha,
+// para abajo solo cuando ya está arriba de todo: si no, el dedo desplaza el texto.
+let arrastre = null, recienArrastrada = false;
+function empezar(y) {
+    const c = corridas();
+    arrastre = { y, desde: c[altura] ?? 0, tope: c.guardada, ultimo: y, cuando: performance.now(), velocidad: 0 };
     hoja.classList.add('arrastrando');
+}
+function mover(y) {
+    const ahora = performance.now(), paso = Math.max(1, ahora - arrastre.cuando);
+    arrastre.velocidad = .6 * (y - arrastre.ultimo) / paso + .4 * arrastre.velocidad;
+    Object.assign(arrastre, { ultimo: y, cuando: ahora });
+    hoja.style.transform = `translateY(${Math.min(Math.max(0, arrastre.desde + y - arrastre.y), arrastre.tope)}px)`;
+}
+function soltar() {
+    if (!arrastre) return;
+    const { y, ultimo, desde, cuando } = arrastre, d = ultimo - y;
+    const impulso = performance.now() - cuando < 80 ? arrastre.velocidad * 180 : 0;
+    const paradas = Object.entries(corridas());
+    // Con un gesto claro se pasa al menos a la altura que sigue.
+    const siguen = Math.abs(d) < 24 ? paradas : paradas.filter(([, c]) => (d > 0 ? c > desde : c < desde));
+    const hasta = desde + d + impulso;
+    hoja.classList.remove('arrastrando');
+    arrastre = null;
+    poner(siguen.length ? siguen.reduce((a, b) => (Math.abs(b[1] - hasta) < Math.abs(a[1] - hasta) ? b : a))[0] : altura);
+}
+
+let apoyo = null;
+$('asa').addEventListener('pointerdown', (e) => {
+    recienArrastrada = false;
+    if (!seGuarda()) return;
+    apoyo = e.clientY;
+    $('asa').setPointerCapture(e.pointerId);
 });
 $('asa').addEventListener('pointermove', (e) => {
-    if (!arrastre) return;
-    const d = e.clientY - arrastre.y;
-    if (Math.abs(d) > 6) arrastre.movio = true;
-    hoja.style.transform = `translateY(${Math.min(Math.max(0, arrastre.desde + d), Math.max(0, hoja.offsetHeight - ASOMA))}px)`;
+    if (apoyo === null) return;
+    if (!arrastre && Math.abs(e.clientY - apoyo) > 6) { empezar(apoyo); recienArrastrada = true; }
+    if (arrastre) mover(e.clientY);
 });
-const soltar = (e) => {
-    if (!arrastre) return;
-    const d = e.clientY - arrastre.y;
-    hoja.classList.remove('arrastrando');
-    if (arrastre.movio) abierta = abierta ? d < 60 : d < -40;
-    arrastre = { ...arrastre, listo: true };
-    acomodar();
-};
-$('asa').addEventListener('pointerup', soltar);
-$('asa').addEventListener('pointercancel', soltar);
+for (const fin of ['pointerup', 'pointercancel']) $('asa').addEventListener(fin, () => { apoyo = null; soltar(); });
 $('asa').addEventListener('click', () => {
-    if (!(arrastre && arrastre.movio)) { abierta = !abierta; acomodar(); }
-    arrastre = null;
+    if (!recienArrastrada && seGuarda()) {
+        const nombres = Object.keys(corridas());
+        poner(altura === 'guardada' ? 'entera' : nombres[nombres.indexOf(altura) + 1] || 'guardada');
+    }
+    recienArrastrada = false;
 });
+
+let dedo = null;
+contenido.addEventListener('touchstart', (e) => {
+    dedo = seGuarda() && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+contenido.addEventListener('touchmove', (e) => {
+    if (arrastre && e.touches.length === 1) { e.preventDefault(); mover(e.touches[0].clientY); return; }
+    if (!dedo || !e.cancelable) return;
+    const dx = e.touches[0].clientX - dedo.x, dy = e.touches[0].clientY - dedo.y;
+    if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+    if (Math.abs(dy) > Math.abs(dx) && (dy > 0 ? contenido.scrollTop <= 0 : altura !== 'entera')) {
+        e.preventDefault();
+        empezar(e.touches[0].clientY);
+    }
+    dedo = null;
+}, { passive: false });
+for (const fin of ['touchend', 'touchcancel']) contenido.addEventListener(fin, () => { dedo = null; soltar(); });
 
 let relojAviso;
 function avisar(texto) {
@@ -185,7 +240,7 @@ function inicio() {
     mostrar(`<h1>Tocá una parcela</h1>
         <p class="suave">Vas a ver su tamaño, su dirección y qué se puede construir en la zona.</p>
         <button type="button" class="boton entero lleno" data-ir="barrios">Elegir un barrio</button>
-        <p class="suave chico">Datos actualizados el ${fecha}</p>`);
+        <p class="suave chico">Datos actualizados el ${fecha}</p>`, { portada: true });
 }
 
 function pantalla() {
@@ -337,7 +392,8 @@ $('b-medir').addEventListener('click', () => {
     marcar(null);
     history.pushState(null, '', location.pathname);
     medidor.abrir();
-    abierta = true;
+    enPortada = false;
+    altura = 'entera';
     acomodar();
     return $('b-medir').setAttribute('aria-pressed', 'true');
 });
@@ -369,6 +425,7 @@ contenido.addEventListener('change', (e) => {
     if (!e.target.dataset.capa) return;
     visibles[e.target.dataset.capa] = e.target.checked;
     actualizarCapas();
+    despejarNombres();
 });
 
 // Los nombres de barrio se ven de lejos; de cerca taparían los lotes.
@@ -379,7 +436,18 @@ function actualizarCapas() {
         if (va !== mapa.hasLayer(capa)) { if (va) capa.addTo(mapa); else capa.remove(); }
     }
 }
-mapa.on('zoomend', actualizarCapas);
+// Dos nombres que se pisan no se leen: queda el del barrio con más parcelas.
+function despejarNombres() {
+    if (!capas.barrios || !mapa.hasLayer(capas.barrios)) return;
+    const puestos = [];
+    for (const m of capas.barrios.getLayers()) {
+        const r = m.getElement().firstChild.getBoundingClientRect();
+        const pisa = puestos.some((q) => r.left < q.right + 6 && r.right > q.left - 6 && r.top < q.bottom + 2 && r.bottom > q.top - 2);
+        m.getElement().classList.toggle('tapado', pisa);
+        if (!pisa) puestos.push(r);
+    }
+}
+mapa.on('zoomend', () => { actualizarCapas(); requestAnimationFrame(despejarNombres); });
 
 let yo;
 $('b-yo').addEventListener('click', () => {
@@ -431,10 +499,13 @@ async function arrancar() {
     if (edificado) capas.edificado = capaPlano(edificado, { relleno: 'rgba(108,132,121,.45)', orden: 1 });
     if (fondo) {
         capas.arroyos = L.polyline(fondo.arroyos, { color: '#2f8fd0', weight: 2.5, opacity: .8, interactive: false });
-        capas.barrios = L.layerGroup(fondo.barrios.map(({ nombre, contorno: c }) =>
+        const lotes = new Map(barrios.map((b) => [b.nombre, b.lotes.length]));
+        const porTamano = [...fondo.barrios].sort((x, y) => (lotes.get(y.nombre) || 0) - (lotes.get(x.nombre) || 0));
+        capas.barrios = L.layerGroup(porTamano.map(({ nombre, contorno: c }) =>
             L.marker(L.latLngBounds(c).getCenter(), { interactive: false, keyboard: false, icon: L.divIcon({ className: 'barrio', html: `<span>${esc(nombre)}</span>` }) })));
     }
     actualizarCapas();
+    despejarNombres();
 }
 
 // Para enlazar un lote sin nomenclatura hace falta un punto que caiga adentro.

@@ -34,7 +34,7 @@
          numero para que ningun navegador siga usando la copia vieja.
          ================================================================== -->
     <link rel="stylesheet" href="css/app.css?v=23">
-    <link rel="stylesheet" href="css/herramientas.css?v=2">
+    <link rel="stylesheet" href="css/herramientas.css?v=3">
 </head>
 <body class="bg-slate-50 flex flex-col">
 
@@ -257,60 +257,58 @@
 
                 <div class="filter-group acordeon">
                     <button onclick="toggleFilter('informe-panel-content', 'icon-informe')" class="acordeon-cab" aria-expanded="false" aria-controls="informe-panel-content">
-                        <span class="acordeon-icono material-icons">summarize</span>
-                        <span class="acordeon-texto"><span class="acordeon-titulo">Generar informe</span><span class="acordeon-detalle">Informe parcelario y plano por superficie</span></span>
+                        <span class="acordeon-icono material-icons">bar_chart</span>
+                        <span class="acordeon-texto"><span class="acordeon-titulo">Estadística parcelaria</span><span class="acordeon-detalle">Por barrio, zona y superficie</span></span>
                         <span id="icon-informe" class="acordeon-flecha material-icons">expand_more</span>
                     </button>
 
+                    <!-- Lo maneja web/js/informe.js -->
                     <div id="informe-panel-content" class="hidden acordeon-cuerpo">
-                        <p class="acordeon-nota pt-4">
-                            Informe parcelario con unidades PH, parcelas baldías y edificadas por barrio, infografías zonales y planos por superficie y estado de edificación. Edite los rangos si lo necesita.
-                        </p>
-                        <p class="acordeon-nota acordeon-nota-tenue">
-                            Use m²: en “A - B”, A se incluye y B se excluye. Los rangos no deben superponerse; use “&lt;” o “&gt;” para los extremos.
-                        </p>
-                        <div class="grid grid-cols-2 gap-2 px-4 pb-4">
-                            <label class="campo-etiqueta">Grupo 1
-                                <input id="informe-rango-1" class="informe-rango campo w-full mt-1" value="&lt; 350" inputmode="decimal" aria-label="Rango de superficie grupo 1">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 2
-                                <input id="informe-rango-2" class="informe-rango campo w-full mt-1" value="350 - 500" inputmode="decimal" aria-label="Rango de superficie grupo 2">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 3
-                                <input id="informe-rango-3" class="informe-rango campo w-full mt-1" value="500 - 800" inputmode="decimal" aria-label="Rango de superficie grupo 3">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 4
-                                <input id="informe-rango-4" class="informe-rango campo w-full mt-1" value="800 - 1000" inputmode="decimal" aria-label="Rango de superficie grupo 4">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 5
-                                <input id="informe-rango-5" class="informe-rango campo w-full mt-1" value="1000 - 1500" inputmode="decimal" aria-label="Rango de superficie grupo 5">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 6
-                                <input id="informe-rango-6" class="informe-rango campo w-full mt-1" value="1500 - 2500" inputmode="decimal" aria-label="Rango de superficie grupo 6">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 7
-                                <input id="informe-rango-7" class="informe-rango campo w-full mt-1" value="2500 - 5000" inputmode="decimal" aria-label="Rango de superficie grupo 7">
-                            </label>
-                            <label class="campo-etiqueta">Grupo 8
-                                <input id="informe-rango-8" class="informe-rango campo w-full mt-1" value="5000 - 10000" inputmode="decimal" aria-label="Rango de superficie grupo 8">
-                            </label>
-                            <label class="col-span-2 campo-etiqueta">Grupo 9
-                                <input id="informe-rango-9" class="informe-rango campo w-full mt-1" value="&gt; 10000" inputmode="decimal" aria-label="Rango de superficie grupo 9">
-                            </label>
+                        <div class="est">
+                            <div>
+                                <label class="campo-etiqueta" for="est-alcance">Qué abarca</label>
+                                <select id="est-alcance" class="campo w-full"><option value="">Todo Merlo</option></select>
+                            </div>
+                            <div>
+                                <div class="est-fila">
+                                    <span class="campo-etiqueta" id="est-titulo-grupos">Parcelas según su superficie (m²)</span>
+                                    <button type="button" id="est-editar" class="est-enlace" aria-expanded="false" aria-controls="est-lista">Cambiar</button>
+                                </div>
+                                <div id="est-grafico"></div>
+                                <div id="est-lista" hidden>
+                                    <ol id="est-grupos" class="est-grupos" aria-labelledby="est-titulo-grupos"></ol>
+                                    <div class="est-pie">
+                                        <button type="button" id="est-agregar" class="est-enlace">Agregar un corte</button>
+                                        <button type="button" id="est-originales" class="est-enlace">Volver a los originales</button>
+                                    </div>
+                                </div>
+                                <p id="est-sin-superficie" class="est-nota" hidden></p>
+                            </div>
+                            <fieldset class="est-incluye">
+                                <legend class="campo-etiqueta">Qué incluye</legend>
+                                <label class="est-check" id="est-fila-barrios"><input type="checkbox" id="est-barrios" checked>Cuadro por barrio</label>
+                                <label class="est-check"><input type="checkbox" id="est-zonas" checked>Cuadro por zona</label>
+                                <label class="est-check"><input type="checkbox" id="est-planos" checked>Planos de superficie y edificación</label>
+                            </fieldset>
+                            <button type="button" id="est-ver" class="boton-primario">Ver informe</button>
+                            <div class="est-otros">
+                                <div class="est-otro">
+                                    <span class="material-icons" aria-hidden="true">map</span>
+                                    <button type="button" id="est-plano" class="est-otro-accion">Plano para imprimir</button>
+                                    <select id="est-hoja" class="campo" aria-label="Tamaño de la hoja del plano">
+                                        <option value="A3">A3</option>
+                                        <option value="A1">A1</option>
+                                        <option value="A0">A0</option>
+                                        <option value="4A0">4A0</option>
+                                    </select>
+                                </div>
+                                <div class="est-otro">
+                                    <span class="material-icons" aria-hidden="true">table_view</span>
+                                    <button type="button" id="est-planilla" class="est-otro-accion">Descargar planilla para Excel</button>
+                                </div>
+                            </div>
+                            <p id="est-estado" class="est-nota" role="status" aria-live="polite" hidden></p>
                         </div>
-                        <div class="px-4 pb-2">
-                            <button id="imprimir-plano-superficie" onclick="imprimirPlanoSuperficie()"
-                                class="boton-secundario w-full">
-                                Imprimir solo plano · ISO FULL 4A0
-                            </button>
-                        </div>
-                        <div class="px-4 pb-4">
-                            <button id="generar-informe" onclick="generarInformeParcelario()"
-                                class="boton-primario w-full">
-                                Generar e imprimir informe
-                            </button>
-                        </div>
-                        <div id="informe-resumen" role="status" aria-live="polite" class="hidden text-[9px] font-bold text-slate-500 text-center px-4 pb-4"></div>
                     </div>
                 </div>
             </div>
@@ -538,8 +536,9 @@
     <!-- config.js va primero: define a qué servidor le pide los datos app.js -->
     <script src="js/config.js?v=24"></script>
     <script src="js/interaccion.js?v=1"></script>
-    <script src="js/app.js?v=47"></script>
+    <script src="js/app.js?v=48"></script>
     <script src="js/herramientas.js?v=2"></script>
     <script src="js/tablero.js?v=2"></script>
+    <script src="js/informe.js?v=1"></script>
 </body>
 </html>

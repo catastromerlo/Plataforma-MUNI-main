@@ -23,6 +23,7 @@ const imp = require('./importador');
 const subida = require('./subida');
 const auth = require('../auth');
 
+const SIN_BASE = 'La base donde se guarda el plano no está configurada. Avisale a quien instaló el visor.';
 const NOMBRE_COOKIE = 'visor_admin';
 const HORAS = Number(process.env.PLANO_ADMIN_HORAS) > 0 ? Number(process.env.PLANO_ADMIN_HORAS) : 8;
 const DURACION_MS = HORAS * 60 * 60 * 1000;
@@ -127,7 +128,7 @@ async function conCliente(fn) {
 // Corre una acción con un cliente de la base, o 503 si no está configurada.
 async function conBase(res, fn) {
     if (!configurada()) {
-        return res.status(503).json({ error: 'La base del plano no está configurada en el servidor (.env).' });
+        return res.status(503).json({ error: SIN_BASE });
     }
     try {
         return await conCliente(fn);
@@ -163,7 +164,7 @@ function montar(app, express) {
             const mal = auth.confirmarClave(req, clave);
             if (mal) return res.status(mal.codigo).json({ error: mal.error });
         } else if (!claveConfigurada()) {
-            return res.status(503).json({ error: 'No hay clave de administración configurada en el servidor (PLANO_ADMIN_CLAVE).' });
+            return res.status(503).json({ error: 'El panel todavía no está habilitado. Avisale a quien instaló el visor.' });
         } else if (fallosRecientes() >= 5) {
             return res.status(429).json({ error: 'Demasiados intentos. Esperá 15 minutos.' });
         } else if (!claveOk(clave)) {
@@ -212,7 +213,7 @@ function montar(app, express) {
     // Subir un plano: el DXF tal cual, o el .json ya convertido. Responde apenas
     // termina de recibirlo; el resto se sigue con /trabajo.
     app.post('/api/admin/plano/subir', async (req, res) => {
-        if (!configurada()) return res.status(503).json({ error: 'La base del plano no está configurada en el servidor (.env).' });
+        if (!configurada()) return res.status(503).json({ error: SIN_BASE });
         try {
             const archivo = path.basename(String(req.query.archivo || 'plano')).slice(0, 200);
             return res.status(202).json(await subida.recibir(req, { archivo, usuario: req.usuario, conCliente }));

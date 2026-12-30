@@ -4,17 +4,15 @@ Visor web de las parcelas de Villa de Merlo (San Luis) para la Municipalidad.
 Mapa interactivo sobre Leaflet, con la ficha catastral de cada parcela
 consultada en vivo contra la base municipal.
 
-El panel lateral incluye **Generar informe**: resume las parcelas dibujadas,
-las unidades de propiedad horizontal por barrio y una muestra de identificadores.
-Incluye infografías de distribución de superficies por zonificación con la
-cantidad de parcelas en los mismos nueve rangos editables del panel y la media
-aritmética y la superficie exacta más frecuente marcadas sobre sus grupos
-correspondientes.
-El informe también genera un plano apaisado de parcelas clasificadas por esos
-nueve rangos. Las superficies se consultan en vivo en la base municipal. El
-botón **Imprimir solo plano** genera además una lámina vectorial ISO FULL 4A0
-(2378 × 1682 mm), sin el resto
-del informe, para ampliar el PDF sin pixelar las parcelas.
+El panel lateral incluye **Estadística parcelaria**: cuenta las parcelas del
+plano por barrio, por zona y por superficie, y cuántas están edificadas o
+baldías, para todo Merlo o para un solo barrio. Los grupos de superficie se
+arman moviendo los cortes entre uno y otro, así no se superponen ni dejan
+huecos. Genera un informe para imprimir en A4, Oficio, Legal, Carta o A3, un
+plano de superficies en esas hojas y en A2, A1, A0 o 4A0, y una planilla para
+Excel con una fila por parcela. Todo sale de una sola consulta a la base
+municipal (`/api/informe/parcelas`), por eso los cuadros y los planos
+coinciden.
 
 La capa opcional **Hidrografía** muestra los arroyos desde `web/datos/Arroyos.json`;
 está desactivada por defecto y se habilita desde el control de capas.

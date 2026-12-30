@@ -33,7 +33,7 @@ const path = require('path');
 const RAIZ = path.join(__dirname, '..');
 const ORIGINAL = path.join(RAIZ, 'docs', 'Index-monolitico-original.html.bak');
 const HTML = path.join(RAIZ, 'web', 'index.html');
-const JS = ['app.js', 'herramientas.js', 'tablero.js'].map((f) => path.join(RAIZ, 'web', 'js', f));
+const JS = ['app.js', 'herramientas.js', 'tablero.js', 'informe.js'].map((f) => path.join(RAIZ, 'web', 'js', f));
 const SERVIDOR = path.join(RAIZ, 'servidor', 'server.js');
 
 /**
@@ -51,11 +51,10 @@ const CAPACIDADES = [
     ['Filtro por edificación',       'edificacion'],
     ['Búsqueda de comercios por rubro', 'buscarComercios'],
     ['Pintado de comercios por nomenclatura', 'pintarComerciosEnMapa'],
-    ['Generación de informe parcelario por barrio', 'generarInformeParcelario'],
-    ['Conteos y planos parcelarios por estado de edificación', 'crearIndiceEstadosEdificacionInforme'],
-    ['Infografías zonales con nueve rangos, media y moda de superficie', 'dibujarInfografiaZona'],
-    ['Plano parcelario clasificado por superficie', 'dibujarMapaInformeParcelario'],
-    ['Impresión independiente del plano ISO FULL 4A0', 'imprimirPlanoSuperficie'],
+    ['Estadística parcelaria por barrio y zona', 'armarInforme'],
+    ['Planos por superficie y edificación', 'dibujarPlanoParcelario'],
+    ['Plano de superficies en hoja grande', 'armarPlano'],
+    ['Planilla de parcelas para Excel', 'armarPlanilla'],
     ['Limpiar filtros',              'limpiarFiltros'],
     ['Pintar resultados en el mapa', 'paintMapFromFilter'],
     ['Tabla de resultados',          'abrirModalResultados'],
@@ -81,10 +80,7 @@ const ENDPOINTS = [
     'api/edificacion',
     'api/comercios/opciones',
     'api/comercios',
-    'api/informe/superficies',
-    'api/informe/distribucion-zonas',
-    'api/informe/mapa-superficies',
-    'api/informe/estados-edificacion',
+    'api/informe/parcelas',
     'api/tablero'
 ];
 

@@ -31,7 +31,7 @@
 //   /api/filtrar      búsqueda por superficie / zona / barrio (los filtros)
 //   /api/opciones     las listas de zonas y barrios que existen en la base
 //   /api/comercios/*  rubros y resultados de comercios del catastro
-//   /api/informe/*    datos en vivo para el informe parcelario
+//   /api/informe/parcelas  datos en vivo para la estadística parcelaria
 //   /api/superficie   /api/edificacion   búsquedas sueltas más viejas
 // ============================================================================
 
@@ -1013,245 +1013,78 @@ app.get('/api/comercios/opciones', async (req, res) => {
     }
 });
 
-app.post('/api/informe/superficies', express.json({ limit: '32kb' }), async (req, res) => {
-    const activePool = getPool();
-    if (!activePool) {
-        return res.status(503).json({ error: 'La base municipal no está disponible para consultar superficies.' });
-    }
-
-    const padronesRecibidos = req.body && req.body.padrones;
-    if (!Array.isArray(padronesRecibidos) || padronesRecibidos.length === 0 ||
-        padronesRecibidos.length > 200 ||
-        padronesRecibidos.some((padron) =>
-            typeof padron !== 'string' || !padron.trim() || padron.trim().length > 40
-        )) {
-        return res.status(400).json({ error: 'La lista de padrones del informe es inválida.' });
-    }
-
-    try {
-        const padrones = [...new Set(padronesRecibidos.map((padron) => padron.trim()))];
-        const request = activePool.request();
-        const parametros = padrones.map((padron, indice) => {
-            const nombre = `padron${indice}`;
-            request.input(nombre, sql.VarChar(40), padron);
-            return `@${nombre}`;
-        });
-        const resultado = await request.query(`
-            SELECT DISTINCT
-                LTRIM(RTRIM(NRO_RENTA)) AS PADRON,
-                LTRIM(RTRIM(NOMENCLA)) AS NOMENCLA,
-                SUP_TER
-            FROM PROGRAM.dbo.VI_GIS_CATASTRO_PADRON
-            WHERE LTRIM(RTRIM(NRO_RENTA)) IN (${parametros.join(', ')})
-        `);
-        res.json(resultado.recordset);
-    } catch (err) {
-        console.error('Error al consultar superficies para el informe parcelario:', err);
-        res.status(500).json({ error: 'No se pudieron consultar las superficies del informe.' });
-    }
-});
-
-function validarRangosSuperficieInforme(rangosRecibidos, recurso = 'informe') {
-    if (!Array.isArray(rangosRecibidos) || rangosRecibidos.length !== 9) {
-        const articulo = recurso === 'plano' ? 'El plano' : 'El informe';
-        return { error: `${articulo} requiere exactamente nueve rangos de superficie.` };
-    }
-
-    const rangos = [];
-    for (let indice = 0; indice < rangosRecibidos.length; indice++) {
-        const rango = rangosRecibidos[indice];
-        const minimo = rango && rango.minimo;
-        const maximo = rango && rango.maximo;
-        if (!rango ||
-            (minimo !== null && (typeof minimo !== 'number' || !Number.isFinite(minimo) || minimo < 0)) ||
-            (maximo !== null && (typeof maximo !== 'number' || !Number.isFinite(maximo) || maximo <= 0)) ||
-            (minimo === null && maximo === null) ||
-            (minimo !== null && maximo !== null && minimo >= maximo) ||
-            typeof rango.minimoExclusivo !== 'boolean' ||
-            typeof rango.maximoInclusivo !== 'boolean') {
-            return { error: `El rango ${indice + 1} no es válido.` };
+// ============================================================================
+// ENDPOINT: DATOS DE LA ESTADÍSTICA PARCELARIA
+// ----------------------------------------------------------------------------
+// Una sola consulta para todo el informe: superficie, edificación y zonas de
+// cada padrón activo. Los grupos, las cuentas y los planos los arma el
+// navegador (web/js/informe.js) con estas mismas filas, así todos los números
+// salen de la misma lista. No lleva titulares ni deuda.
+//
+// Cada fila es [padrón, superficie, 'E' | 'B' | '', [zonas]].
+// ============================================================================
+function juntarEstadistica(filas, filasZona) {
+    const padrones = new Map();
+    for (const f of filas) {
+        const padron = String(f.PADRON || '').trim();
+        if (!padron) continue;
+        const estado = { BALDIO: 'B', EDIFICADO: 'E' }[
+            String(f.BAL_EDIF || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()] || '';
+        const superficie = Number(f.SUP_TER) > 0 ? Number(f.SUP_TER) : null;
+        const p = padrones.get(padron);
+        if (!p) {
+            padrones.set(padron, { superficie, estado, choca: false, zonas: [] });
+            continue;
         }
-        rangos.push({
-            minimo,
-            maximo,
-            minimoExclusivo: rango.minimoExclusivo,
-            maximoInclusivo: rango.maximoInclusivo
-        });
+        // Un padrón puede venir en varias filas. Si se contradicen en el
+        // estado, no cuenta ni como baldío ni como edificado.
+        if (p.superficie === null) p.superficie = superficie;
+        if (estado && p.estado && estado !== p.estado) p.choca = true;
+        p.estado = p.estado || estado;
     }
-
-    const contieneLimite = (rango, valor) =>
-        (rango.minimo === null || valor > rango.minimo || (valor === rango.minimo && !rango.minimoExclusivo)) &&
-        (rango.maximo === null || valor < rango.maximo || (valor === rango.maximo && rango.maximoInclusivo));
-    for (let primero = 0; primero < rangos.length; primero++) {
-        for (let segundo = primero + 1; segundo < rangos.length; segundo++) {
-            const a = rangos[primero];
-            const b = rangos[segundo];
-            const inferior = Math.max(a.minimo === null ? -Infinity : a.minimo, b.minimo === null ? -Infinity : b.minimo);
-            const superior = Math.min(a.maximo === null ? Infinity : a.maximo, b.maximo === null ? Infinity : b.maximo);
-            if (inferior < superior ||
-                (inferior === superior && contieneLimite(a, inferior) && contieneLimite(b, inferior))) {
-                return { error: `Los rangos ${primero + 1} y ${segundo + 1} se superponen.` };
-            }
-        }
+    for (const f of filasZona) {
+        const p = padrones.get(String(f.PADRON || '').trim());
+        if (p && !p.zonas.includes(f.ZONA)) p.zonas.push(f.ZONA);
     }
-    return { rangos };
+    return [...padrones].map(([padron, p]) => [padron, p.superficie, p.choca ? '' : p.estado, p.zonas]);
 }
 
-function construirCondicionesRangosSuperficie(request, rangos, columnaSuperficie) {
-    return rangos.map((rango, indice) => {
-        const partes = [];
-        if (rango.minimo !== null) {
-            const nombre = `minimo${indice}`;
-            request.input(nombre, sql.Float, rango.minimo);
-            partes.push(`${columnaSuperficie} ${rango.minimoExclusivo ? '>' : '>='} @${nombre}`);
+app.get('/api/informe/parcelas', async (req, res) => {
+    const activePool = getPool();
+    if (!activePool) {
+        if (MODO_DEMO) {
+            const filas = cargarPadronesDePrueba().map(({ PADRON }) => ({ PADRON, ...atributosDePrueba(PADRON) }));
+            res.setHeader('X-Datos-De-Prueba', 'true');
+            return res.json({
+                demo: true,
+                parcelas: juntarEstadistica(filas, filas.map((f) => ({ PADRON: f.PADRON, ZONA: f.ZONIFICACION })))
+            });
         }
-        if (rango.maximo !== null) {
-            const nombre = `maximo${indice}`;
-            request.input(nombre, sql.Float, rango.maximo);
-            partes.push(`${columnaSuperficie} ${rango.maximoInclusivo ? '<=' : '<'} @${nombre}`);
-        }
-        return `(${partes.join(' AND ')})`;
-    });
-}
-
-app.post('/api/informe/distribucion-zonas', express.json({ limit: '8kb' }), async (req, res) => {
-    const activePool = getPool();
-    if (!activePool) {
-        return res.status(503).json({ error: 'La base municipal no está disponible para consultar superficies por zona.' });
-    }
-
-    const validacion = validarRangosSuperficieInforme(req.body && req.body.rangos);
-    if (validacion.error) {
-        return res.status(400).json({ error: validacion.error });
+        return res.status(503).json({ error: 'No hay conexión con la base municipal. Probá de nuevo en unos minutos.' });
     }
 
     try {
-        const request = activePool.request();
-        const condiciones = construirCondicionesRangosSuperficie(request, validacion.rangos, 'SUPERFICIE');
-        const casos = condiciones.map((condicion, indice) => `WHEN ${condicion} THEN ${indice + 1}`).join('\n');
-        const resultado = await request.query(`
-            WITH ParcelasZona AS (
-                SELECT DISTINCT
-                    LTRIM(RTRIM(p.NRO_RENTA)) AS PADRON,
-                    p.SUP_TER AS SUPERFICIE,
-                    LTRIM(RTRIM(f.CONCEPTO)) AS ZONIFICACION
-                FROM PROGRAM.dbo.VI_GIS_CATASTRO_PADRON p
-                INNER JOIN PROGRAM.dbo.VI_CPAR_FRENTES f
-                    ON LTRIM(RTRIM(f.NRO_RENTAS)) = LTRIM(RTRIM(p.NRO_RENTA))
-                WHERE p.NRO_RENTA IS NOT NULL
-                  AND LTRIM(RTRIM(p.NRO_RENTA)) <> ''
-                  AND f.CONCEPTO IS NOT NULL
-                  AND LTRIM(RTRIM(f.CONCEPTO)) <> ''
-                  AND p.SUP_TER > 0
-            ),
-            ParcelasClasificadas AS (
-                SELECT
-                    ZONIFICACION,
-                    SUPERFICIE,
-                    CASE ${casos} END AS GRUPO
-                FROM ParcelasZona
-            ),
-            Histograma AS (
-                SELECT
-                    ZONIFICACION,
-                    GRUPO,
-                    COUNT(*) AS CANTIDAD
-                FROM ParcelasClasificadas
-                WHERE GRUPO IS NOT NULL
-                GROUP BY ZONIFICACION, GRUPO
-            ),
-            Estadisticas AS (
-                SELECT ZONIFICACION, AVG(SUPERFICIE) AS MEDIA
-                FROM ParcelasClasificadas
-                WHERE GRUPO IS NOT NULL
-                GROUP BY ZONIFICACION
-            ),
-            FrecuenciaSuperficie AS (
-                SELECT ZONIFICACION, SUPERFICIE, COUNT(*) AS CANTIDAD
-                FROM ParcelasClasificadas
-                WHERE GRUPO IS NOT NULL
-                GROUP BY ZONIFICACION, SUPERFICIE
-            ),
-            ModaRankeada AS (
-                SELECT
-                    ZONIFICACION,
-                    SUPERFICIE AS MODA,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY ZONIFICACION
-                        ORDER BY CANTIDAD DESC, SUPERFICIE ASC
-                    ) AS ORDEN
-                FROM FrecuenciaSuperficie
-            )
-            SELECT h.ZONIFICACION, h.GRUPO, h.CANTIDAD, e.MEDIA, m.MODA
-            FROM Histograma h
-            INNER JOIN Estadisticas e ON e.ZONIFICACION = h.ZONIFICACION
-            INNER JOIN ModaRankeada m ON m.ZONIFICACION = h.ZONIFICACION AND m.ORDEN = 1
-            ORDER BY h.ZONIFICACION, h.GRUPO
-        `);
-        res.json(resultado.recordset);
+        // Hacen falta todas las parcelas: no aplicar MAX_ROWS.
+        const [padrones, zonas] = await Promise.all([
+            activePool.request().query(`
+                SELECT LTRIM(RTRIM(NRO_RENTA)) AS PADRON, SUP_TER, BAL_EDIF
+                FROM PROGRAM.dbo.VI_GIS_CATASTRO_PADRON
+                WHERE ACTIVO = 1
+                  AND NRO_RENTA IS NOT NULL
+                  AND LTRIM(RTRIM(NRO_RENTA)) <> ''
+                ORDER BY PADRON, NOMENCLA
+            `),
+            activePool.request().query(`
+                SELECT DISTINCT LTRIM(RTRIM(NRO_RENTAS)) AS PADRON, LTRIM(RTRIM(CONCEPTO)) AS ZONA
+                FROM PROGRAM.dbo.VI_CPAR_FRENTES
+                WHERE CONCEPTO IS NOT NULL AND LTRIM(RTRIM(CONCEPTO)) <> ''
+                ORDER BY PADRON, ZONA
+            `)
+        ]);
+        res.json({ demo: false, parcelas: juntarEstadistica(padrones.recordset, zonas.recordset) });
     } catch (err) {
-        console.error('Error al consultar la distribución por rangos y zona del informe parcelario:', err);
-        res.status(500).json({ error: 'No se pudo consultar la distribución por rangos y zona.' });
-    }
-});
-
-app.post('/api/informe/mapa-superficies', express.json({ limit: '8kb' }), async (req, res) => {
-    const activePool = getPool();
-    if (!activePool) {
-        return res.status(503).json({ error: 'La base municipal no está disponible para clasificar las superficies.' });
-    }
-
-    const validacion = validarRangosSuperficieInforme(req.body && req.body.rangos, 'plano');
-    if (validacion.error) {
-        return res.status(400).json({ error: validacion.error });
-    }
-    const rangos = validacion.rangos;
-
-    try {
-        const request = activePool.request();
-        const condiciones = construirCondicionesRangosSuperficie(request, rangos, 'SUP_TER');
-        const casos = condiciones.map((condicion, indice) => `WHEN ${condicion} THEN ${indice + 1}`).join('\n');
-        const resultado = await request.query(`
-            SELECT DISTINCT
-                LTRIM(RTRIM(NRO_RENTA)) AS PADRON,
-                SUP_TER,
-                CASE ${casos} END AS GRUPO
-            FROM PROGRAM.dbo.VI_GIS_CATASTRO_PADRON
-            WHERE NRO_RENTA IS NOT NULL
-              AND LTRIM(RTRIM(NRO_RENTA)) <> ''
-              AND SUP_TER IS NOT NULL
-              AND (${condiciones.join(' OR ')})
-        `);
-        res.json(resultado.recordset);
-    } catch (err) {
-        console.error('Error al consultar superficies para el plano del informe parcelario:', err);
-        res.status(500).json({ error: 'No se pudieron consultar las superficies para el plano.' });
-    }
-});
-
-app.get('/api/informe/estados-edificacion', async (req, res) => {
-    const activePool = getPool();
-    if (!activePool) {
-        return res.status(503).json({ error: 'La base municipal no está disponible para consultar estados de edificación.' });
-    }
-
-    try {
-        // El mapa necesita clasificar todas las geometrías; no aplicar MAX_ROWS.
-        const resultado = await activePool.request().query(`
-            SELECT DISTINCT
-                LTRIM(RTRIM(NRO_RENTA)) AS PADRON,
-                LTRIM(RTRIM(BAL_EDIF)) AS BAL_EDIF
-            FROM PROGRAM.dbo.VI_GIS_CATASTRO_PADRON
-            WHERE ACTIVO = 1
-              AND NRO_RENTA IS NOT NULL
-              AND LTRIM(RTRIM(NRO_RENTA)) <> ''
-              AND BAL_EDIF IS NOT NULL
-              AND LTRIM(RTRIM(BAL_EDIF)) <> ''
-        `);
-        res.json(resultado.recordset);
-    } catch (err) {
-        console.error('Error al consultar estados de edificación para el informe parcelario:', err);
-        res.status(500).json({ error: 'No se pudieron consultar los estados de edificación del informe.' });
+        console.error('❌ Error al consultar los datos de la estadística parcelaria:', err);
+        res.status(500).json({ error: 'No se pudieron leer los datos de Renta.' });
     }
 });
 

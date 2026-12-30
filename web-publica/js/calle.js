@@ -48,7 +48,7 @@ export function trazaDeCalle(calle, lineas) {
         .map((l) => ({ l, en: puesto(l[Math.floor(l.length / 2)]) })).sort((a, b) => a.en - b.en);
     const desde = pedazos[0].en, tramo = pedazos[pedazos.length - 1].en - desde || 1;
     for (const { l, en } of pedazos) {
-        const linea = L.polyline(l, { ...base, className: 'traza', color: '#d9480f', weight: 7 });
+        const linea = L.polyline(l, { ...base, className: 'traza', color: '#434c52', weight: 7 });
         linea.on('add', () => linea.getElement().style.setProperty('--turno', ((en - desde) / tramo).toFixed(3)));
         grupo.addLayer(linea);
     }

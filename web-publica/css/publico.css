@@ -116,6 +116,8 @@ dd.larga { font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: a
 .lista-zonas small { display: block; font-weight: 400; color: var(--gris); }
 .capa { display: flex; align-items: center; justify-content: space-between; min-height: 52px; border-top: 1px solid var(--linea); }
 .capa input { width: 24px; height: 24px; accent-color: var(--verde); }
+.lista-barrios button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; }
+.lista-barrios small { flex: none; }
 .medida { margin: 10px 0 2px; font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .aviso { position: fixed; z-index: 1200; left: 50%; bottom: calc(24px + var(--abajo)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; border-radius: 12px; background: #17251f; color: #fff; box-shadow: 0 4px 18px #11223355; }
 .barrio { width: auto !important; height: auto !important; transform-origin: center; white-space: nowrap; font-size: 12px; font-weight: 600; color: #3a4a43; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff; pointer-events: none; }
@@ -145,7 +147,7 @@ dd.larga { font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: a
 @keyframes latir { 50% { opacity: .45; } }
 .resultados, .leyenda { animation: bajar var(--mov-medio) var(--mov-curva); }
 .aviso { animation: subir var(--mov-medio) var(--mov-curva); }
-.contorno, .traza-borde, .lotes-calle { animation: aparecer var(--mov-largo) ease-out both; }
+.contorno, .barrio-elegido, .traza-borde, .lotes-calle { animation: aparecer var(--mov-largo) ease-out both; }
 .traza { animation: aparecer var(--mov-medio) ease-out both; animation-delay: calc(250ms + var(--turno, 0) * 1000ms); }
 .espera { height: 18px; margin-top: 14px; border-radius: 8px; background: #e6eeea; animation: latir 1.3s ease-in-out infinite; }
 .espera.corta { width: 60%; }

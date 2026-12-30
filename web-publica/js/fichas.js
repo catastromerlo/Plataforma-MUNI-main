@@ -44,7 +44,7 @@ export function fichaParcela(p, zonas, ruta, plano) {
             <div><b>${metros2(p.superficie)}</b><span>${p.segunPlano ? 'Superficie aproximada, según el plano' : 'Superficie'}</span></div>
             <div><b>${p.frente ? metros(p.frente) : 'Sin dato'}</b><span>Frente</span></div>
         </div>
-        ${p.zonas.map((c) => `<button type="button" class="zona" data-ir="${esc(ruta)}/zona/${encodeURIComponent(c)}">${punto(zonas.get(c))}<span><b>${esc(zonas.get(c).nombre)}</b>Qué se puede construir acá</span>${FLECHA}</button>`).join('')
+        ${p.zonas.map((c) => `<button type="button" class="zona" data-ir="${esc(ruta)}/zona/${encodeURIComponent(c)}"><span><b>${esc(zonas.get(c).nombre)}</b>Qué se puede construir acá</span>${FLECHA}</button>`).join('')
             || '<p class="sin-zona">La zona de esta parcela no está cargada. Consultala en Catastro.</p>'}
         <h2>Identificación</h2>
         <dl>
@@ -60,19 +60,39 @@ export function fichaParcela(p, zonas, ruta, plano) {
         <p class="nota">Información orientativa. No reemplaza un certificado ni una mensura.</p>`;
 }
 
+function zonasDe(lotes, zonas, encabezado) {
+    const suyas = new Map();
+    for (const p of lotes) for (const c of p.zonas) suyas.set(c, (suyas.get(c) || 0) + 1);
+    const orden = [...suyas].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    return orden.length ? `<h2>${encabezado}</h2><div class="fichitas">${orden.map(([c]) =>
+        `<button type="button" data-ir="zonas/${encodeURIComponent(c)}">${esc(zonas.get(c).nombre)}</button>`).join('')}</div>` : '';
+}
+const cuantas = (lotes) => (lotes.length === 1 ? '1 parcela' : `${cantidad(lotes.length)} parcelas`);
+
+export function listaDeBarrios(barrios) {
+    return `
+        <div class="cabeza"><div><h1>Barrios</h1><p class="suave">Elegí uno para verlo en el mapa.</p></div>${CERRAR}</div>
+        <ul class="lista-zonas lista-barrios">${barrios.map((b) =>
+            `<li><button type="button" data-ir="barrio/${encodeURIComponent(b.nombre)}">${esc(b.nombre)}<small>${cuantas(b.lotes)}</small></button></li>`).join('')}</ul>`;
+}
+
+export function fichaBarrio(barrio, zonas) {
+    return `
+        <button type="button" class="volver" data-ir="barrios">‹ Todos los barrios</button>
+        <div class="cabeza"><div><h1>${esc(barrio.nombre)}</h1><p class="suave">${cuantas(barrio.lotes)}</p></div>${CERRAR}</div>
+        ${zonasDe(barrio.lotes, zonas, 'Zonas del barrio')}
+        <p class="nota">Tocá una parcela para ver sus datos.</p>`;
+}
+
 export function fichaCalle(calle, zonas, conTraza) {
     const barrios = [...new Set(calle.lotes.map((p) => titulo(p.barrio)).filter((b) => b && !/sin definir/i.test(b)))];
-    const suyas = new Map();
-    for (const p of calle.lotes) for (const c of p.zonas) suyas.set(c, (suyas.get(c) || 0) + 1);
-    const orden = [...suyas].sort((a, b) => b[1] - a[1]).slice(0, 6);
     const numerada = calle.lotes.find((p) => parseInt(p.numero, 10) > 0);
     return `
         <div class="cabeza"><div><h1>${esc(titulo(calle.nombre))}</h1>
-            <p class="suave">${calle.lotes.length === 1 ? 'Una parcela' : `${cantidad(calle.lotes.length)} parcelas`} con esta dirección</p></div>${CERRAR}</div>
+            <p class="suave">${cuantas(calle.lotes)} con esta dirección</p></div>${CERRAR}</div>
         ${conTraza ? '' : '<p class="sin-zona">No tenemos el recorrido de esta calle. En el mapa están marcadas sus parcelas.</p>'}
         ${barrios.length ? `<p>${barrios.length === 1 ? 'Barrio' : 'Barrios'}: ${esc(barrios.slice(0, 4).join(', '))}${barrios.length > 4 ? ` y ${barrios.length - 4} más` : ''}.</p>` : ''}
-        ${orden.length ? `<h2>Zonas que atraviesa</h2><div class="fichitas">${orden.map(([c]) =>
-            `<button type="button" data-ir="zonas/${encodeURIComponent(c)}">${punto(zonas.get(c))}${esc(zonas.get(c).nombre)}</button>`).join('')}</div>` : ''}
+        ${zonasDe(calle.lotes, zonas, 'Zonas que atraviesa')}
         ${numerada ? `<p class="nota">Para ir a una casa, sumale el número en el buscador. Por ejemplo: ${esc(direccion(numerada))}.</p>` : ''}`;
 }
 

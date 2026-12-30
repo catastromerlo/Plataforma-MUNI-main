@@ -42,6 +42,16 @@ const clave = (v) => texto(v).toUpperCase();
 const sinAcentos = (v) => clave(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const positivo = (v) => { const n = Number(v); return v !== null && v !== '' && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
 
+// Los barrios salen del plano de Catastro. Acá solo se corrige cómo se escriben:
+// palabras pegadas y acentos. El que no tiene nombre es 272 Viviendas: así
+// figuran en Renta todas las parcelas que quedan adentro.
+const NOMBRES_BARRIO = {
+    '': '272 Viviendas', LosFresnos: 'Los Fresnos', LosTroncos: 'Los Troncos', SanCarlos: 'San Carlos', 'San Agustin': 'San Agustín',
+    'El Piquillin': 'El Piquillín', 'Francisca Hernandez': 'Francisca Hernández', 'Pequeño Pais': 'Pequeño País',
+    'Pueblo Comechingon': 'Pueblo Comechingón', 'Rene Favaloro': 'René Favaloro', 'Rincon del Este': 'Rincón del Este'
+};
+const MINIMO_LOTEO = 30;
+
 const leer = (nombre) => JSON.parse(fs.readFileSync(path.join(ORIGEN, FUENTES[nombre]), 'utf8'));
 
 function codificar(linea, escala) {
@@ -148,7 +158,21 @@ function ubicacionDe(v) {
     return /^ESQ/.test(s) ? 'E' : /^MED/.test(s) ? 'M' : null;
 }
 
-function armarParcelas({ parcelas, puntos }, renta, zonas) {
+function barriosDelPlano({ features }) {
+    return features.flatMap((f) => poligonosDe(f.geometry).map(([anillo]) => {
+        const nombre = texto(f.properties.Nombre);
+        return { nombre: NOMBRES_BARRIO[nombre] || nombre, anillo };
+    }));
+}
+
+const raices = (v) => sinAcentos(v).split(/[^A-Z0-9]+/).filter((w) => !/^(EL|LA|LOS|LAS|DE|DEL|DR)?$/.test(w)).map((w) => w.replace(/S$/, ''));
+function mismoBarrio(a, b) {
+    const [corto, largo] = [raices(a), raices(b)].sort((x, y) => x.length - y.length);
+    return corto.length > 0 && corto.every((w) => largo.includes(w));
+}
+
+function armarParcelas({ parcelas, puntos, barrios = [] }, renta, zonas) {
+    const porLoteo = new Map();
     const buscarPunto = indicePuntos(puntos.features);
     const zonaDe = traductorDeZonas(zonas);
     const listas = { calles: [], barrios: [], zonas: [] };
@@ -183,6 +207,18 @@ function armarParcelas({ parcelas, puntos }, renta, zonas) {
             if (codigo) codigos.add(codigo); else sinReconocer.set(nombre, (sinReconocer.get(nombre) || 0) + 1);
         }
 
+        // El barrio lo dice Renta. Si no lo tiene cargado, es el del plano.
+        const [contorno] = poligonos[0];
+        const centro = [0, 1].map((k) => contorno.reduce((s, q) => s + q[k], 0) / contorno.length);
+        const delPlano = (barrios.find((b) => adentro(centro, b.anillo)) || {}).nombre;
+        const deRenta = /SIN DEFINIR/.test(clave(fila.barrio)) ? '' : clave(fila.barrio);
+        if (deRenta) {
+            const l = porLoteo.get(deRenta) || { total: 0, propias: 0 };
+            l.total++;
+            if (delPlano && !mismoBarrio(deRenta, delPlano)) l.propias++;
+            porLoteo.set(deRenta, l);
+        }
+
         // La superficie de Renta en una PH es la de la unidad, no la del lote.
         const superficie = ph.length ? null : positivo(fila.superficie);
         const estados = filas.map((x) => estadoDe(x.estado));
@@ -194,7 +230,7 @@ function armarParcelas({ parcelas, puntos }, renta, zonas) {
             ph.length ? null : positivo(fila.frente),
             numerar('calles', clave(fila.calle)),
             /^0*$/.test(texto(fila.numero)) ? '' : texto(fila.numero),
-            numerar('barrios', clave(fila.barrio)),
+            numerar('barrios', deRenta || clave(delPlano)),
             [...codigos].map((c) => numerar('zonas', c)),
             estados.includes('E') ? 'E' : estados[0] || null,
             ubicacionDe(fila.ubicacion),
@@ -209,7 +245,9 @@ function armarParcelas({ parcelas, puntos }, renta, zonas) {
         if (codigos.size) cuenta.conZona++;
         else cuenta.sinZona[!padrones.length ? 'sinPadron' : !filas.length ? 'fueraDeRenta' : padrones.some((k) => renta.zonas.has(k)) ? 'sinFicha' : 'vacia']++;
     }
-    return { listas, p, lotes, cuenta, sinReconocer: [...sinReconocer].sort((a, b) => b[1] - a[1]) };
+    // Loteos que en Renta son un barrio y en el plano están dentro de otro.
+    const loteos = [...porLoteo].filter(([, l]) => l.total >= MINIMO_LOTEO && l.propias > l.total / 2).map(([nombre]) => nombre);
+    return { listas, p, lotes, loteos, cuenta, sinReconocer: [...sinReconocer].sort((a, b) => b[1] - a[1]) };
 }
 
 const porQueSinZona = ({ sinZona: z }) => `${z.vacia} no la tienen cargada en Renta, ${z.sinFicha} tienen un nombre sin ficha, ` +
@@ -226,12 +264,14 @@ function escribir(destino, nombre, contenido) {
 //           ubicacion, estado }), zonas: Map(padrón -> [nombres]), fecha, demo }
 function generar(renta, destino = DESTINO) {
     const { zonas } = JSON.parse(fs.readFileSync(RUTA_ZONAS, 'utf8'));
-    const r = armarParcelas({ parcelas: leer('parcelas'), puntos: leer('puntos') }, renta, zonas);
+    const barrios = barriosDelPlano(leer('barrios'));
+    const r = armarParcelas({ parcelas: leer('parcelas'), puntos: leer('puntos'), barrios }, renta, zonas);
     if (!r.p.length) throw new Error('El plano no tiene parcelas. Se conservan los datos públicos anteriores.');
 
     escribir(destino, 'edificado.json', leer('edificado').features.flatMap((f) => poligonosDe(f.geometry).map((a) => codificar(a[0], ESCALA.fondo))));
     escribir(destino, 'fondo.json', {
-        barrios: leer('barrios').features.flatMap((f) => poligonosDe(f.geometry).map((a) => [texto(f.properties.Nombre), codificar(a[0], ESCALA.fondo)])),
+        barrios: barrios.map((b) => [b.nombre, codificar(b.anillo, ESCALA.fondo)]),
+        loteos: r.loteos,
         arroyos: (leer('arroyos').geometries || []).flatMap((g) => (g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [])
             .map((l) => codificar(l, ESCALA.fondo)))
     });
@@ -246,4 +286,4 @@ function generar(renta, destino = DESTINO) {
     return r;
 }
 
-module.exports = { generar, porQueSinZona, armarParcelas, traductorDeZonas, FUENTES, ORIGEN, DESTINO, RUTA_ZONAS, RUTA_EJES, clave, texto };
+module.exports = { generar, porQueSinZona, armarParcelas, barriosDelPlano, traductorDeZonas, FUENTES, ORIGEN, DESTINO, RUTA_ZONAS, RUTA_EJES, clave, texto };

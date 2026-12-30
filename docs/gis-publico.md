@@ -84,9 +84,21 @@ ficha lo dice. "Calle pública" y similares no se tratan como una calle.
 La licencia de OpenStreetMap (ODbL) pide mostrar "© OpenStreetMap", que aparece
 en el mapa junto con el recorrido. No sacarlo.
 
+## Barrios
+
+La lista y el buscador ofrecen 50: los 45 del plano de Catastro, con su contorno,
+y 5 loteos que en Renta son un barrio aparte (Calaguala, Despertar del Valle,
+Costa del Molino, San Cayetano y Social 32 Viviendas), de los que se pintan las
+parcelas. La cantidad de parcelas de cada barrio sale de ubicarlas en el plano.
+
+En la ficha de cada parcela va el barrio que dice Renta. Con los datos del
+29/12/2026 hay 1.447 sin barrio cargado: 1.442 toman el del plano y 5 quedan sin
+barrio. Los nombres pegados o sin acento se corrigen en `NOMBRES_BARRIO`, en
+`servidor/publico/generar.js`. Si aparece uno nuevo, se agrega ahí.
+
 ## Mapa por zonas
 
-Se pinta el grupo de la zona: centrales, comerciales, residenciales, turísticas
+Es una capa que arranca apagada y se prende desde el botón de capas. Se pinta el grupo de la zona: centrales, comerciales, residenciales, turísticas
 y otras. Los colores están en `web-publica/js/grupos.js`. Las parcelas sin zona
 van rayadas, como "Sin dato", nunca con un color. Si una parcela tiene dos zonas
 de grupos distintos (son 23) se pinta con la primera y la ficha muestra las dos.

@@ -4,8 +4,6 @@
 const ORIGEN = [-65, -32.3];
 const CELDAS = 2 ** 16;         // mismo tamaño que un cuadro del mapa en zoom 16
 
-export const sinAcentos = (v) => String(v || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
 function decodificar(numeros, escala) {
     const puntos = new Array(numeros.length / 2);
     let x = 0, y = 0;
@@ -63,7 +61,7 @@ export class Dibujo {
     }
 }
 
-function adentro(x, y, anillos) {
+export function adentro(x, y, anillos) {
     let si = false;
     for (const a of anillos) for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) {
         if ((a[i + 1] > y) !== (a[j + 1] > y) && x < (a[j] - a[i]) * (y - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) si = !si;
@@ -110,6 +108,7 @@ export async function cargarFondo() {
     const d = await pedir('datos/fondo.json');
     return {
         barrios: d.barrios.map(([nombre, a]) => ({ nombre, contorno: decodificar(a, 1e6) })),
+        loteos: d.loteos || [],
         arroyos: d.arroyos.map((a) => decodificar(a, 1e6))
     };
 }

@@ -34,7 +34,7 @@ fs.symlinkSync(path.join(RAIZ, 'servidor', 'node_modules'), path.join(TMP, 'serv
 fs.writeFileSync(path.join(TMP, 'servidor', '.env'), 'DB_PASSWORD=TRAMPA');
 
 const { crear, leerRenta } = require(path.join(TMP, 'servidor/publico/sincronizar'));
-const { traductorDeZonas } = require(path.join(TMP, 'servidor/publico/generar'));
+const { traductorDeZonas, armarParcelas, barriosDelPlano } = require(path.join(TMP, 'servidor/publico/generar'));
 const { trazar, esGenerica, parecido } = require(path.join(TMP, 'servidor/publico/calles'));
 const PUBLICADO = path.join(TMP, 'web-publica', 'datos');
 const PLANO = path.join(TMP, 'web/datos/Merlo2026Parcelas-V1.json');
@@ -127,6 +127,17 @@ const pruebas = {
         for (const [t, espera] of [['inde', 'INDEPENDENCIA'], ['indpendencia', 'INDEPENDENCIA'], ['avenida sol', 'AV. DEL SOL'], ['presidente peron', 'PTE. PERÓN'],
             ['ruta 5', 'RUTA NRO. 5'], ['del sol 125', 'AV. DEL SOL 120'], ['ruta 5 180', 'RUTA NRO. 5 180'], ['independencia 9000', 'INDEPENDENCIA'], ['xyzw', ''], ['a', '']]) assert.strictEqual(dice(t), espera, `"${t}"`);
         assert(b.buscar('calle publica').every((o) => o.parcela), 'calle pública no es una calle');
+    },
+    'completa el barrio con el plano y separa los loteos': async () => {
+        const cuadrado = (x) => [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 1], [x, 0]].map(([a, b]) => [-65 + a / 1000, -32.3 + b / 1000])];
+        const plano = barriosDelPlano({ features: [{ properties: { Nombre: 'LosFresnos' }, geometry: { type: 'Polygon', coordinates: [[[-65.01, -32.31], [-64.8, -32.31], [-64.8, -32.29], [-65.01, -32.29], [-65.01, -32.31]]] } }] });
+        assert.strictEqual(plano[0].nombre, 'Los Fresnos');
+        const dice = (i) => (i === 0 ? null : i === 1 ? '1- SIN DEFINIR' : i < 40 ? 'CALAGUALA' : 'LOS FRESNOS');
+        const filas = Array.from({ length: 80 }, (_, i) => i);
+        const r = armarParcelas({ parcelas: { features: filas.map((i) => ({ properties: { NRO_RENTA: `K${i}` }, geometry: { type: 'Polygon', coordinates: cuadrado(i * 2) } })) }, puntos: { features: [] }, barrios: plano },
+            { padrones: new Map(filas.map((i) => [`K${i}`, { barrio: dice(i) }])), zonas: new Map() }, zonas);
+        assert.deepStrictEqual([0, 1, 2, 50].map((i) => r.listas.barrios[r.p[i][7]]), ['LOS FRESNOS', 'LOS FRESNOS', 'CALAGUALA', 'LOS FRESNOS']);
+        assert.deepStrictEqual(r.loteos, ['CALAGUALA']);
     },
     'a la base no le pide datos sensibles y solo lee': async () => {
         const sql = consultas.join(' ');

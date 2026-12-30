@@ -1,6 +1,6 @@
 // Sugerencias mientras se escribe. Perdona acentos, abreviaturas y errores de
 // tipeo: "indpendencia" encuentra Independencia y "avenida" encuentra "AV.".
-import { sinAcentos } from './datos.js';
+import { sinAcentos } from './texto.js';
 
 const LARGAS = {
     AV: ['AVENIDA', 'AVDA'], BV: ['BOULEVARD', 'BULEVAR'], PJE: ['PASAJE'], GRAL: ['GENERAL'], CNEL: ['CORONEL'], PTE: ['PRESIDENTE'],
@@ -36,18 +36,20 @@ function parecido(escrita, palabra) {
     return menor <= tolera ? 2 + menor : Infinity;
 }
 
-export function crearBuscador(parcelas, nombres, esGenerica) {
+export function crearBuscador(parcelas, nombres, esGenerica, barrios = []) {
     const calles = nombres.map((nombre, indice) => ({
         indice, nombre, generica: esGenerica(nombre), lotes: [],
         palabras: partir(nombre).map((w) => [w, ...(LARGAS[w] || [])])
     }));
     for (const p of parcelas) if (calles[p.calleIndice]) calles[p.calleIndice].lotes.push(p);
 
-    function buscarCalles(escritas) {
+    const deBarrios = barrios.map((barrio) => ({ barrio, lotes: barrio.lotes, palabras: partir(barrio.nombre).map((w) => [w]) }));
+
+    function buscarCalles(escritas, lista = calles) {
         const pesan = escritas.filter((w) => !RELLENO.has(w));
         const usar = pesan.length ? pesan : escritas;
         const halladas = [];
-        for (const calle of calles) {
+        for (const calle of lista) {
             if (!calle.lotes.length) continue;
             let total = 0;
             const marcadas = new Map();
@@ -69,12 +71,16 @@ export function crearBuscador(parcelas, nombres, esGenerica) {
         return exactas.length ? exactas : halladas;
     }
 
-    // Devuelve [{ calle, marcadas }] y [{ parcela }], en el orden en que se muestran.
+    // Devuelve [{ calle, marcadas }], [{ barrio, marcadas }] y [{ parcela }], en el orden en que se muestran.
     function buscar(texto) {
         const junto = texto.toUpperCase().replace(/[\s.-]/g, '');
         if (/\d{8,}/.test(junto)) return parcelas.filter((p) => p.nomenclatura.replace(/-/g, '').startsWith(junto)).slice(0, 8).map((parcela) => ({ parcela }));
         const escritas = partir(texto);
         if (escritas.join('').length < 2) return [];
+
+        // Un barrio exacto va primero; si solo se parece, después de las calles.
+        const barriosHallados = buscarCalles(escritas, deBarrios).slice(0, 3).map((h) => ({ barrio: h.calle.barrio, marcadas: h.marcadas, bien: h.puntos < 1 }));
+        const conBarrios = (lista) => [...barriosHallados.filter((b) => b.bien), ...lista, ...barriosHallados.filter((b) => !b.bien)];
 
         const conCalle = (lista, maximo) => lista.filter((h) => !h.calle.generica).slice(0, maximo);
         const altura = escritas.length > 1 && /^\d+$/.test(escritas[escritas.length - 1]) ? Number(escritas[escritas.length - 1]) : null;
@@ -92,9 +98,9 @@ export function crearBuscador(parcelas, nombres, esGenerica) {
         };
         if (altura === null) {
             const genericas = enteras.filter((h) => h.calle.generica);
-            return [...conCalle(enteras, 6), ...(genericas.length ? direcciones(genericas, 3) : [])];
+            return conBarrios([...conCalle(enteras, 6), ...(genericas.length ? direcciones(genericas, 3) : [])]);
         }
-        if (enteras.length) return [...conCalle(enteras, 5), ...direcciones(enteras.filter((h) => h.calle.generica), 3)];
+        if (enteras.length) return conBarrios([...conCalle(enteras, 5), ...direcciones(enteras.filter((h) => h.calle.generica), 3)]);
         const sinNumero = buscarCalles(escritas.slice(0, -1));
         const cercanas = direcciones(sinNumero, 5), calle = conCalle(sinNumero, 1);
         // Si no hay ninguna casa cerca de esa altura, sirve más la calle entera.

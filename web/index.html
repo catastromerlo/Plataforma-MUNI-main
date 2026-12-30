@@ -34,7 +34,7 @@
          numero para que ningun navegador siga usando la copia vieja.
          ================================================================== -->
     <link rel="stylesheet" href="css/app.css?v=23">
-    <link rel="stylesheet" href="css/herramientas.css?v=3">
+    <link rel="stylesheet" href="css/herramientas.css?v=4">
 </head>
 <body class="bg-slate-50 flex flex-col">
 
@@ -290,17 +290,16 @@
                                 <label class="est-check"><input type="checkbox" id="est-zonas" checked>Cuadro por zona</label>
                                 <label class="est-check"><input type="checkbox" id="est-planos" checked>Planos de superficie y edificación</label>
                             </fieldset>
+                            <div>
+                                <label class="campo-etiqueta" for="est-hoja-informe">Hoja del informe</label>
+                                <select id="est-hoja-informe" class="campo w-full"></select>
+                            </div>
                             <button type="button" id="est-ver" class="boton-primario">Ver informe</button>
                             <div class="est-otros">
                                 <div class="est-otro">
                                     <span class="material-icons" aria-hidden="true">map</span>
                                     <button type="button" id="est-plano" class="est-otro-accion">Plano para imprimir</button>
-                                    <select id="est-hoja" class="campo" aria-label="Tamaño de la hoja del plano">
-                                        <option value="A3">A3</option>
-                                        <option value="A1">A1</option>
-                                        <option value="A0">A0</option>
-                                        <option value="4A0">4A0</option>
-                                    </select>
+                                    <select id="est-hoja-plano" class="campo" aria-label="Hoja del plano"></select>
                                 </div>
                                 <div class="est-otro">
                                     <span class="material-icons" aria-hidden="true">table_view</span>
@@ -539,6 +538,6 @@
     <script src="js/app.js?v=48"></script>
     <script src="js/herramientas.js?v=2"></script>
     <script src="js/tablero.js?v=2"></script>
-    <script src="js/informe.js?v=1"></script>
+    <script src="js/informe.js?v=2"></script>
 </body>
 </html>

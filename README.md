@@ -8,10 +8,11 @@ El panel lateral incluye **Estadística parcelaria**: cuenta las parcelas del
 plano por barrio, por zona y por superficie, y cuántas están edificadas o
 baldías, para todo Merlo o para un solo barrio. Los grupos de superficie se
 arman moviendo los cortes entre uno y otro, así no se superponen ni dejan
-huecos. Genera un informe para imprimir, un plano de superficies en A3, A1, A0
-o 4A0 y una planilla para Excel con una fila por parcela. Todo sale de una sola
-consulta a la base municipal (`/api/informe/parcelas`), por eso los cuadros y
-los planos coinciden.
+huecos. Genera un informe para imprimir en A4, Oficio, Legal, Carta o A3, un
+plano de superficies en esas hojas y en A2, A1, A0 o 4A0, y una planilla para
+Excel con una fila por parcela. Todo sale de una sola consulta a la base
+municipal (`/api/informe/parcelas`), por eso los cuadros y los planos
+coinciden.
 
 La capa opcional **Hidrografía** muestra los arroyos desde `web/datos/Arroyos.json`;
 está desactivada por defecto y se habilita desde el control de capas.

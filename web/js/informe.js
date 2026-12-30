@@ -17,7 +17,20 @@
         const SIN_BARRIO = 'Sin barrio asignado';
         const COLOR_ESTADO = { E: '#1f78b0', B: '#e0a030', '': '#d5dbe2' };
         const NOMBRE_ESTADO = { E: 'Edificada', B: 'Baldía', '': 'Sin dato' };
-        const HOJAS_PLANO = { A3: [420, 297], A1: [841, 594], A0: [1189, 841], '4A0': [2378, 1682] };
+        // En milímetros, con la hoja parada. "Oficio" no es una medida única: en
+        // Argentina se venden las dos, por eso el panel muestra los números.
+        const HOJAS = {
+            A4: { medidas: [210, 297] },
+            Oficio: { medidas: [216, 340] },
+            Legal: { medidas: [216, 356], nombre: 'Oficio largo (Legal)' },
+            Carta: { medidas: [216, 279] },
+            A3: { medidas: [297, 420] },
+            A2: { medidas: [420, 594], soloPlano: true },
+            A1: { medidas: [594, 841], soloPlano: true },
+            A0: { medidas: [841, 1189], soloPlano: true },
+            '4A0': { medidas: [1682, 2378], soloPlano: true }
+        };
+        const CLAVE_HOJAS = 'estadistica-hojas';
 
         let cortes = leerCortes();
         let datosEstadistica = null;
@@ -355,11 +368,13 @@
             .prueba { background: #fdf0d5; color: #7a4b00; font-weight: 600; }
             @media print { body { background: #fff; } .barra { display: none; } }`;
 
-        const ESTILO_INFORME = `
-            @page { size: A4; margin: 0; }
-            @page apaisada { size: A4 landscape; margin: 0; }
-            .hoja { position: relative; width: 210mm; min-height: 296.5mm; margin: 18px auto; padding: 16mm 16mm 18mm; background: #fff; }
-            .hoja.apaisada { page: apaisada; width: 297mm; min-height: 209.5mm; padding: 12mm 14mm; }
+        // El informe está diseñado sobre 210 mm de ancho. En las otras hojas se
+        // agranda en proporción, y lo que cambia es cuánto entra a lo alto.
+        const estiloInforme = (ancho, alto, escala) => `
+            @page { size: ${ancho}mm ${alto}mm; margin: 0; }
+            @page apaisada { size: ${alto}mm ${ancho}mm; margin: 0; }
+            .hoja { position: relative; zoom: ${escala}; width: 210mm; min-height: ${alto / escala - 0.5}mm; margin: 18px auto; padding: 16mm 16mm 18mm; background: #fff; }
+            .hoja.apaisada { page: apaisada; width: ${alto / escala}mm; min-height: 209.5mm; padding: 12mm 14mm; }
             .hoja > footer { position: absolute; left: 16mm; right: 16mm; bottom: 8mm; display: flex; justify-content: space-between; color: #6b7886; font-size: 8.5px; }
             header { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 2px solid #0b2f3d; line-height: 1.45; }
             header img { height: 54px; }
@@ -397,11 +412,13 @@
             .zonas td { height: 25px; }
             .zonas :is(td, th).celda { padding: 0 2px; text-align: center; }
             .zonas th.celda { padding-bottom: 5px; }
-            .zonas td.celda { width: 41px; border: 1.5px solid #fff; }
+            .zonas td.celda { border: 1.5px solid #fff; }
+            .zonas table { table-layout: fixed; }
+            .zonas td:first-child { overflow-wrap: anywhere; }
             .aclaracion { margin: 12px 0 0; color: #52606e; }
             .marca { border-bottom: 3px solid; }
             .plano { display: grid; grid-template-columns: 1fr 46mm; gap: 8mm; align-items: end; }
-            .plano svg { display: block; width: 100%; }
+            .plano svg { display: block; width: 100%; max-height: 158mm; }
             .leyenda li { display: grid; grid-template-columns: 13px 1fr auto; gap: 8px; align-items: center; height: 22px; font-size: 10px; }
             .leyenda i { width: 13px; height: 13px; }
             @media print { .hoja { margin: 0; break-after: page; } .hoja:last-child { break-after: auto; } }`;
@@ -457,21 +474,21 @@
                 </div></div>`;
         }
 
-        function hojasDeBarrios(datos, total) {
+        function hojasDeBarrios(datos, total, altoUtil) {
             const barrios = agruparParcelas(datos.parcelas, (p) => [p.barrio])
                 .map((b) => ({ ...b, ph: datos.unidadesPH.get(b.nombre) || 0, titulo: nombreDeBarrio(b.nombre) }))
                 .sort((a, b) => (a.nombre === SIN_BARRIO) - (b.nombre === SIN_BARRIO) || a.titulo.localeCompare(b.titulo, 'es'));
             const fila = (b, clase = '') => `<tr${clase}><td>${escaparTexto(b.titulo)}</td><td>${numero(b.total)}</td><td>${numero(b.E)}</td><td>${numero(b.B)}</td><td>${numero(b.sinEstado)}</td>
                 <td class="parte">${tiraDeEstado(b)}</td><td>${b.tipica === null ? '' : numero(b.tipica)}</td><td>${b.ph ? numero(b.ph) : ''}</td></tr>`;
             const marca = (k, t) => `<span class="marca" style="border-color:${COLOR_ESTADO[k]}">${t}</span>`;
-            const tandas = enTandas(barrios, 46);
+            const tandas = enTandas(barrios, Math.floor((altoUtil - 73) / 4.84));
             return tandas.map((tanda, i) => `<h2>Por barrio${i ? ' (sigue)' : ''}</h2>
                 <p>La barra muestra qué parte está ${marca('E', 'edificada')}, ${marca('B', 'baldía')} y ${marca('', 'sin dato')}.</p>
                 <table><thead><tr><th>Barrio</th><th>Parcelas</th><th>Edificadas</th><th>Baldías</th><th>Sin dato</th><th></th><th>Superficie<br>típica (m²)</th><th>Unidades<br>de PH</th></tr></thead>
                 <tbody>${tanda.map((b) => fila(b)).join('')}${i === tandas.length - 1 ? fila({ ...total, titulo: 'Total', ph: datos.totalPH }, ' class="total"') : ''}</tbody></table>`);
         }
 
-        function hojasDeZonas(parcelas) {
+        function hojasDeZonas(parcelas, altoUtil) {
             const SIN_ZONA = 'Sin zona cargada';
             const zonas = agruparParcelas(parcelas, (p) => (p.zonas.length ? p.zonas : [SIN_ZONA]))
                 .sort((a, b) => (a.nombre === SIN_ZONA) - (b.nombre === SIN_ZONA) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
@@ -481,19 +498,31 @@
                 return `<td class="celda" style="background:rgb(31 120 176 / ${(p * 0.9).toFixed(2)})${p > 0.75 ? ';color:#fff' : ''}">${!n ? '' : p < 0.005 ? '&lt;1' : Math.round(p * 100)}</td>`;
             };
             const varias = parcelas.filter((p) => p.zonas.length > 1).length;
-            const tandas = enTandas(zonas, 26);
+            // Cuántas zonas entran por hoja, según los renglones que ocupa cada nombre.
+            const anchoCelda = nombres.length > 9 ? 34 : 41;
+            const letras = Math.floor((673 - 124 - nombres.length * anchoCelda) / 6);
+            const lugar = (altoUtil - 34) * 3.78 - 160;
+            const tandas = [];
+            let usado = Infinity;
+            for (const z of zonas) {
+                const alto = Math.max(26, Math.ceil(z.nombre.length / letras) * 14.5 + 1);
+                if (usado + alto > lugar) { tandas.push([]); usado = 0; }
+                tandas[tandas.length - 1].push(z);
+                usado += alto;
+            }
             return tandas.map((tanda, i) => `<div class="zonas"><h2>Por zona${i ? ' (sigue)' : ''}</h2>
                 <p>De cada 100 parcelas de la zona con superficie cargada, cuántas caen en cada grupo (m²). Más oscuro es más parcelas.</p>
-                <table><thead><tr><th>Zona</th><th>Parcelas</th><th>Superficie<br>típica (m²)</th>${nombres.map((n) => `<th class="celda">${n}</th>`).join('')}</tr></thead>
+                <table><thead><tr><th>Zona</th><th style="width:56px">Parcelas</th><th style="width:68px">Superficie<br>típica (m²)</th>${nombres.map((n) => `<th class="celda" style="width:${anchoCelda}px">${n}</th>`).join('')}</tr></thead>
                 <tbody>${tanda.map((z) => `<tr><td>${escaparTexto(z.nombre)}</td><td>${numero(z.total)}</td><td>${z.tipica === null ? '' : numero(z.tipica)}</td>${z.grupos.map((n) => celda(n, z.total - z.sinSuperficie)).join('')}</tr>`).join('')}</tbody></table>
                 ${varias && i === tandas.length - 1 ? `<p class="aclaracion">${numero(varias)} ${varias === 1 ? 'parcela tiene' : 'parcelas tienen'} frente a más de una zona y ${varias === 1 ? 'figura' : 'figuran'} en cada una. Por eso la suma de las zonas pasa el total de parcelas.</p>` : ''}</div>`);
         }
 
-        function armarInforme(datos, barrio, { barrios, zonas, planos }) {
+        function armarInforme(datos, barrio, { barrios, zonas, planos, hoja }) {
+            const [ancho, alto] = HOJAS[hoja].medidas, escala = ancho / 210, altoUtil = alto / escala;
             const parcelas = enAlcance(datos, barrio), cuenta = contarParcelas(parcelas);
             const hojas = [{ cuerpo: hojaDeResumen(datos, barrio, cuenta) }];
-            if (barrios && !barrio) hojas.push(...hojasDeBarrios(datos, cuenta).map((cuerpo) => ({ cuerpo })));
-            if (zonas) hojas.push(...hojasDeZonas(parcelas).map((cuerpo) => ({ cuerpo })));
+            if (barrios && !barrio) hojas.push(...hojasDeBarrios(datos, cuenta, altoUtil).map((cuerpo) => ({ cuerpo })));
+            if (zonas) hojas.push(...hojasDeZonas(parcelas, altoUtil).map((cuerpo) => ({ cuerpo })));
             if (planos) {
                 const plano = (titulo, texto, { svg, leyenda }) => ({
                     clase: ' apaisada', cuerpo: `<h2>${titulo}</h2><p>${texto}</p><div class="plano">${svg}${listaDeLeyenda(leyenda)}</div>`
@@ -507,22 +536,22 @@
                 );
             }
             const titulo = `Estadística parcelaria de ${barrio ? nombreDeBarrio(barrio) : 'Villa de Merlo'}`;
-            return pagina(titulo, ESTILO_INFORME, hojas.map((h, i) => `<section class="hoja${h.clase || ''}">${h.cuerpo}
+            return pagina(titulo, estiloInforme(ancho, alto, escala), hojas.map((h, i) => `<section class="hoja${h.clase || ''}">${h.cuerpo}
                 <footer><span>${escaparTexto(titulo)}, ${fechaLarga(datos.cuando)}${datos.demo ? '. Datos de prueba' : ''}</span><span>Hoja ${i + 1} de ${hojas.length}</span></footer></section>`).join(''));
         }
 
-        // Las medidas van en "u", 1/420 del ancho de la hoja: el mismo diseño
-        // sirve para A3 y para 4A0, y en pantalla entra completo.
+        // Las medidas van en "u", que en A3 es un milímetro: el mismo diseño
+        // sirve para A4 y para 4A0, y en pantalla entra completo.
         function armarPlano(datos, barrio, hoja) {
-            const [ancho, alto] = HOJAS_PLANO[hoja];
+            const [alto, ancho] = HOJAS[hoja].medidas, unidad = Math.min(ancho / 420, alto / 297);
             const parcelas = enAlcance(datos, barrio);
             const { svg, leyenda } = planoDeSuperficie(parcelas, contarParcelas(parcelas), !barrio);
             const u = (n) => `calc(${n} * var(--u))`;
             const titulo = `Superficie de las parcelas de ${barrio ? nombreDeBarrio(barrio) : 'Villa de Merlo'}`;
             return pagina(`${titulo}, ${hoja}`, `
                 @page { size: ${ancho}mm ${alto}mm; margin: 0; }
-                :root { --u: calc(min(96vw, 1700px) / 420); }
-                .lamina { display: flex; flex-direction: column; width: ${u(420)}; height: ${u(296)}; margin: 18px auto; padding: ${u(10)} ${u(12)}; background: #fff; overflow: hidden; }
+                :root { --u: calc(min(96vw, 1700px) / ${ancho / unidad}); }
+                .lamina { display: flex; flex-direction: column; width: ${u(ancho / unidad)}; height: ${u(alto / unidad - 1)}; margin: 18px auto; padding: ${u(10)} ${u(12)}; background: #fff; overflow: hidden; }
                 .lamina header { display: flex; align-items: center; gap: ${u(5)}; }
                 .lamina img { height: ${u(17)}; }
                 .lamina h1 { margin: 0; color: #0b2f3d; font-size: ${u(9)}; font-weight: 650; line-height: 1.15; letter-spacing: -.02em; }
@@ -532,7 +561,7 @@
                 .lamina .leyenda li { display: grid; grid-template-columns: ${u(5)} 1fr auto; gap: ${u(2.5)}; align-items: center; height: ${u(8)}; font-size: ${u(3.8)}; }
                 .lamina .leyenda i { width: ${u(5)}; height: ${u(5)}; }
                 .lamina .prueba { padding: ${u(1)} ${u(3)}; }
-                @media print { :root { --u: ${ancho / 420}mm; } .lamina { margin: 0; } }`, `
+                @media print { :root { --u: ${unidad}mm; } .lamina { margin: 0; } }`, `
                 <section class="lamina"><header><img src="${escudo()}" alt=""><div><h1>${escaparTexto(titulo)}</h1>
                     <p>Municipalidad de Villa de Merlo, Dirección de Catastro. ${fechaLarga(datos.cuando)}. ${datos.demo ? '<span class="prueba">Datos de prueba</span>' : ''}</p></div></header>
                     <div class="cuerpo">${svg}${listaDeLeyenda(leyenda)}</div></section>`);
@@ -626,12 +655,12 @@
 
         function verInforme() {
             const barrio = est('est-alcance').value;
-            const partes = { barrios: est('est-barrios').checked, zonas: est('est-zonas').checked, planos: est('est-planos').checked };
+            const partes = { barrios: est('est-barrios').checked, zonas: est('est-zonas').checked, planos: est('est-planos').checked, hoja: est('est-hoja-informe').value };
             abrirDocumento(est('est-ver'), 'Preparando el informe…', (d) => armarInforme(d, barrio, partes));
         }
 
         function verPlanoParaImprimir() {
-            const barrio = est('est-alcance').value, hoja = est('est-hoja').value;
+            const barrio = est('est-alcance').value, hoja = est('est-hoja-plano').value;
             abrirDocumento(est('est-plano'), 'Preparando el plano…', (d) => armarPlano(d, barrio, hoja));
         }
 
@@ -649,7 +678,27 @@
             });
         }
 
+        function llenarHojas() {
+            const campos = { informe: est('est-hoja-informe'), plano: est('est-hoja-plano') };
+            let elegidas = {};
+            try { elegidas = JSON.parse(localStorage.getItem(CLAVE_HOJAS)) || {}; } catch (e) { /* sin permiso para guardar */ }
+            for (const [cual, campo] of Object.entries(campos)) {
+                for (const [clave, { medidas, nombre, soloPlano }] of Object.entries(HOJAS)) {
+                    if (cual === 'informe' && soloPlano) continue;
+                    campo.add(new Option(`${nombre || clave}, ${medidas.map((m) => numero(m)).join(' × ')} mm`, clave));
+                }
+                campo.value = elegidas[cual];
+                if (!campo.value) campo.value = cual === 'informe' ? 'A4' : 'A3';
+                campo.addEventListener('change', () => {
+                    try {
+                        localStorage.setItem(CLAVE_HOJAS, JSON.stringify({ informe: campos.informe.value, plano: campos.plano.value }));
+                    } catch (e) { /* vale igual para esta vez */ }
+                });
+            }
+        }
+
         function iniciarEstadistica() {
+            llenarHojas();
             pintarGrupos();
             const cabecera = document.querySelector('[aria-controls="informe-panel-content"]');
             cabecera.addEventListener('click', () => { if (cabecera.getAttribute('aria-expanded') === 'true') actualizarPanel(); });

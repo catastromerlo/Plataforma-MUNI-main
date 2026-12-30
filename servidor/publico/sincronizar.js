@@ -12,7 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { generar, FUENTES, ORIGEN, DESTINO, RUTA_ZONAS, clave } = require('./generar');
+const { generar, porQueSinZona, FUENTES, ORIGEN, DESTINO, RUTA_ZONAS, RUTA_EJES, clave } = require('./generar');
 
 const UN_MINUTO = 60 * 1000;
 const UN_DIA = 24 * 60 * UN_MINUTO;
@@ -73,7 +73,7 @@ function inventarRenta(atributos) {
 }
 
 function huella() {
-    const rutas = Object.values(FUENTES).map((n) => path.join(ORIGEN, n)).concat(RUTA_ZONAS, path.join(__dirname, 'generar.js'));
+    const rutas = Object.values(FUENTES).map((n) => path.join(ORIGEN, n)).concat(RUTA_ZONAS, RUTA_EJES, path.join(__dirname, 'generar.js'), path.join(__dirname, 'calles.js'));
     return rutas.map((r) => { const s = fs.statSync(r); return `${s.size}-${Math.floor(s.mtimeMs)}`; }).join('|');
 }
 
@@ -109,7 +109,8 @@ function crear(obtenerRenta, { registrar = console } = {}) {
             fs.writeFileSync(RUTA_ESTADO, JSON.stringify({
                 huella: actual, cuando: Date.now(), demo: renta.demo, padrones: renta.padrones.size, zonas: renta.zonas.size
             }));
-            registrar.log(`🌐 GIS público actualizado: ${r.cuenta.parcelas} parcelas, ${r.cuenta.conDatos} con datos, ${r.cuenta.conZona} con zona.`);
+            registrar.log(`🌐 GIS público actualizado: ${r.cuenta.parcelas} parcelas, ${r.cuenta.conDatos} con datos, ${r.cuenta.conZona} con zona. Calles con recorrido: ${r.cuenta.callesConTraza} de ${r.listas.calles.length}.`);
+            registrar.log(`   Sin zona: ${porQueSinZona(r.cuenta)}.`);
             if (r.sinReconocer.length) {
                 registrar.warn('⚠️  GIS público: zonas de la base que no están en web-publica/zonas.json: ' +
                     r.sinReconocer.slice(0, 20).map(([n, c]) => `${n} (${c})`).join(', '));

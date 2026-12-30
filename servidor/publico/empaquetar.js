@@ -14,7 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { generar, FUENTES, ORIGEN, RUTA_ZONAS, clave } = require('./generar');
+const { generar, porQueSinZona, FUENTES, ORIGEN, RUTA_ZONAS, clave } = require('./generar');
 const { leerRenta, inventarRenta } = require('./sincronizar');
 
 const RAIZ = path.join(__dirname, '..', '..');
@@ -92,6 +92,7 @@ QUE NECESITA
 - El sitio con https. Sin eso no funciona el boton "donde estoy".
 - Si el sitio tiene una politica de seguridad de contenido (CSP), permitir
   imagenes de https://server.arcgisonline.com, que es el fondo del mapa.
+- No quitar los creditos del mapa (Esri y OpenStreetMap): los pide su licencia.
 `;
 
 (async () => {
@@ -106,6 +107,8 @@ QUE NECESITA
     fs.writeFileSync(path.join(ENTREGA, 'LEEME.txt'), leeme(fecha).replace(/\n/g, '\r\n'));
 
     console.log(`\n  Listo: ${cuenta.parcelas} parcelas, ${cuenta.conDatos} con datos y ${cuenta.conZona} con zona.`);
+    console.log(`  Calles con recorrido dibujado: ${cuenta.callesConTraza}.`);
+    console.log(`  Sin zona: ${porQueSinZona(cuenta)}.`);
     if (sinReconocer.length) {
         console.log('\n  Zonas de la base sin ficha (esas parcelas salen sin zona):');
         for (const [nombre, n] of sinReconocer) console.log(`    ${nombre}: ${n} parcelas`);

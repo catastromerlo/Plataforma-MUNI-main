@@ -85,11 +85,19 @@ export async function cargarParcelas() {
         dibujo.agregar(anillos);
         return {
             indice, nomenclatura, anillos, superficie, segunPlano: Boolean(segunPlano), frente, numero,
-            calle: d.calles[calle] || '', barrio: d.barrios[barrio] || '', zonas: zonas.map((z) => d.zonas[z]),
+            calle: d.calles[calle] || '', calleIndice: calle, barrio: d.barrios[barrio] || '', zonas: zonas.map((z) => d.zonas[z]),
             estado, ubicacion, ph: Boolean(ph)
         };
     });
-    return { parcelas, dibujo, normativa, fecha: d.fecha, demo: d.demo };
+    return { parcelas, dibujo, normativa, calles: d.calles, fecha: d.fecha, demo: d.demo };
+}
+
+// Recorrido de cada calle, por su lugar en la lista de calles. Si el archivo es
+// de otro día que el de parcelas, los números no coinciden y no se usa.
+export async function cargarTrazas(fecha) {
+    const d = await pedir('datos/calles.json');
+    if (d.fecha !== fecha) return new Map();
+    return new Map(d.trazas.map(([calle, ...lineas]) => [calle, lineas.map((l) => decodificar(l, 1e6))]));
 }
 
 export async function cargarEdificado() {

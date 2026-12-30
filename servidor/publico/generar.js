@@ -16,11 +16,13 @@
 
 const fs = require('fs');
 const path = require('path');
+const { trazar } = require('./calles');
 
 const RAIZ = path.join(__dirname, '..', '..');
 const ORIGEN = path.join(RAIZ, 'web', 'datos');
 const DESTINO = path.join(RAIZ, 'web-publica', 'datos');
 const RUTA_ZONAS = path.join(RAIZ, 'web-publica', 'zonas.json');
+const RUTA_EJES = path.join(__dirname, 'ejes.json');
 
 const FUENTES = {
     parcelas: 'Merlo2026Parcelas-V1.json',
@@ -157,9 +159,9 @@ function armarParcelas({ parcelas, puntos }, renta, zonas) {
         return indices[lista].get(valor);
     };
     const sinReconocer = new Map();
-    const cuenta = { parcelas: 0, conDatos: 0, conZona: 0 };
+    const cuenta = { parcelas: 0, conDatos: 0, conZona: 0, sinZona: { sinPadron: 0, fueraDeRenta: 0, vacia: 0, sinFicha: 0 } };
 
-    const p = [];
+    const p = [], lotes = [];
     for (const f of parcelas.features) {
         const poligonos = poligonosDe(f.geometry);
         if (!poligonos.length) continue;
@@ -198,12 +200,20 @@ function armarParcelas({ parcelas, puntos }, renta, zonas) {
             ubicacionDe(fila.ubicacion),
             ph.length ? 1 : 0
         ]);
+        lotes.push({
+            anillos: poligonos.map((anillos) => anillos[0]), calle: p[p.length - 1][5],
+            frente: p[p.length - 1][4], esquina: p[p.length - 1][10] === 'E'
+        });
         cuenta.parcelas++;
         if (filas.length) cuenta.conDatos++;
         if (codigos.size) cuenta.conZona++;
+        else cuenta.sinZona[!padrones.length ? 'sinPadron' : !filas.length ? 'fueraDeRenta' : padrones.some((k) => renta.zonas.has(k)) ? 'sinFicha' : 'vacia']++;
     }
-    return { listas, p, cuenta, sinReconocer: [...sinReconocer].sort((a, b) => b[1] - a[1]) };
+    return { listas, p, lotes, cuenta, sinReconocer: [...sinReconocer].sort((a, b) => b[1] - a[1]) };
 }
+
+const porQueSinZona = ({ sinZona: z }) => `${z.vacia} no la tienen cargada en Renta, ${z.sinFicha} tienen un nombre sin ficha, ` +
+    `${z.fueraDeRenta} tienen un padrón que no está activo en Renta y ${z.sinPadron} no tienen padrón en el plano`;
 
 function escribir(destino, nombre, contenido) {
     fs.mkdirSync(destino, { recursive: true });
@@ -225,8 +235,15 @@ function generar(renta, destino = DESTINO) {
         arroyos: (leer('arroyos').geometries || []).flatMap((g) => (g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [])
             .map((l) => codificar(l, ESCALA.fondo)))
     });
+    // El número de cada calle es su lugar en la lista de parcelas.json. La fecha
+    // va en los dos para que la página no mezcle archivos de días distintos.
+    const ejes = JSON.parse(fs.readFileSync(RUTA_EJES, 'utf8'));
+    const trazas = trazar(ejes, r.listas.calles, r.lotes)
+        .flatMap((lineas, i) => (lineas.length ? [[i, ...lineas.map((l) => codificar(l, ESCALA.fondo))]] : []));
+    r.cuenta.callesConTraza = trazas.length;
+    escribir(destino, 'calles.json', { fecha: renta.fecha, fuente: ejes.fuente, trazas });
     escribir(destino, 'parcelas.json', { fecha: renta.fecha, demo: Boolean(renta.demo), ...r.listas, p: r.p });
     return r;
 }
 
-module.exports = { generar, armarParcelas, traductorDeZonas, FUENTES, ORIGEN, DESTINO, RUTA_ZONAS, clave, texto };
+module.exports = { generar, porQueSinZona, armarParcelas, traductorDeZonas, FUENTES, ORIGEN, DESTINO, RUTA_ZONAS, RUTA_EJES, clave, texto };

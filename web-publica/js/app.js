@@ -1,11 +1,16 @@
 /* global L */
-import { cargarParcelas, cargarEdificado, cargarFondo, sinAcentos } from './datos.js';
-import { capaPlano } from './plano.js';
-import { esc, CERRAR, direccion, partes, titulo, fichaParcela, fichaZona, listaDeZonas } from './fichas.js';
+import { cargarParcelas, cargarEdificado, cargarFondo, cargarTrazas } from './datos.js';
+import { capaPlano, SIN_DATO } from './plano.js';
+import { esc, titulo, esGenerica } from './texto.js';
+import { CERRAR, direccion, partes, fichaParcela, fichaCalle, fichaZona, listaDeZonas } from './fichas.js';
+import { GRUPOS, translucido } from './grupos.js';
+import { crearBuscador } from './buscador.js';
+import { trazaDeCalle } from './calle.js';
 import { crearMedidor } from './medir.js';
 
 const $ = (id) => document.getElementById(id);
 const hoja = $('hoja'), contenido = $('contenido');
+const sinMovimiento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esCelular = () => window.matchMedia('(max-width: 759px) and (min-height: 481px)').matches;
 
 const mapa = L.map('mapa', { zoomControl: false, minZoom: 12, maxZoom: 20, attributionControl: false }).setView([-32.3436, -65.0137], 16);
@@ -20,7 +25,7 @@ const calles = fondo('World_Street_Map', 18).addTo(mapa);
 const satelite = fondo('World_Imagery', 18);
 
 // -------------------------------------------------------------------- estado
-let datos = null, zonas = new Map(), elegida = null, contorno = null, tocada = -1;
+let datos = null, zonas = new Map(), elegida = null, contorno = null, tocada = -1, buscador = null, trazas = new Map(), calleVista = null, traza = null;
 const capas = {};
 const visibles = { edificado: true, barrios: true, arroyos: true };
 const medidor = crearMedidor(mapa, contenido);
@@ -35,11 +40,20 @@ function acomodar() {
     document.body.style.setProperty('--alto-hoja', `${alto - corrida}px`);
     document.body.classList.toggle('hoja-alta', esCelular() && alto - corrida > window.innerHeight * .55);
 }
-function mostrar(html) {
-    abierta = true;
+// quieto: cuando se repinta la misma pantalla no hay nada que anunciar.
+// asomada: en el celular deja ver el mapa y la ficha se sube con el dedo.
+function mostrar(html, { quieto = false, asomada = false } = {}) {
+    const antes = hoja.getBoundingClientRect().top;
+    abierta = !asomada;
     contenido.innerHTML = html;
     contenido.scrollTop = 0;
     acomodar();
+    if (quieto || sinMovimiento() || !hoja.animate) return;
+    const estilo = getComputedStyle(document.documentElement), curva = estilo.getPropertyValue('--mov-curva').trim();
+    const tiempo = (n) => parseFloat(estilo.getPropertyValue(n));
+    contenido.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: tiempo('--mov-medio'), easing: curva });
+    // La hoja sube o baja desde donde estaba, en vez de cambiar de alto de golpe.
+    if (esCelular()) hoja.animate([{ transform: `translateY(${antes - (window.innerHeight - hoja.offsetHeight)}px)` }, { transform: hoja.style.transform || 'none' }], { duration: tiempo('--mov-largo'), easing: curva });
 }
 new ResizeObserver(acomodar).observe(hoja);
 window.addEventListener('resize', acomodar);
@@ -83,7 +97,7 @@ function avisar(texto) {
 // ----------------------------------------------------------------- pantallas
 // La dirección de la página dice qué se está viendo. Así funciona el botón de
 // volver del celular y se puede compartir una parcela o una zona.
-//   #parcela/<nomenclatura>[/zona/<código>]   #zonas[/<código>]
+//   #parcela/<nomenclatura>[/zona/<código>]   #zonas[/<código>]   #calle/<nombre>
 const ir = (ruta) => {
     if (medidor.activo()) medidor.cerrar();
     $('b-medir').setAttribute('aria-pressed', 'false');
@@ -96,15 +110,27 @@ function elegir(p) {
     if (elegida === p) return;
     elegida = p;
     if (contorno) contorno.remove();
-    contorno = p && L.polygon(p.anillos, { color: '#0b5d43', weight: 4, fillColor: '#f0a92e', fillOpacity: .45, interactive: false }).addTo(mapa);
+    contorno = p && L.polygon(p.anillos, { className: 'contorno', color: '#0b5d43', weight: 4, fillColor: '#f0a92e', fillOpacity: .45, interactive: false }).addTo(mapa);
 }
-function encuadrar() {
-    const caja = L.polygon(elegida.anillos).getBounds();
-    const celular = esCelular();
-    mapa.fitBounds(caja.pad(.6), {
-        maxZoom: Math.max(18, Math.min(mapa.getZoom(), 19)), animate: false,
-        paddingTopLeft: celular ? [20, 80] : [470, 20], paddingBottomRight: celular ? [20, Math.min(hoja.offsetHeight, window.innerHeight * .78) + 10] : [80, 20]
-    });
+function verCalle(calle) {
+    if (calleVista === calle) return false;
+    calleVista = calle;
+    if (traza) traza.remove();
+    traza = calle && trazaDeCalle(calle, trazas.get(calle.indice)).addTo(mapa);
+    return Boolean(calle);
+}
+// Deja la caja a la vista, sin que la tapen el buscador ni la hoja.
+function encuadrar(caja, zoomMaximo) {
+    const celular = esCelular(), arriba = document.querySelector('.arriba').getBoundingClientRect().bottom + 12;
+    const opciones = {
+        maxZoom: zoomMaximo,
+        paddingTopLeft: celular ? [24, arriba] : [470, conZonas ? 84 : 24],
+        paddingBottomRight: celular ? [24, Math.min(hoja.offsetHeight, window.innerHeight * .62) + 16] : [80, 24]
+    };
+    // De cerca se viaja; de lejos el viaje marea y obliga a bajar fotos de más.
+    const cerca = mapa.getBounds().pad(2).contains(caja.getCenter());
+    if (cerca && !sinMovimiento()) mapa.flyToBounds(caja, { ...opciones, duration: .7 });
+    else mapa.fitBounds(caja, { ...opciones, animate: false });
 }
 
 function buscarParcela(tipo, valor) {
@@ -115,13 +141,51 @@ function buscarParcela(tipo, valor) {
     return n >= 0 ? datos.parcelas[n] : null;
 }
 
+// ------------------------------------------------------- mapa por zonas
+// El color es el del grupo. Con foco se ve solo un grupo o una zona.
+let capaZonas = null, foco = null, conZonas = false;
+function colorDeZona(n) {
+    const suyas = datos.parcelas[n].zonas;
+    if (!suyas.length) return foco && foco !== SIN_DATO ? null : SIN_DATO;
+    const codigo = zonas.has(foco) ? suyas.find((c) => c === foco) : suyas.find((c) => !foco || zonas.get(c).grupo === foco);
+    return codigo ? translucido(GRUPOS[zonas.get(codigo).grupo], .68) : null;
+}
+function verZonas(si, nuevoFoco = null) {
+    if (si === conZonas && nuevoFoco === foco) return;
+    conZonas = si;
+    foco = nuevoFoco;
+    const vieja = capaZonas;
+    capaZonas = si ? capaPlano(datos.dibujo, { color: colorDeZona, borde: 'rgba(255,255,255,.85)', orden: 3, desde: 12 }).addTo(mapa) : null;
+    if (vieja) setTimeout(() => vieja.remove(), si ? 250 : 0);   // la nueva aparece sobre la anterior
+    $('leyenda').hidden = !si;
+    for (const b of $('leyenda').querySelectorAll('[data-foco]')) b.setAttribute('aria-pressed', String(b.dataset.foco === foco || (zonas.has(foco) && zonas.get(foco).grupo === b.dataset.foco)));
+    const tilde = contenido.querySelector('[data-zonas]');
+    if (tilde) tilde.checked = si;
+    actualizarCapas();
+}
+function armarLeyenda() {
+    $('leyenda').innerHTML = `<div>${[...Object.entries(GRUPOS), [SIN_DATO, null]].map(([g, color]) =>
+        `<button type="button" data-foco="${esc(g)}" aria-pressed="false"><i class="punto${color ? '' : ' rayado'}" ${color ? `style="--color:${color}"` : ''}></i>${color ? esc(g) : 'Sin dato'}</button>`).join('')}</div>
+        <button type="button" class="quitar" aria-label="Quitar los colores"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+}
+$('leyenda').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const enZonas = location.hash.startsWith('#zonas');
+    if (b.classList.contains('quitar')) { verZonas(false); if (enZonas) ir(''); return; }
+    const nuevo = b.getAttribute('aria-pressed') === 'true' ? null : b.dataset.foco;
+    if (location.hash.startsWith('#zonas/')) ir('zonas');
+    verZonas(true, nuevo);
+});
+
 function inicio() {
     elegir(null);
+    verCalle(null);
     const fecha = new Date(datos.fecha).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
     mostrar(`<h1>Tocá una parcela</h1>
         <p class="suave">Vas a ver su tamaño, su dirección y qué se puede construir en la zona.</p>
-        <button type="button" class="boton entero" data-ir="zonas">Ver las zonas de la Villa</button>
-        <p class="suave" style="font-size:13px;margin-top:12px">Datos actualizados el ${fecha}</p>`);
+        <button type="button" class="boton entero lleno" data-ir="zonas">Ver el mapa por zonas</button>
+        <p class="suave chico">Datos actualizados el ${fecha}</p>`);
 }
 
 function pantalla() {
@@ -129,11 +193,28 @@ function pantalla() {
     let trozos;
     try { trozos = location.hash.slice(1).split('/').map(decodeURIComponent); } catch { trozos = ['']; }
     const [que, valor, sub, codigo] = trozos;
+    if (buscado && location.hash.slice(1) !== buscado) { buscado = ''; campo.value = ''; $('limpiar').hidden = true; }
 
+    if (que !== 'calle') verCalle(null);
     if (que === 'zonas') {
         elegir(null);
         const z = zonas.get(valor);
-        return mostrar(z ? fichaZona(z, datos.normativa, { volver: 'zonas', textoVolver: 'Todas las zonas' }) : listaDeZonas(datos.normativa));
+        const cambia = z && foco !== valor;
+        verZonas(true, z ? valor : zonas.has(foco) ? null : foco);
+        mostrar(z ? fichaZona(z, datos.normativa, { volver: 'zonas', textoVolver: 'Todas las zonas' }) : listaDeZonas(datos.normativa), { asomada: !z });
+        if (!z && mapa.getZoom() > 14) mapa.setZoom(14, { animate: !sinMovimiento() });
+        const suyas = cambia ? datos.parcelas.filter((p) => p.zonas.includes(valor)) : [];
+        if (suyas.length) encuadrar(L.latLngBounds(suyas.map((p) => p.centro)), 17);
+        return undefined;
+    }
+    if (zonas.has(foco)) verZonas(conZonas);
+    if (que === 'calle') {
+        const calle = buscador.calles.find((c) => c.nombre === valor && c.lotes.length);
+        if (!calle) { avisar('No encontramos esa calle.'); return inicio(); }
+        elegir(null);
+        mostrar(fichaCalle(calle, zonas, trazas.has(calle.indice)));
+        if (verCalle(calle)) encuadrar(traza.caja, 18);
+        return undefined;
     }
     if ((que === 'parcela' || que === 'lugar') && valor) {
         const p = buscarParcela(que, valor);
@@ -141,8 +222,8 @@ function pantalla() {
         const nueva = p !== elegida;
         elegir(p);
         const z = sub === 'zona' && zonas.get(codigo);
-        mostrar(z ? fichaZona(z, datos.normativa, { parcela: p, volver: rutaDe(p), textoVolver: 'Volver a la parcela' }) : fichaParcela(p, zonas, rutaDe(p)));
-        if (nueva) encuadrar();
+        mostrar(z ? fichaZona(z, datos.normativa, { parcela: p, volver: rutaDe(p), textoVolver: 'Volver a la parcela' }) : fichaParcela(p, zonas, rutaDe(p), datos));
+        if (nueva) encuadrar(L.latLngBounds(p.anillos[0]).pad(.6), Math.max(18, Math.min(mapa.getZoom(), 19)));
         return undefined;
     }
     return inicio();
@@ -182,62 +263,72 @@ mapa.on('click', (e) => {
 
 // ------------------------------------------------------------------ buscador
 const campo = $('texto'), resultados = $('resultados');
-const cerrarResultados = () => { resultados.hidden = true; };
+let opciones = [], marcada = -1, buscado = '';
+const cerrarResultados = () => { resultados.hidden = true; campo.setAttribute('aria-expanded', 'false'); marcar(-1); };
 
-function buscar(texto) {
-    const q = sinAcentos(texto).replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
-    if (q.length < 3) return [];
-    const junto = q.replace(/[\s-]/g, '');
-    if (/\d{8,}/.test(junto)) return datos.parcelas.filter((p) => p.nomenclatura.startsWith(junto)).slice(0, 8);
-    const conPalabras = (frase) => datos.parcelas.filter((p) => p.calle && frase.split(' ').every((w) => p.buscable.includes(' ' + w)));
-    const altura = (q.match(/ (\d+)$/) || [])[1];
-    const numeroDe = (p) => parseInt(p.numero, 10) || 1e6;
-    // "Ruta 5" es una calle y "Los Almendros 450" una dirección: si el número es
-    // parte del nombre de una calle, van primero esas.
-    let hay = conPalabras(q).sort((a, b) => numeroDe(a) - numeroDe(b));
-    if (altura) {
-        const cerca = (p) => Math.abs(numeroDe(p) - Number(altura));
-        hay = hay.concat(conPalabras(q.slice(0, -altura.length).trim()).sort((a, b) => cerca(a) - cerca(b)));
+function marcar(n) {
+    marcada = n;
+    [...resultados.querySelectorAll('[role=option]')].forEach((li, i) => {
+        li.setAttribute('aria-selected', String(i === n));
+        if (i === n) li.scrollIntoView({ block: 'nearest' });
+    });
+    if (n >= 0) campo.setAttribute('aria-activedescendant', `op-${n}`); else campo.removeAttribute('aria-activedescendant');
+}
+
+const ICONO_CALLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 5 21M16 3l3 18M12 4v3m0 4v3m0 4v3"/></svg>';
+const ICONO_CASA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+function renglon({ calle, marcadas, parcela }) {
+    if (calle) {
+        const nombre = titulo(calle.nombre).split(' ').map((w, i) => (marcadas.has(i) ? `<mark>${esc(w.slice(0, marcadas.get(i)))}</mark>${esc(w.slice(marcadas.get(i)))}` : esc(w))).join(' ');
+        return `${ICONO_CALLE}<span>${nombre}<small>Calle · ${calle.lotes.length === 1 ? '1 parcela' : `${calle.lotes.length} parcelas`}</small></span>`;
     }
-    const vistas = new Set();
-    return hay.filter((p) => {
-        const d = p.numero === altura ? p.indice : `${direccion(p)}|${p.barrio}`;
-        return !vistas.has(d) && vistas.add(d);
-    }).slice(0, 8);
+    const { manzana, parcela: numero } = partes(parcela.nomenclatura);
+    return `${ICONO_CASA}<span>${esc(direccion(parcela) || parcela.nomenclatura)}<small>${esc([titulo(parcela.barrio), manzana && `Manzana ${manzana}, parcela ${numero}`].filter(Boolean).join(' · '))}</small></span>`;
 }
 function sugerir() {
-    if (!datos || campo.value.trim().length < 3) return cerrarResultados();
-    const lista = buscar(campo.value);
-    resultados.innerHTML = lista.map((p) => {
-        const { manzana, parcela } = partes(p.nomenclatura);
-        return `<li><button type="button" data-indice="${p.indice}">${esc(direccion(p) || p.nomenclatura)}<small>${esc([titulo(p.barrio), manzana && `Manzana ${manzana}, parcela ${parcela}`].filter(Boolean).join(' · '))}</small></button></li>`;
-    }).join('') || '<li><p>No encontramos esa dirección. Probá solo con el nombre de la calle.</p></li>';
+    if (!datos || campo.value.trim().length < 2) return cerrarResultados();
+    opciones = buscador.buscar(campo.value);
+    resultados.innerHTML = opciones.map((o, i) => `<li role="option" id="op-${i}" aria-selected="false" data-opcion="${i}">${renglon(o)}</li>`).join('')
+        || '<li class="nada">No encontramos esa dirección. Probá solo con el nombre de la calle.</li>';
     resultados.hidden = false;
-    return undefined;
+    campo.setAttribute('aria-expanded', 'true');
+    return marcar(-1);
 }
-function abrirResultado(b) {
-    tocada = Number(b.dataset.indice);
+function abrirResultado({ calle, parcela }) {
+    campo.value = calle ? titulo(calle.nombre) : direccion(parcela) || parcela.nomenclatura;
+    $('limpiar').hidden = false;
     cerrarResultados();
     campo.blur();
-    ir(rutaDe(datos.parcelas[tocada]));
+    if (parcela) tocada = parcela.indice;
+    buscado = calle ? `calle/${encodeURIComponent(calle.nombre)}` : rutaDe(parcela);
+    return ir(buscado);
 }
 let espera;
-campo.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(sugerir, 150); });
-campo.addEventListener('focus', sugerir);
-campo.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarResultados(); });
+campo.addEventListener('input', () => { $('limpiar').hidden = !campo.value; clearTimeout(espera); espera = setTimeout(sugerir, 90); });
+campo.addEventListener('focus', () => { campo.select(); sugerir(); });
+campo.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { cerrarResultados(); return; }
+    if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || resultados.hidden || !opciones.length) return;
+    e.preventDefault();
+    marcar((marcada + (e.key === 'ArrowDown' ? 1 : marcada < 0 ? 0 : -1) + opciones.length) % opciones.length);
+});
+$('limpiar').addEventListener('click', () => { campo.value = ''; $('limpiar').hidden = true; cerrarResultados(); campo.focus(); });
 $('busca').addEventListener('submit', (e) => {
     e.preventDefault();
     clearTimeout(espera);
-    sugerir();
-    const lista = resultados.querySelectorAll('button');
-    if (lista.length === 1) abrirResultado(lista[0]); else if (lista.length) lista[0].focus();
+    const elegido = marcada;
+    if (elegido < 0) sugerir();
+    if (opciones.length && !resultados.hidden) abrirResultado(opciones[Math.max(0, elegido)]);
 });
-resultados.addEventListener('click', (e) => { const b = e.target.closest('[data-indice]'); if (b) abrirResultado(b); });
+// Al tocar una sugerencia el campo no pierde el foco antes de tiempo.
+resultados.addEventListener('pointerdown', (e) => e.preventDefault());
+resultados.addEventListener('click', (e) => { const li = e.target.closest('[data-opcion]'); if (li) abrirResultado(opciones[li.dataset.opcion]); });
 
 // -------------------------------------------------------------- herramientas
 $('b-medir').addEventListener('click', () => {
     if (medidor.activo()) return ir('');
     elegir(null);
+    verCalle(null);
     history.pushState(null, '', location.pathname);
     medidor.abrir();
     abierta = true;
@@ -245,7 +336,7 @@ $('b-medir').addEventListener('click', () => {
     return $('b-medir').setAttribute('aria-pressed', 'true');
 });
 
-function panelCapas() {
+function panelCapas(quieto) {
     if (medidor.activo()) { medidor.cerrar(); $('b-medir').setAttribute('aria-pressed', 'false'); }
     const conSatelite = mapa.hasLayer(satelite);
     const opcion = (id, nombre) => `<label class="capa">${nombre}<input type="checkbox" data-capa="${id}" ${visibles[id] ? 'checked' : ''}></label>`;
@@ -254,18 +345,20 @@ function panelCapas() {
             <button type="button" class="boton" data-base="calles" aria-pressed="${!conSatelite}">Calles</button>
             <button type="button" class="boton" data-base="satelite" aria-pressed="${conSatelite}">Satélite</button>
         </div>
-        ${opcion('edificado', 'Construcciones')}${opcion('barrios', 'Nombres de barrios')}${opcion('arroyos', 'Arroyos')}`);
+        <label class="capa">Colores por zona<input type="checkbox" data-zonas ${conZonas ? 'checked' : ''}></label>
+        ${opcion('edificado', 'Construcciones')}${opcion('barrios', 'Nombres de barrios')}${opcion('arroyos', 'Arroyos')}`, { quieto });
 }
-$('b-capas').addEventListener('click', panelCapas);
+$('b-capas').addEventListener('click', () => panelCapas(false));
 contenido.addEventListener('click', (e) => {
     const b = e.target.closest('[data-base]');
     if (!b) return;
     const nueva = b.dataset.base === 'satelite' ? satelite : calles;
     for (const c of [satelite, calles]) if (c !== nueva) c.remove();
     nueva.addTo(mapa);
-    panelCapas();
+    panelCapas(true);
 });
 contenido.addEventListener('change', (e) => {
+    if ('zonas' in e.target.dataset) { verZonas(e.target.checked); return; }
     if (!e.target.dataset.capa) return;
     visibles[e.target.dataset.capa] = e.target.checked;
     actualizarCapas();
@@ -275,7 +368,7 @@ contenido.addEventListener('change', (e) => {
 function actualizarCapas() {
     for (const [id, capa] of Object.entries(capas)) {
         const z = mapa.getZoom();
-        const va = visibles[id] && (id !== 'barrios' || (z >= 14 && z <= 16));
+        const va = visibles[id] && (id !== 'barrios' || (z >= 14 && z <= 16)) && (id !== 'edificado' || !conZonas) && (id !== 'arroyos' || z >= 14);
         if (va !== mapa.hasLayer(capa)) { if (va) capa.addTo(mapa); else capa.remove(); }
     }
 }
@@ -309,14 +402,16 @@ async function arrancar() {
     datos.porNomenclatura = new Map();
     for (const p of datos.parcelas) {
         p.zonas = p.zonas.filter((c) => zonas.has(c));
-        p.buscable = ' ' + sinAcentos(p.calle).replace(/[.,]/g, ' ');
         const a = p.anillos[0];
         const lats = a.map((q) => q[0]), lngs = a.map((q) => q[1]);
         p.centro = [(Math.min(...lats) + Math.max(...lats)) / 2, (Math.min(...lngs) + Math.max(...lngs)) / 2];
         if (!p.nomenclatura && datos.dibujo.enPunto({ lat: p.centro[0], lng: p.centro[1] }) !== p.indice) p.centro = puntoInterior(p);
         if (p.nomenclatura && !datos.porNomenclatura.has(p.nomenclatura)) datos.porNomenclatura.set(p.nomenclatura, p);
     }
+    buscador = crearBuscador(datos.parcelas, datos.calles, esGenerica);
+    armarLeyenda();
     $('prueba').hidden = !datos.demo;
+    trazas = await cargarTrazas(datos.fecha).catch(() => trazas);
     const planoCalles = capaPlano(datos.dibujo, { relleno: 'rgba(255,255,255,.3)', borde: '#3f8a70', orden: 2 }).addTo(mapa);
     const planoSatelite = capaPlano(datos.dibujo, { borde: '#fff', orden: 2 });
     satelite.on('add', () => { planoCalles.remove(); planoSatelite.addTo(mapa); });

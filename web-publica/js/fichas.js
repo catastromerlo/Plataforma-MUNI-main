@@ -1,6 +1,9 @@
 // Los textos de la hoja: parcela, zona y listado de zonas.
 
-export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+import { esc, titulo, cantidad, esGenerica } from './texto.js';
+import { dibujarLote } from './lote.js';
+import { GRUPOS } from './grupos.js';
+
 const numero = (n, decimales = 2) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: decimales }).format(n);
 export const metros2 = (n) => `${numero(n, n < 100 ? 2 : 0)} m²`;
 export const metros = (n) => `${numero(n)} m`;
@@ -11,12 +14,6 @@ const FLECHA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 
 export const CERRAR = '<button type="button" class="cerrar" data-ir="" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
 const fila = (nombre, valor, clase = '') => (valor ? `<div><dt>${nombre}</dt><dd class="${clase}">${esc(valor)}</dd></div>` : '');
 
-const MENORES = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'e']);
-export function titulo(v) {
-    return String(v || '').toLowerCase().split(' ')
-        .map((p, i) => (i && MENORES.has(p) ? p : p.replace(/^\p{L}/u, (c) => c.toUpperCase()))).join(' ');
-}
-
 export function direccion(p) {
     return p.calle ? titulo(p.calle) + (p.numero ? ` ${p.numero}` : '') : '';
 }
@@ -26,32 +23,57 @@ export function partes(nomenclatura) {
         ? { manzana: sinCeros(nomenclatura.slice(4, 10)), parcela: sinCeros(nomenclatura.slice(10, 16)) } : {};
 }
 
-export function fichaParcela(p, zonas, ruta) {
+const punto = (zona) => `<i class="punto" style="--color:${GRUPOS[zona.grupo]}"></i>`;
+
+export function fichaParcela(p, zonas, ruta, plano) {
     const { manzana, parcela } = partes(p.nomenclatura);
     const dir = direccion(p);
     const encabezado = dir || (parcela ? `Manzana ${manzana}, parcela ${parcela}` : 'Parcela sin identificar');
     const [lat, lng] = p.centro;
+    const conNombre = !esGenerica(p.calle);
+    const senas = [
+        { B: 'Baldío', E: 'Construido' }[p.estado] || 'Estado sin dato',
+        { E: 'Esquina', M: 'Medial, entre otros lotes' }[p.ubicacion],
+        p.ph && 'Propiedad horizontal'
+    ].filter(Boolean);
     return `
         <div class="cabeza"><div><h1>${esc(encabezado)}</h1><p class="suave">${esc(titulo(p.barrio) || 'Villa de Merlo')}</p></div>${CERRAR}</div>
+        <ul class="senas">${senas.map((s) => `<li>${s}</li>`).join('')}</ul>
+        ${dibujarLote(p, { ...plano, calle: conNombre && p.ubicacion !== 'E' ? titulo(p.calle) : '' })}
         <div class="numeros">
             <div><b>${metros2(p.superficie)}</b><span>${p.segunPlano ? 'Superficie aproximada, según el plano' : 'Superficie'}</span></div>
             <div><b>${p.frente ? metros(p.frente) : 'Sin dato'}</b><span>Frente</span></div>
         </div>
-        ${p.zonas.map((c) => `<button type="button" class="zona" data-ir="${esc(ruta)}/zona/${encodeURIComponent(c)}"><span><b>${esc(zonas.get(c).nombre)}</b>Qué se puede construir acá</span>${FLECHA}</button>`).join('')
+        ${p.zonas.map((c) => `<button type="button" class="zona" data-ir="${esc(ruta)}/zona/${encodeURIComponent(c)}">${punto(zonas.get(c))}<span><b>${esc(zonas.get(c).nombre)}</b>Qué se puede construir acá</span>${FLECHA}</button>`).join('')
             || '<p class="sin-zona">La zona de esta parcela no está cargada. Consultala en Catastro.</p>'}
+        <h2>Identificación</h2>
         <dl>
-            ${fila('Estado', { B: 'Baldío', E: 'Construido' }[p.estado] || 'Sin dato')}
-            ${fila('Ubicación en la manzana', { E: 'Esquina', M: 'Medial (entre otros lotes)' }[p.ubicacion] || 'Sin dato')}
-            ${p.ph ? fila('Tipo', 'Propiedad horizontal') : ''}
             ${fila('Manzana', manzana)}
             ${fila('Parcela', parcela)}
-            ${fila('Nomenclatura', p.nomenclatura, 'larga')}
+            ${fila('Nomenclatura', p.nomenclatura || 'Sin dato', 'larga')}
         </dl>
+        ${conNombre ? `<button type="button" class="boton entero" data-ir="calle/${encodeURIComponent(p.calle)}">Ver toda la calle en el mapa</button>` : ''}
         <div class="acciones">
             <a class="boton" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}">Cómo llegar</a>
             <button type="button" class="boton" data-hacer="compartir">Compartir</button>
         </div>
         <p class="nota">Información orientativa. No reemplaza un certificado ni una mensura.</p>`;
+}
+
+export function fichaCalle(calle, zonas, conTraza) {
+    const barrios = [...new Set(calle.lotes.map((p) => titulo(p.barrio)).filter((b) => b && !/sin definir/i.test(b)))];
+    const suyas = new Map();
+    for (const p of calle.lotes) for (const c of p.zonas) suyas.set(c, (suyas.get(c) || 0) + 1);
+    const orden = [...suyas].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const numerada = calle.lotes.find((p) => parseInt(p.numero, 10) > 0);
+    return `
+        <div class="cabeza"><div><h1>${esc(titulo(calle.nombre))}</h1>
+            <p class="suave">${calle.lotes.length === 1 ? 'Una parcela' : `${cantidad(calle.lotes.length)} parcelas`} con esta dirección</p></div>${CERRAR}</div>
+        ${conTraza ? '' : '<p class="sin-zona">No tenemos el recorrido de esta calle. En el mapa están marcadas sus parcelas.</p>'}
+        ${barrios.length ? `<p>${barrios.length === 1 ? 'Barrio' : 'Barrios'}: ${esc(barrios.slice(0, 4).join(', '))}${barrios.length > 4 ? ` y ${barrios.length - 4} más` : ''}.</p>` : ''}
+        ${orden.length ? `<h2>Zonas que atraviesa</h2><div class="fichitas">${orden.map(([c]) =>
+            `<button type="button" data-ir="zonas/${encodeURIComponent(c)}">${punto(zonas.get(c))}${esc(zonas.get(c).nombre)}</button>`).join('')}</div>` : ''}
+        ${numerada ? `<p class="nota">Para ir a una casa, sumale el número en el buscador. Por ejemplo: ${esc(direccion(numerada))}.</p>` : ''}`;
 }
 
 // FOS y FOT que le tocan al lote. En algunas zonas residenciales y turísticas,
@@ -88,7 +110,7 @@ export function fichaZona(zona, normativa, { parcela, volver, textoVolver }) {
     const usos = [['Uso principal', zona.usos.principales], ['También se permite', zona.usos.tambien], ['Con condiciones', zona.usos.condicionados]].filter(([, v]) => v);
     return `
         <button type="button" class="volver" data-ir="${esc(volver)}">‹ ${textoVolver}</button>
-        <div class="cabeza"><h1>${esc(zona.nombre)}</h1>${CERRAR}</div>
+        <div class="cabeza"><div><h1>${esc(zona.nombre)}</h1><p class="suave con-punto">${punto(zona)}${esc(zona.grupo)}</p></div>${CERRAR}</div>
         <p>${esc(zona.resumen)}</p>
         ${normativa.revisado ? '' : '<p class="revision">Catastro todavía está revisando esta ficha. Confirmá los valores antes de usarlos.</p>'}
         ${i ? `
@@ -117,7 +139,7 @@ export function listaDeZonas(normativa) {
     const grupos = Map.groupBy ? Map.groupBy(normativa.zonas, (z) => z.grupo) : normativa.zonas.reduce((m, z) => m.set(z.grupo, [...(m.get(z.grupo) || []), z]), new Map());
     return `
         <div class="cabeza"><h1>Zonas de la Villa</h1>${CERRAR}</div>
-        <p class="suave">Cada zona tiene sus reglas para construir y para abrir un comercio.</p>
-        ${[...grupos].map(([g, zonas]) => `<h2>${esc(g)}</h2><ul class="lista-zonas">${zonas.map((z) =>
+        <p class="suave">Cada zona tiene sus reglas para construir y para abrir un comercio. Las parcelas rayadas todavía no tienen la zona cargada: consultala en Catastro.</p>
+        ${[...grupos].map(([g, zonas]) => `<h2 class="con-punto">${punto(zonas[0])}${esc(g)}</h2><ul class="lista-zonas">${zonas.map((z) =>
             `<li><button type="button" data-ir="zonas/${encodeURIComponent(z.codigo)}">${esc(z.nombre)}<small>${esc(z.resumen)}</small></button></li>`).join('')}</ul>`).join('')}`;
 }

@@ -65,6 +65,42 @@ Antes de entregar la versión final:
 - Que Catastro revise las fichas de las zonas.
 - Que el sitio tenga HTTPS. Sin eso, el botón "dónde estoy" no funciona.
 
+## Recorrido de las calles
+
+Al buscar una calle se pinta su recorrido y se marcan sus parcelas. El plano de
+Catastro no trae las calles, así que el dibujo sale de OpenStreetMap
+(`servidor/publico/ejes.json`, copia fija de diciembre de 2026) y **el nombre lo
+pone siempre Renta**. El cruce lo hace `servidor/publico/calles.js` cada vez que
+se arman los datos:
+
+1. Si los dos le dicen igual y hay parcelas de esa calle al lado, se usa.
+2. Si no, manda la dirección de las parcelas que dan a cada cuadra. Sin una
+   mayoría clara, la cuadra queda sin nombre.
+
+Con los datos del 29/12/2026: 559 de 718 calles tienen recorrido, que son el
+93 % de las parcelas con calle. En las otras se marcan solo las parcelas y la
+ficha lo dice. "Calle pública" y similares no se tratan como una calle.
+
+La licencia de OpenStreetMap (ODbL) pide mostrar "© OpenStreetMap", que aparece
+en el mapa junto con el recorrido. No sacarlo.
+
+## Mapa por zonas
+
+Se pinta el grupo de la zona: centrales, comerciales, residenciales, turísticas
+y otras. Los colores están en `web-publica/js/grupos.js`. Las parcelas sin zona
+van rayadas, como "Sin dato", nunca con un color. Si una parcela tiene dos zonas
+de grupos distintos (son 23) se pinta con la primera y la ficha muestra las dos.
+
+`ARMAR-GIS-PUBLICO.bat` y la ventana del visor dicen cuántas parcelas quedaron
+sin zona y por qué: sin cargar en Renta, con un nombre sin ficha, con un padrón
+que no está activo o sin padrón en el plano.
+
+## Dibujo del lote
+
+Las medidas de los lados se calculan del plano: son aproximadas y la ficha lo
+aclara. La superficie y el frente siguen saliendo de Renta. En naranja va el lado
+que no tiene otra parcela pegada.
+
 ## Fichas de las zonas
 
 Están en `web-publica/zonas.json`. Salen de la Ordenanza 744-HCD-2000 y sus

@@ -18,6 +18,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
+const { pathToFileURL } = require('url');
 const { spawn, spawnSync } = require('child_process');
 
 const RAIZ = path.join(__dirname, '..');
@@ -34,6 +35,7 @@ fs.writeFileSync(path.join(TMP, 'servidor', '.env'), 'DB_PASSWORD=TRAMPA');
 
 const { crear, leerRenta } = require(path.join(TMP, 'servidor/publico/sincronizar'));
 const { traductorDeZonas } = require(path.join(TMP, 'servidor/publico/generar'));
+const { trazar, esGenerica, parecido } = require(path.join(TMP, 'servidor/publico/calles'));
 const PUBLICADO = path.join(TMP, 'web-publica', 'datos');
 const PLANO = path.join(TMP, 'web/datos/Merlo2026Parcelas-V1.json');
 const PUNTOS = path.join(TMP, 'web/datos/MerloPuntosNomeclaParcelasV2.json');
@@ -92,6 +94,39 @@ const pruebas = {
             assert(/^([A-Z0-9-]{20,28})?$/.test(p[0]), `nomenclatura rara: ${p[0]}`);
             assert([null, 'B', 'E'].includes(p[9]) && [null, 'E', 'M'].includes(p[10]));
         }
+    },
+    'el recorrido de las calles usa los nombres de Renta': async () => {
+        const d = leer(path.join(PUBLICADO, 'calles.json')), parcelas = leer(path.join(PUBLICADO, 'parcelas.json'));
+        assert.deepStrictEqual(Object.keys(d).sort(), ['fecha', 'fuente', 'trazas']);
+        assert.strictEqual(d.fecha, parcelas.fecha);
+        assert.strictEqual(parcelas.calles[d.trazas[0][0]], 'AV. DEL SOL');
+        assert.strictEqual(d.trazas.length, 1, 'salió una calle que no está en Renta');
+    },
+    'pinta la calle correcta, no la que cruza': async () => {
+        // Una manzana entre dos calles; los lotes de las puntas son esquinas.
+        const m = (x, y) => [-65 + x / 94053, -32.3 + y / 110900], u = (x, y) => [Math.round(x / 94053 * 1e6), Math.round(y / 110900 * 1e6)];
+        const linea = (...ps) => { let a = [0, 0]; return ps.flatMap((q) => { const w = u(...q), s = [w[0] - a[0], w[1] - a[1]]; a = w; return s; }); };
+        const lotes = Array.from({ length: 8 }, (_, i) => ({ calle: 0, frente: 12, esquina: i === 0 || i === 7,
+            anillos: [[m(i * 12, 0), m(i * 12 + 12, 0), m(i * 12 + 12, 30), m(i * 12, 30), m(i * 12, 0)]] }));
+        const abajo = [-1, linea([-8, -8], [104, -8])], cruza = [-1, linea([-8, -8], [-8, 60])];
+        const lejos = [0, linea([5000, 5000], [5100, 5000])];
+        const [t] = trazar({ nombres: ['Los Aromos'], ejes: [abajo, cruza, lejos] }, ['LOS AROMOS'], lotes);
+        assert.strictEqual(t.length, 1, 'tomó la calle que cruza o la homónima lejana');
+        assert(Math.abs((t[0][0][1] + 32.3) * 110900 + 8) < 1);
+        assert(esGenerica('CALLE PUBLICA') && esGenerica('AV. DEL SOL / AV. DE LA LUNA') && !esGenerica('AV. DEL SOL'));
+        assert(parecido('CNEL. MERCAU', 'Coronel Mercau') === 2 && parecido('RUTA NRO. 5', 'Ruta Provincial 5') === 2);
+        assert(parecido('RUTA NRO. 5', 'Ruta Provincial 1') === 0 && parecido('LOS CARDOS', 'Carlos Alric') === 0);
+    },
+    'el buscador perdona acentos, abreviaturas y errores': async () => {
+        const { crearBuscador } = await import(pathToFileURL(path.join(RAIZ, 'web-publica/js/buscador.js')));
+        const { esGenerica: generica } = await import(pathToFileURL(path.join(RAIZ, 'web-publica/js/texto.js')));
+        const nombres = ['INDEPENDENCIA', 'AV. DEL SOL', 'RUTA NRO. 5', 'PTE. PERÓN', 'CALLE PUBLICA', 'RUTA NRO. 1'];
+        const lotes = nombres.flatMap((calle, c) => [100, 120, 180].map((n, i) => ({ indice: c * 3 + i, calle, calleIndice: c, numero: String(n), barrio: '', nomenclatura: '' })));
+        const b = crearBuscador(lotes, nombres, generica);
+        const dice = (t) => { const [o] = b.buscar(t); return !o ? '' : o.calle ? o.calle.nombre : `${o.parcela.calle} ${o.parcela.numero}`; };
+        for (const [t, espera] of [['inde', 'INDEPENDENCIA'], ['indpendencia', 'INDEPENDENCIA'], ['avenida sol', 'AV. DEL SOL'], ['presidente peron', 'PTE. PERÓN'],
+            ['ruta 5', 'RUTA NRO. 5'], ['del sol 125', 'AV. DEL SOL 120'], ['ruta 5 180', 'RUTA NRO. 5 180'], ['independencia 9000', 'INDEPENDENCIA'], ['xyzw', ''], ['a', '']]) assert.strictEqual(dice(t), espera, `"${t}"`);
+        assert(b.buscar('calle publica').every((o) => o.parcela), 'calle pública no es una calle');
     },
     'a la base no le pide datos sensibles y solo lee': async () => {
         const sql = consultas.join(' ');
@@ -158,7 +193,7 @@ const pruebas = {
             const html = await (await fetch(raiz)).text();
             const enlaces = [...html.matchAll(/(?:src|href)="([^"#]+)"/g)].map((m) => m[1]).filter((u) => !/^(https?|data|mailto):/.test(u));
             assert(enlaces.length > 3);
-            for (const u of [...enlaces, 'zonas.json', 'datos/parcelas.json', 'datos/edificado.json', 'datos/fondo.json']) {
+            for (const u of [...enlaces, 'zonas.json', 'datos/parcelas.json', 'datos/calles.json', 'datos/edificado.json', 'datos/fondo.json']) {
                 assert.strictEqual((await fetch(new URL(u, raiz))).status, 200, u);
             }
         } finally { s.close(); }

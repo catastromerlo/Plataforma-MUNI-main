@@ -44,7 +44,7 @@ export function fichaParcela(p, zonas, ruta, plano) {
             <div><b>${metros2(p.superficie)}</b><span>${p.segunPlano ? 'Superficie aproximada, según el plano' : 'Superficie'}</span></div>
             <div><b>${p.frente ? metros(p.frente) : 'Sin dato'}</b><span>Frente</span></div>
         </div>
-        ${p.zonas.map((c) => `<button type="button" class="zona" data-ir="${esc(ruta)}/zona/${encodeURIComponent(c)}"><span><b>${esc(zonas.get(c).nombre)}</b>Qué se puede construir acá</span>${FLECHA}</button>`).join('')
+        ${p.zonas.map((c) => `<button type="button" class="zona" data-ir="${esc(ruta)}/zona/${encodeURIComponent(c)}"><span><b>${esc(zonas.get(c).nombre)}</b>${zonas.get(c).pendiente ? 'Condiciones a confirmar en Catastro' : 'Qué se puede construir acá'}</span>${FLECHA}</button>`).join('')
             || '<p class="sin-zona">La zona de esta parcela no está cargada. Consultala en Catastro.</p>'}
         <h2>Identificación</h2>
         <dl>
@@ -124,6 +124,11 @@ function enEsteLote(zona, p, tabla) {
 }
 
 export function fichaZona(zona, normativa, { parcela, volver, textoVolver }) {
+    // Zona que usa Catastro y no figura en la ordenanza publicada.
+    if (zona.pendiente) return `
+        <button type="button" class="volver" data-ir="${esc(volver)}">‹ ${textoVolver}</button>
+        <div class="cabeza"><div><h1>${esc(zona.nombre)}</h1><p class="suave con-punto">${punto(zona)}${esc(zona.grupo)}</p></div>${CERRAR}</div>
+        <p class="sin-zona">Todavía no tenemos las condiciones de esta zona: no figura en la ordenanza publicada. Consultá en Catastro qué se puede construir.</p>`;
     const i = zona.indicadores;
     const r = i && i.retiros;
     const lateral = r && (r.lateral ? `${metros(r.lateral)}, ${r.lados === 'ambos' ? 'de los dos lados' : 'de un lado'}` : 'No exige');

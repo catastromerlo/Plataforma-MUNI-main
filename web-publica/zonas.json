@@ -1144,6 +1144,94 @@
         "punto": "2.2.2",
         "ordenanzas": ["744/2000"]
       }
+    },
+    {
+      "codigo": "R1A",
+      "nombre": "Residencial R1A",
+      "grupo": "Residenciales",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
+    },
+    {
+      "codigo": "R3C",
+      "nombre": "Residencial R3C",
+      "grupo": "Residenciales",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
+    },
+    {
+      "codigo": "R4B",
+      "nombre": "Residencial R4B",
+      "grupo": "Residenciales",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
+    },
+    {
+      "codigo": "R5B",
+      "nombre": "Residencial R5B",
+      "grupo": "Residenciales",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
+    },
+    {
+      "codigo": "R9B",
+      "nombre": "Residencial R9B",
+      "grupo": "Residenciales",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
+    },
+    {
+      "codigo": "R10",
+      "nombre": "Residencial R10",
+      "grupo": "Residenciales",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
+    },
+    {
+      "codigo": "R11",
+      "nombre": "Residencial R11",
+      "grupo": "Residenciales",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
+    },
+    {
+      "codigo": "C11",
+      "nombre": "Comercial C11",
+      "grupo": "Comerciales",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
+    },
+    {
+      "codigo": "C12",
+      "nombre": "Comercial C12",
+      "grupo": "Comerciales",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
+    },
+    {
+      "codigo": "INDUSTRIAL AII",
+      "nombre": "Industrial AII",
+      "grupo": "Otras zonas",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
+    },
+    {
+      "codigo": "INDUSTRIAL AIR",
+      "nombre": "Industrial AIR",
+      "grupo": "Otras zonas",
+      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "alias": [],
+      "pendiente": true
     }
   ]
 }

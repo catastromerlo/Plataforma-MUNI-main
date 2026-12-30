@@ -133,12 +133,14 @@ La zona de cada parcela es la que figura en Renta. Si el nombre no coincide con
 ninguna ficha, no se publica y queda anotado en el registro del visor. Los
 nombres equivalentes se agregan en `alias`.
 
-El 29/12/2026 se leyeron los 49 nombres que usa Renta. Se reconocen 36. "SIN
-DEFINIR" sale sin zona, como corresponde. Estos 12 no figuran así en la
-ordenanza y Catastro tiene que decir a qué ficha van:
+El 30/12/2026 Renta usaba 49 nombres. 36 tienen ficha y "SIN DEFINIR" sale sin
+zona, como corresponde. Los otros 12 no figuran en la ordenanza publicada:
 
-`C11`, `C12`, `INDUSTRIAL AII`, `INDUSTRIAL AIR`, `R T1`, `R10`, `R11`, `R1A`,
-`R3C`, `R4B`, `R5B`, `R9B`
+- `R1A`, `R3C`, `R4B`, `R5B`, `R9B`, `R10`, `R11`, `C11`, `C12`, `INDUSTRIAL AII` e
+  `INDUSTRIAL AIR` están con `"pendiente": true`: se muestra el nombre y el color
+  del grupo, y la ficha dice que las condiciones se confirman en Catastro. No
+  llevan valores hasta que Catastro los pase.
+- `R T1` queda como "sin dato": no está claro si es residencial o turística.
 
 ## Verificar
 

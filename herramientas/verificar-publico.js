@@ -166,8 +166,10 @@ const pruebas = {
             ['ZONA CENTRAL', 'CENTRAL'], ['Casco Histórico', 'CASCO'], ['r7b', 'R7B'], ['TURÍSTICA T2', 'T2'],
             // Nombres reales de Renta, leídos el 29/12/2026.
             ['CASCO HISTORICO', 'CASCO'], ['TURISTICO 1', 'T1'], ['TURISTICO 4', 'T4'], ['ESPARCIMIENTO 1', 'E'], ['CENTRAL POLIGONO 2', 'CENTRAL CO 2'],
-            ['CENTRAL POLIGONO 3', 'CENTRAL CO 1-3'], ['R1A', null], ['R T1', null], ['INDUSTRIAL AII', null], ['SIN DEFINIR', null],
-            ['RESIDENCIAL', null], ['R6', null], ['C11', null], ['', null]]) assert.strictEqual(t(dice), espera, `"${dice}"`);
+            ['CENTRAL POLIGONO 3', 'CENTRAL CO 1-3'], ['R1A', 'R1A'], ['R4B', 'R4B'], ['R T1', null], ['INDUSTRIAL AII', 'INDUSTRIAL AII'], ['SIN DEFINIR', null],
+            ['RESIDENCIAL', null], ['R6', null], ['C13', null], ['', null]]) assert.strictEqual(t(dice), espera, `"${dice}"`);
+        // Las que no están en la ordenanza muestran el nombre y ningún valor.
+        for (const z of zonas.filter((x) => x.pendiente)) assert(!z.indicadores && !z.usos, z.codigo);
         assert.strictEqual(new Set(zonas.map((z) => z.codigo)).size, zonas.length);
     },
     'el servidor público no entrega nada del visor interno': async () => {

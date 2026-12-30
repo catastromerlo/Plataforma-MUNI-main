@@ -22,7 +22,8 @@ function ladosDe(a) {
     });
 }
 
-export function dibujarLote(p, { dibujo, parcelas, calle }) {
+// Pasa el lote a metros y averigua qué lados dan a la calle.
+function medir(p, dibujo) {
     const [lat0, lng0] = p.centro, kx = 111320 * Math.cos(lat0 * Math.PI / 180);
     const enMetros = (anillo) => {
         const a = anillo.map(([lat, lng]) => [(lng - lng0) * kx, (lat0 - lat) * KY]);
@@ -30,13 +31,7 @@ export function dibujarLote(p, { dibujo, parcelas, calle }) {
         return a;
     };
     const lote = enMetros(p.anillos[0]);
-    if (lote.length < 3) return '';
-    const xs = lote.map((q) => q[0]), ys = lote.map((q) => q[1]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const escala = Math.min((ANCHO - MARGEN * 2) / (x1 - x0), (ALTO - MARGEN * 2) / (y1 - y0));
-    const px = ([x, y]) => [ANCHO / 2 + (x - (x0 + x1) / 2) * escala, ALTO / 2 + (y - (y0 + y1) / 2) * escala];
-    const camino = (a, cerrar) => a.map(px).map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('') + (cerrar ? 'Z' : '');
-
+    if (lote.length < 3) return null;
     const sentido = lote.reduce((s, q, i) => { const r = lote[(i + 1) % lote.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0) > 0 ? 1 : -1;
     const afuera = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l * sentido, -(b[0] - a[0]) / l * sentido]; };
     // Da a la calle el lado que no tiene otra parcela pegada.
@@ -53,6 +48,30 @@ export function dibujarLote(p, { dibujo, parcelas, calle }) {
     const lados = ladosDe(lote);
     for (const l of lados) l.calle = daALaCalle(l);
     const frentes = lados.filter((l) => l.calle);
+    return { lote, lados, frentes, afuera, enMetros, aLugar: ([x, y]) => [lat0 - y / KY, lng0 + x / kx] };
+}
+
+// Dónde pararse en la calle para mirar el lote de frente. En una esquina se usa
+// el lado que mide lo que Renta dice de frente.
+export function miradaDesdeLaCalle(p, dibujo) {
+    const m = medir(p, dibujo);
+    if (!m || !m.frentes.length) return { lugar: p.centro, rumbo: null };
+    const l = [...m.frentes].sort((a, b) => (p.frente ? Math.abs(a.largo - p.frente) - Math.abs(b.largo - p.frente) : b.largo - a.largo))[0];
+    const a = l.puntos[0], b = l.puntos[l.puntos.length - 1], n = m.afuera(a, b);
+    const calle = [(a[0] + b[0]) / 2 + n[0] * 6, (a[1] + b[1]) / 2 + n[1] * 6];
+    return { lugar: m.aLugar(calle), rumbo: Math.round(Math.atan2(-n[0], n[1]) * 180 / Math.PI + 360) % 360 };
+}
+
+export function dibujarLote(p, { dibujo, parcelas, calle }) {
+    const m = medir(p, dibujo);
+    if (!m) return '';
+    const { lote, lados, frentes, afuera, enMetros } = m;
+    const xs = lote.map((q) => q[0]), ys = lote.map((q) => q[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const escala = Math.min((ANCHO - MARGEN * 2) / (x1 - x0), (ALTO - MARGEN * 2) / (y1 - y0));
+    const px = ([x, y]) => [ANCHO / 2 + (x - (x0 + x1) / 2) * escala, ALTO / 2 + (y - (y0 + y1) / 2) * escala];
+    const camino = (a, cerrar) => a.map(px).map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('') + (cerrar ? 'Z' : '');
+
     const conMedida = lados.filter((l) => l.largo * escala >= 30).sort((a, b) => b.largo - a.largo).slice(0, 8);
     const rotulo = (l, separacion, texto, clase) => {
         const a = l.puntos[0], b = l.puntos[l.puntos.length - 1], n = afuera(a, b);

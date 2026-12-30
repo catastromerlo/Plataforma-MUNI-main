@@ -1,7 +1,7 @@
 // Los textos de la hoja: parcela, zona y listado de zonas.
 
 import { esc, titulo, cantidad, esGenerica } from './texto.js';
-import { dibujarLote } from './lote.js';
+import { dibujarLote, miradaDesdeLaCalle } from './lote.js';
 import { GRUPOS } from './grupos.js';
 
 const numero = (n, decimales = 2) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: decimales }).format(n);
@@ -24,6 +24,12 @@ export function partes(nomenclatura) {
 }
 
 const punto = (zona) => `<i class="punto" style="--color:${GRUPOS[zona.grupo]}"></i>`;
+
+// A Google va solamente el lugar, sin ningún dato de la parcela.
+function enlaceStreetView(p, dibujo) {
+    const { lugar, rumbo } = miradaDesdeLaCalle(p, dibujo);
+    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lugar.map((n) => n.toFixed(6)).join('%2C')}${rumbo === null ? '' : `&heading=${rumbo}`}`;
+}
 
 export function fichaParcela(p, zonas, ruta, plano) {
     const { manzana, parcela } = partes(p.nomenclatura);
@@ -52,7 +58,7 @@ export function fichaParcela(p, zonas, ruta, plano) {
             ${fila('Parcela', parcela)}
             ${fila('Nomenclatura', p.nomenclatura || 'Sin dato', 'larga')}
         </dl>
-        ${conNombre ? `<button type="button" class="boton entero" data-ir="calle/${encodeURIComponent(p.calle)}">Ver toda la calle en el mapa</button>` : ''}
+        <a class="boton entero" target="_blank" rel="noopener" href="${esc(enlaceStreetView(p, plano.dibujo))}">Ver en Street View</a>
         <div class="acciones">
             <a class="boton" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}">Cómo llegar</a>
             <button type="button" class="boton" data-hacer="compartir">Compartir</button>

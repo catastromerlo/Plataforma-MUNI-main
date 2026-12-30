@@ -22,8 +22,31 @@ function ladosDe(a) {
     });
 }
 
+// Distancia en metros de un punto a la línea más cercana.
+function hastaLinea([x, y], lineas) {
+    let menor = Infinity;
+    for (const l of lineas) for (let i = 1; i < l.length; i++) {
+        const [ax, ay] = l[i - 1], dx = l[i][0] - ax, dy = l[i][1] - ay;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+        menor = Math.min(menor, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+    }
+    return menor;
+}
+
+// Un lote medial con varios lados libres suele dar también a un arroyo o a un
+// hueco del plano. Queda el lado de su calle: el más cercano al recorrido o, si
+// no hay recorrido, el que mide lo que Renta dice de frente.
+function ladoDeSuCalle(frentes, frente, lineas) {
+    const elegir = (medida, margen) => {
+        const [a, b] = frentes.map((l) => ({ l, v: medida(l) })).sort((x, y) => x.v - y.v);
+        return b.v - a.v > margen ? [a.l] : null;
+    };
+    const medio = ({ puntos }) => { const a = puntos[0], b = puntos[puntos.length - 1]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+    return (lineas && elegir((l) => hastaLinea(medio(l), lineas), 3)) || (frente && elegir((l) => Math.abs(l.largo - frente), 1)) || frentes;
+}
+
 // Pasa el lote a metros y averigua qué lados dan a la calle.
-function medir(p, dibujo) {
+function medir(p, dibujo, traza) {
     const [lat0, lng0] = p.centro, kx = 111320 * Math.cos(lat0 * Math.PI / 180);
     const enMetros = (anillo) => {
         const a = anillo.map(([lat, lng]) => [(lng - lng0) * kx, (lat0 - lat) * KY]);
@@ -46,15 +69,16 @@ function medir(p, dibujo) {
     };
 
     const lados = ladosDe(lote);
-    for (const l of lados) l.calle = daALaCalle(l);
-    const frentes = lados.filter((l) => l.calle);
+    let frentes = lados.filter(daALaCalle);
+    if (p.ubicacion === 'M' && frentes.length > 1) frentes = ladoDeSuCalle(frentes, p.frente, traza && traza.map((l) => l.map(([lat, lng]) => [(lng - lng0) * kx, (lat0 - lat) * KY])));
+    for (const l of frentes) l.calle = true;
     return { lote, lados, frentes, afuera, enMetros, aLugar: ([x, y]) => [lat0 - y / KY, lng0 + x / kx] };
 }
 
 // Dónde pararse en la calle para mirar el lote de frente. En una esquina se usa
 // el lado que mide lo que Renta dice de frente.
-export function miradaDesdeLaCalle(p, dibujo) {
-    const m = medir(p, dibujo);
+export function miradaDesdeLaCalle(p, dibujo, traza) {
+    const m = medir(p, dibujo, traza);
     if (!m || !m.frentes.length) return { lugar: p.centro, rumbo: null };
     const l = [...m.frentes].sort((a, b) => (p.frente ? Math.abs(a.largo - p.frente) - Math.abs(b.largo - p.frente) : b.largo - a.largo))[0];
     const a = l.puntos[0], b = l.puntos[l.puntos.length - 1], n = m.afuera(a, b);
@@ -62,8 +86,8 @@ export function miradaDesdeLaCalle(p, dibujo) {
     return { lugar: m.aLugar(calle), rumbo: Math.round(Math.atan2(-n[0], n[1]) * 180 / Math.PI + 360) % 360 };
 }
 
-export function dibujarLote(p, { dibujo, parcelas, calle }) {
-    const m = medir(p, dibujo);
+export function dibujarLote(p, { dibujo, parcelas, calle, traza }) {
+    const m = medir(p, dibujo, traza);
     if (!m) return '';
     const { lote, lados, frentes, afuera, enMetros } = m;
     const xs = lote.map((q) => q[0]), ys = lote.map((q) => q[1]);

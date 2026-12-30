@@ -226,7 +226,7 @@ function pantalla() {
         const nueva = p !== elegida;
         elegir(p);
         const z = sub === 'zona' && zonas.get(codigo);
-        mostrar(z ? fichaZona(z, datos.normativa, { parcela: p, volver: rutaDe(p), textoVolver: 'Volver a la parcela' }) : fichaParcela(p, zonas, rutaDe(p), datos));
+        mostrar(z ? fichaZona(z, datos.normativa, { parcela: p, volver: rutaDe(p), textoVolver: 'Volver a la parcela' }) : fichaParcela(p, zonas, rutaDe(p), { ...datos, traza: trazas.get(p.calleIndice) }));
         if (nueva) encuadrar(L.latLngBounds(p.anillos[0]).pad(.6), Math.max(18, Math.min(mapa.getZoom(), 19)));
         return undefined;
     }

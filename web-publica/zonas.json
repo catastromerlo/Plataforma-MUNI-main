@@ -525,7 +525,7 @@
         "altura": 10
       },
       "lotesChicos": "tabla",
-      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 2,50 m en la 988/2006. Confirmalo en Catastro."],
+      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 2,50 m en la 988/2006."],
       "norma": {
         "punto": "2.3.5.1",
         "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012"]
@@ -557,7 +557,7 @@
         "altura": 10
       },
       "lotesChicos": "tabla",
-      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 2 m en la 988/2006. Confirmalo en Catastro."],
+      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 2 m en la 988/2006."],
       "norma": {
         "punto": "2.3.5.2",
         "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012"]
@@ -589,7 +589,7 @@
         "altura": 10
       },
       "lotesChicos": "tabla",
-      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 3 m en la 988/2006. Confirmalo en Catastro.","En lotes con frente o superficie muy por debajo del mínimo, la norma permite reducir los retiros laterales."],
+      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 3 m en la 988/2006.","En lotes con frente o superficie muy por debajo del mínimo, la norma permite reducir los retiros laterales."],
       "norma": {
         "punto": "2.3.5.3 y 2.3.5.4",
         "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012",  "VIII-0630/2014"]
@@ -621,7 +621,7 @@
         "altura": 10
       },
       "lotesChicos": "tabla",
-      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 3 m en la 988/2006. Confirmalo en Catastro.","En lotes con frente o superficie muy por debajo del mínimo, la norma permite reducir los retiros laterales."],
+      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 3 m en la 988/2006.","En lotes con frente o superficie muy por debajo del mínimo, la norma permite reducir los retiros laterales."],
       "norma": {
         "punto": "2.3.5.5",
         "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012",  "VIII-0627/2014"]
@@ -653,7 +653,7 @@
         "altura": 8.5
       },
       "lotesChicos": "tabla",
-      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 2 m en la 988/2006. Confirmalo en Catastro."],
+      "notas": ["El retiro de fondo figura con dos valores: 6 m en la ordenanza original y 2 m en la 988/2006."],
       "norma": {
         "punto": "2.3.5.6",
         "ordenanzas": ["744/2000",  "988/2006",  "VIII-0494/2012"]
@@ -747,7 +747,7 @@
       },
       "lotesChicos": "consultar",
       "notas": [
-        "El frente mínimo figura como \"20 m (treinta metros)\" en la norma publicada. Confirmalo en Catastro."
+        "El frente mínimo figura como \"20 m (treinta metros)\" en la norma publicada."
       ],
       "norma": {
         "punto": "2.3.5.9",
@@ -780,7 +780,7 @@
       },
       "lotesChicos": "consultar",
       "notas": [
-        "El frente mínimo figura como \"20 m (treinta metros)\" en la norma publicada. Confirmalo en Catastro."
+        "El frente mínimo figura como \"20 m (treinta metros)\" en la norma publicada."
       ],
       "norma": {
         "punto": "2.3.5.10",
@@ -1149,7 +1149,7 @@
       "codigo": "R1A",
       "nombre": "Residencial R1A",
       "grupo": "Residenciales",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     },
@@ -1157,7 +1157,7 @@
       "codigo": "R3C",
       "nombre": "Residencial R3C",
       "grupo": "Residenciales",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     },
@@ -1165,7 +1165,7 @@
       "codigo": "R4B",
       "nombre": "Residencial R4B",
       "grupo": "Residenciales",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     },
@@ -1173,7 +1173,7 @@
       "codigo": "R5B",
       "nombre": "Residencial R5B",
       "grupo": "Residenciales",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     },
@@ -1181,7 +1181,7 @@
       "codigo": "R9B",
       "nombre": "Residencial R9B",
       "grupo": "Residenciales",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     },
@@ -1189,7 +1189,7 @@
       "codigo": "R10",
       "nombre": "Residencial R10",
       "grupo": "Residenciales",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     },
@@ -1197,7 +1197,7 @@
       "codigo": "R11",
       "nombre": "Residencial R11",
       "grupo": "Residenciales",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     },
@@ -1205,7 +1205,7 @@
       "codigo": "C11",
       "nombre": "Comercial C11",
       "grupo": "Comerciales",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     },
@@ -1213,7 +1213,7 @@
       "codigo": "C12",
       "nombre": "Comercial C12",
       "grupo": "Comerciales",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     },
@@ -1221,7 +1221,7 @@
       "codigo": "INDUSTRIAL AII",
       "nombre": "Industrial AII",
       "grupo": "Otras zonas",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     },
@@ -1229,7 +1229,7 @@
       "codigo": "INDUSTRIAL AIR",
       "nombre": "Industrial AIR",
       "grupo": "Otras zonas",
-      "resumen": "Catastro tiene que confirmar las condiciones de esta zona.",
+      "resumen": "Todavía sin condiciones cargadas.",
       "alias": [],
       "pendiente": true
     }

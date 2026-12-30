@@ -172,6 +172,9 @@ function mismoBarrio(a, b) {
 }
 
 function armarParcelas({ parcelas, puntos, barrios = [] }, renta, zonas) {
+    // Renta escribe los barrios sin acentos: si es el mismo del plano, va como en el plano.
+    const comoEnElPlano = new Map(barrios.map((b) => [raices(b.nombre).join(' '), b.nombre]));
+    const escrito = (v) => clave(comoEnElPlano.get(raices(v).join(' ')) || v.replace(/^URBANIZACION /, 'URBANIZACIÓN ').replace(/^SAN JOSE$/, 'SAN JOSÉ'));
     const porLoteo = new Map();
     const buscarPunto = indicePuntos(puntos.features);
     const zonaDe = traductorDeZonas(zonas);
@@ -211,7 +214,7 @@ function armarParcelas({ parcelas, puntos, barrios = [] }, renta, zonas) {
         const [contorno] = poligonos[0];
         const centro = [0, 1].map((k) => contorno.reduce((s, q) => s + q[k], 0) / contorno.length);
         const delPlano = (barrios.find((b) => adentro(centro, b.anillo)) || {}).nombre;
-        const deRenta = /SIN DEFINIR/.test(clave(fila.barrio)) ? '' : clave(fila.barrio);
+        const deRenta = /SIN DEFINIR/.test(clave(fila.barrio)) ? '' : escrito(clave(fila.barrio));
         if (deRenta) {
             const l = porLoteo.get(deRenta) || { total: 0, propias: 0 };
             l.total++;

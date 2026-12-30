@@ -113,7 +113,7 @@ QUE NECESITA
         console.log('\n  Zonas de la base sin ficha (esas parcelas salen sin zona):');
         for (const [nombre, n] of sinReconocer) console.log(`    ${nombre}: ${n} parcelas`);
     }
-    if (!JSON.parse(fs.readFileSync(RUTA_ZONAS, 'utf8')).revisado) console.log('\n  Las fichas de zonas todavía avisan que Catastro las está revisando.');
+    if (!JSON.parse(fs.readFileSync(RUTA_ZONAS, 'utf8')).revisado) console.log('\n  Las fichas de zonas todavía no tienen la revisión de Catastro.');
     if (PRUEBA) console.log('\n  ES UNA PRUEBA: no subir esta versión.');
     console.log(`\n  Carpeta: ${ENTREGA}\n`);
 })().catch((err) => {

@@ -107,7 +107,6 @@ dd.larga { font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: a
 .boton.lleno { background: var(--verde); border-color: var(--verde); color: #fff; }
 .boton.entero { width: 100%; margin-top: 12px; }
 .nota { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linea); font-size: 14px; color: var(--gris); }
-.revision { margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: #fff3d6; color: #6b4700; font-size: 14px; }
 .usos { margin: 0; padding: 0; list-style: none; }
 .usos li { padding: 10px 0; border-top: 1px solid var(--linea); }
 .usos b { display: block; font-size: 14px; color: var(--gris); font-weight: 500; }

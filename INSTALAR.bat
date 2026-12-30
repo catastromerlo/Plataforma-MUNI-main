@@ -61,7 +61,7 @@ if errorlevel 1 (
 REM --------------------------------------------------------------------------
 REM  PASO 1: Node.js
 REM --------------------------------------------------------------------------
-echo  [1/5] Verificando Node.js...
+echo  [1/6] Verificando Node.js...
 where node >nul 2>nul
 if errorlevel 1 (
     echo.
@@ -115,7 +115,7 @@ echo.
 REM --------------------------------------------------------------------------
 REM  PASO 2: dependencias
 REM --------------------------------------------------------------------------
-echo  [2/5] Instalando componentes (puede tardar unos minutos)...
+echo  [2/6] Instalando componentes (puede tardar unos minutos)...
 cd servidor
 call npm install --no-audit --no-fund
 if errorlevel 1 (
@@ -145,7 +145,7 @@ REM  conexion de SQL Server Management Studio: la contrasena va oculta y hay un
 REM  boton para probar la conexion antes de guardar. La dibuja PowerShell con
 REM  Windows Forms, que ya viene incluido en Windows.
 REM --------------------------------------------------------------------------
-echo  [3/5] Configuracion de la base de datos...
+echo  [3/6] Configuracion de la base de datos...
 
 if exist "servidor\.env" (
     echo        Ya existe una configuracion. Se conserva.
@@ -187,7 +187,7 @@ echo.
 REM --------------------------------------------------------------------------
 REM  PASO 4: probar la conexion
 REM --------------------------------------------------------------------------
-echo  [4/5] Probando la conexion con la base municipal...
+echo  [4/6] Probando la conexion con la base municipal...
 echo.
 node herramientas\probar-conexion.js
 set RESULTADO=%errorlevel%
@@ -221,10 +221,16 @@ REM  el servicio queda igual instalado y se conecta solo en cuanto la base
 REM  este disponible (hay un reintento automatico cada 2 minutos en
 REM  server.js para ese caso).
 REM --------------------------------------------------------------------------
-echo  [5/5] Instalando el visor como servicio de Windows...
+echo  [5/6] Usuarios del visor...
+node herramientas\usuarios.js primero
+echo.
+
+echo  [6/6] Instalando el visor como servicio de Windows...
 echo.
 powershell -NoProfile -ExecutionPolicy Bypass -File "herramientas\servicio-instalar.ps1"
 set RESULTADO_SERVICIO=%errorlevel%
+powershell -NoProfile -ExecutionPolicy Bypass -File "herramientas\servicio-instalar.ps1" -Publico
+set RESULTADO_PUBLICO=%errorlevel%
 
 echo.
 echo  ============================================================
@@ -242,6 +248,13 @@ if "%RESULTADO_SERVICIO%"=="0" (
     echo.
     echo   Para reintentar el servicio: volver a correr INSTALAR.bat
     echo   como administrador.
+)
+echo.
+if "%RESULTADO_PUBLICO%"=="0" (
+    echo   GIS publico: http://localhost:8010/  Tambien arranca solo.
+    echo   La primera vez tarda un minuto en tener los datos.
+) else (
+    echo   El GIS publico no quedo como servicio. Se abre con INICIAR-PUBLICO.bat
 )
 echo  ============================================================
 echo.

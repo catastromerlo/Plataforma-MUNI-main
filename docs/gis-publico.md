@@ -35,6 +35,9 @@ públicos, así que antes de agregar un campo hay que pensarlo con ese criterio.
 1. Abrir el visor de la Muni y esperar un minuto.
 2. Doble clic en `INICIAR-PUBLICO.bat`. Abre <http://localhost:8010>.
 
+`INSTALAR.bat` también lo deja como servicio de Windows (`GisPublicoMerlo`), y ahí
+arranca solo con la computadora.
+
 Es un programa aparte del visor: no lee el `.env`, no tiene la contraseña de la
 base ni puede consultarla. El puerto se cambia con la variable
 `PUERTO_PUBLICO`.
@@ -113,11 +116,17 @@ Las medidas de los lados se calculan del plano: son aproximadas y la ficha lo
 aclara. La superficie y el frente siguen saliendo de Renta. En naranja va el lado
 que no tiene otra parcela pegada.
 
+Si un lote medial tiene más de un lado libre (dan también a un arroyo o a un hueco
+del plano), se marca el que está más cerca del recorrido de su calle o, sin
+recorrido, el que mide lo que Renta dice de frente. Con los datos del 29/12/2026,
+de 1.513 lotes así quedan 359 sin poder distinguir.
+
 ## Fichas de las zonas
 
 Están en `web-publica/zonas.json`. Salen de la Ordenanza 744-HCD-2000 y sus
-modificatorias. Mientras diga `"revisado": false`, cada ficha avisa que Catastro
-la está revisando. Cuando la aprueben, se cambia a `true`.
+modificatorias. Catastro no las revisó: por eso el archivo dice `"revisado": false`.
+Desde el 30/12/2026 se publican así por decisión de la Muni, sin aviso en cada
+ficha. El pie de cada una enlaza la ordenanza y aclara que es un resumen.
 
 Para revisar con la ordenanza en la mano:
 
@@ -138,8 +147,7 @@ zona, como corresponde. Los otros 12 no figuran en la ordenanza publicada:
 
 - `R1A`, `R3C`, `R4B`, `R5B`, `R9B`, `R10`, `R11`, `C11`, `C12`, `INDUSTRIAL AII` e
   `INDUSTRIAL AIR` están con `"pendiente": true`: se muestra el nombre y el color
-  del grupo, y la ficha dice que las condiciones se confirman en Catastro. No
-  llevan valores hasta que Catastro los pase.
+  del grupo, y la ficha dice que todavía no tiene condiciones cargadas.
 - `R T1` queda como "sin dato": no está claro si es residencial o turística.
 
 ## Verificar

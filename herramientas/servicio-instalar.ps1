@@ -20,14 +20,33 @@
  Se puede volver a ejecutar cuando haga falta: si el servicio ya existe,
  lo reconfigura en vez de duplicarlo.
 
+ Con -Publico hace lo mismo con el GIS publico: servicio "GisPublicoMerlo",
+ puerto 8010. Es otro programa: no lee servidor\.env ni usa la base.
+
  Requiere permisos de administrador.
 ============================================================================
 #>
 
 param(
     [int]$Puerto = 8002,
-    [string]$NombreServicio = "VisorCatastralMerlo"
+    [string]$NombreServicio = "VisorCatastralMerlo",
+    [switch]$Publico
 )
+
+$programa    = "server.js"
+$nombreLog   = "servicio"
+$titulo      = "Visor Catastral - Villa de Merlo"
+$descripcion = "Sirve el Visor Catastral (mapa + fichas de parcelas)"
+$variable    = "PORT"
+if ($Publico) {
+    if (-not $PSBoundParameters.ContainsKey("Puerto"))         { $Puerto = 8010 }
+    if (-not $PSBoundParameters.ContainsKey("NombreServicio")) { $NombreServicio = "GisPublicoMerlo" }
+    $programa    = "publico.js"
+    $nombreLog   = "publico"
+    $titulo      = "GIS Publico - Villa de Merlo"
+    $descripcion = "Sirve el GIS publico (solo datos publicos, sin base)"
+    $variable    = "PUERTO_PUBLICO"
+}
 
 # No se usa $ErrorActionPreference = "Stop": con eso, cualquier texto que un
 # programa nativo (como nssm.exe) escriba en su salida de error se convierte
@@ -59,13 +78,13 @@ if (-not $esAdmin) {
 }
 
 # --- Verificaciones previas: que INSTALAR.bat ya se haya corrido -----------
-if (-not (Test-Path (Join-Path $dirServidor "server.js"))) {
-    Salir-Error "No se encuentra servidor\server.js. Ejecutar este script desde la carpeta del programa."
+if (-not (Test-Path (Join-Path $dirServidor $programa))) {
+    Salir-Error "No se encuentra servidor\$programa. Ejecutar este script desde la carpeta del programa."
 }
 if (-not (Test-Path (Join-Path $dirServidor "node_modules"))) {
     Salir-Error "Faltan los componentes del servidor. Ejecutar primero INSTALAR.bat."
 }
-if (-not (Test-Path (Join-Path $dirServidor ".env"))) {
+if (-not $Publico -and -not (Test-Path (Join-Path $dirServidor ".env"))) {
     Salir-Error "Falta la configuracion de la base de datos. Ejecutar primero INSTALAR.bat o CONFIGURAR.bat."
 }
 
@@ -111,17 +130,17 @@ if ($yaExiste) {
     & $nssmExe stop $NombreServicio | Out-Null
 } else {
     Write-Host "  Creando el servicio..."
-    & $nssmExe install $NombreServicio $nodePath "server.js"
+    & $nssmExe install $NombreServicio $nodePath $programa
 }
 
 & $nssmExe set $NombreServicio AppDirectory $dirServidor
-& $nssmExe set $NombreServicio AppParameters "server.js"
-& $nssmExe set $NombreServicio DisplayName "Visor Catastral - Villa de Merlo"
-& $nssmExe set $NombreServicio Description "Sirve el Visor Catastral (mapa + fichas de parcelas) en http://localhost:$Puerto/. Instalado con NSSM."
+& $nssmExe set $NombreServicio AppParameters $programa
+& $nssmExe set $NombreServicio DisplayName $titulo
+& $nssmExe set $NombreServicio Description "$descripcion en http://localhost:$Puerto/. Instalado con NSSM."
 & $nssmExe set $NombreServicio Start SERVICE_DELAYED_AUTO_START
-& $nssmExe set $NombreServicio AppEnvironmentExtra "PORT=$Puerto"
-& $nssmExe set $NombreServicio AppStdout (Join-Path $dirLogs "servicio.log")
-& $nssmExe set $NombreServicio AppStderr (Join-Path $dirLogs "servicio-error.log")
+& $nssmExe set $NombreServicio AppEnvironmentExtra "$variable=$Puerto"
+& $nssmExe set $NombreServicio AppStdout (Join-Path $dirLogs "$nombreLog.log")
+& $nssmExe set $NombreServicio AppStderr (Join-Path $dirLogs "$nombreLog-error.log")
 & $nssmExe set $NombreServicio AppRotateFiles 1
 & $nssmExe set $NombreServicio AppRotateOnline 1
 & $nssmExe set $NombreServicio AppRotateBytes 10485760
@@ -135,17 +154,15 @@ $estado = & $nssmExe status $NombreServicio
 Write-Host ""
 if ($estado -match "SERVICE_RUNNING") {
     Write-Host "  Listo. El servicio quedo instalado y esta corriendo." -ForegroundColor Green
-    Write-Host "  A partir de ahora el visor abre solo, con la computadora, en:"
+    Write-Host "  A partir de ahora arranca solo, con la computadora, en:"
     Write-Host "      http://localhost:$Puerto/"
     Write-Host ""
-    Write-Host "  Ya no hace falta INICIAR.bat ni dejar ninguna ventana abierta."
-    Write-Host "  (INICIAR.bat sigue funcionando igual, como respaldo manual si el"
-    Write-Host "   servicio estuviera detenido.)"
+    Write-Host "  Ya no hace falta dejar ninguna ventana abierta."
     Write-Host ""
     exit 0
 } else {
     Write-Host "  El servicio quedo instalado pero no arranco. Estado: $estado" -ForegroundColor Yellow
-    Write-Host "  Revisar servidor\logs\servicio-error.log para el detalle."
+    Write-Host "  Revisar servidor\logs\$nombreLog-error.log para el detalle."
     Write-Host ""
     exit 1
 }

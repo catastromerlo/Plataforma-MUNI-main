@@ -57,6 +57,9 @@ web-publica/datos/
 web-publica/.estado.json
 entrega/
 
+# --- Copias que deja ACTUALIZAR.bat antes de cambiar algo ---------------------
+respaldos/
+
 # --- Carpeta de material sin clasificar -------------------------------------
 # Archivos apartados a la espera de una decision (ver _revisar/LEEME.md).
 _revisar/*

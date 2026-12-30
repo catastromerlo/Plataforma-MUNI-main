@@ -13,6 +13,8 @@
  *   node herramientas/usuarios.js panel <nombre.apellido> si|no
  *                                                          le da o le quita el panel del plano
  *   node herramientas/usuarios.js listar                   muestra los usuarios cargados
+ *   node herramientas/usuarios.js primero                  si no hay ninguno, lo pide y lo crea
+ *                                                          (lo usan INSTALAR.bat y ACTUALIZAR.bat)
  *
  * "alta" y "clave" muestran UNA VEZ una contraseña temporal que vence a las
  * 72 horas. Con ella la persona entra y el visor la obliga a elegir la suya.
@@ -45,6 +47,33 @@ function mostrarTemporal(nombre, clave) {
 function estado(registro) {
     if (!registro.temporal) return 'activo';
     return Date.parse(registro.temporalVence) <= Date.now() ? 'temporal VENCIDA' : 'pendiente de primer ingreso';
+}
+
+// Sin usuarios no entra nadie. El primero queda con permiso para el panel del plano.
+async function primero() {
+    if (auth.cantidadDeUsuarios() > 0) return;
+    console.log('\n  El visor pide usuario y contraseña, y todavía no hay ninguno cargado.');
+    console.log('  Se crea ahora el de la persona que lo administra. Ejemplo: juan.perez');
+    const consola = require('readline').createInterface({ input: process.stdin, output: process.stdout });
+    const lineas = consola[Symbol.asyncIterator]();
+    const preguntar = async (texto) => { process.stdout.write(texto); return (await lineas.next()).value || ''; };
+    try {
+        for (;;) {
+            const nombre = auth.normalizarNombre(await preguntar('  Nombre de usuario (vacío para dejarlo para después): '));
+            if (!nombre) {
+                console.log('\n  ATENCIÓN: sin usuarios nadie puede entrar. Para crear uno:');
+                console.log('    node herramientas/usuarios.js alta nombre.apellido\n');
+                process.exitCode = 2;
+                return;
+            }
+            try { validarNombre(nombre); } catch (err) { console.log('  ' + err.message); continue; }
+            const clave = auth.generarClaveTemporal();
+            auth.guardarUsuarios({ usuarios: { [nombre]: { ...auth.registroTemporal(clave), creado: new Date().toISOString(), panel: true } } });
+            mostrarTemporal(nombre, clave);
+            await preguntar('  Anotarla y apretar Enter para seguir. ');
+            return;
+        }
+    } finally { consola.close(); }
 }
 
 function main() {
@@ -91,6 +120,7 @@ function main() {
                 : `"${nombre}" ya no puede entrar al panel del plano.`);
             break;
         }
+        case 'primero': return primero();
         case 'listar': {
             const nombres = Object.keys(datos.usuarios).sort();
             if (nombres.length === 0) console.log('No hay usuarios cargados.');
@@ -107,13 +137,12 @@ function main() {
             console.log('  node herramientas/usuarios.js baja <nombre.apellido>');
             console.log('  node herramientas/usuarios.js panel <nombre.apellido> si|no');
             console.log('  node herramientas/usuarios.js listar');
+            console.log('  node herramientas/usuarios.js primero');
             process.exitCode = accion ? 1 : 0;
     }
 }
 
-try {
-    main();
-} catch (err) {
+(async () => main())().catch((err) => {
     console.error('Error:', err.message);
     process.exit(1);
-}
+});

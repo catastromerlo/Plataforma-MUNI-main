@@ -4,11 +4,19 @@ REM  GIS PUBLICO - VILLA DE MERLO
 REM  El mapa para los vecinos. Muestra solo datos publicos.
 REM
 REM  Los datos los actualiza el visor de la Muni, que tiene que estar corriendo
-REM  en esta misma computadora. Esta ventana tiene que quedar abierta.
+REM  en esta misma computadora. Si esta instalado como servicio, solo abre el
+REM  navegador. Si no, esta ventana tiene que quedar abierta.
 REM  Mas informacion: docs\gis-publico.md
 REM ============================================================================
 title GIS Publico - Villa de Merlo
 cd /d "%~dp0"
+
+sc query "GisPublicoMerlo" 2>nul | findstr /i "RUNNING" >nul 2>nul
+if not errorlevel 1 (
+    echo  El GIS publico corre como servicio de Windows. Abriendo el navegador...
+    start "" http://localhost:8010
+    exit /b 0
+)
 
 where node >nul 2>nul
 if errorlevel 1 (

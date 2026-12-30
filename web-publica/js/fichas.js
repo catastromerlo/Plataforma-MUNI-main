@@ -26,8 +26,8 @@ export function partes(nomenclatura) {
 const punto = (zona) => `<i class="punto" style="--color:${GRUPOS[zona.grupo]}"></i>`;
 
 // A Google va solamente el lugar, sin ningún dato de la parcela.
-function enlaceStreetView(p, dibujo) {
-    const { lugar, rumbo } = miradaDesdeLaCalle(p, dibujo);
+function enlaceStreetView(p, { dibujo, traza }) {
+    const { lugar, rumbo } = miradaDesdeLaCalle(p, dibujo, traza);
     return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lugar.map((n) => n.toFixed(6)).join('%2C')}${rumbo === null ? '' : `&heading=${rumbo}`}`;
 }
 
@@ -50,15 +50,15 @@ export function fichaParcela(p, zonas, ruta, plano) {
             <div><b>${metros2(p.superficie)}</b><span>${p.segunPlano ? 'Superficie aproximada, según el plano' : 'Superficie'}</span></div>
             <div><b>${p.frente ? metros(p.frente) : 'Sin dato'}</b><span>Frente</span></div>
         </div>
-        ${p.zonas.map((c) => `<button type="button" class="zona" data-ir="${esc(ruta)}/zona/${encodeURIComponent(c)}"><span><b>${esc(zonas.get(c).nombre)}</b>${zonas.get(c).pendiente ? 'Condiciones a confirmar en Catastro' : 'Qué se puede construir acá'}</span>${FLECHA}</button>`).join('')
-            || '<p class="sin-zona">La zona de esta parcela no está cargada. Consultala en Catastro.</p>'}
+        ${p.zonas.map((c) => `<button type="button" class="zona" data-ir="${esc(ruta)}/zona/${encodeURIComponent(c)}"><span><b>${esc(zonas.get(c).nombre)}</b>${zonas.get(c).pendiente ? 'Todavía sin condiciones cargadas' : 'Qué se puede construir acá'}</span>${FLECHA}</button>`).join('')
+            || '<p class="sin-zona">La zona de esta parcela no está cargada.</p>'}
         <h2>Identificación</h2>
         <dl>
             ${fila('Manzana', manzana)}
             ${fila('Parcela', parcela)}
             ${fila('Nomenclatura', p.nomenclatura || 'Sin dato', 'larga')}
         </dl>
-        <a class="boton entero" target="_blank" rel="noopener" href="${esc(enlaceStreetView(p, plano.dibujo))}">Ver en Street View</a>
+        <a class="boton entero" target="_blank" rel="noopener" href="${esc(enlaceStreetView(p, plano))}">Ver en Street View</a>
         <div class="acciones">
             <a class="boton" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}">Cómo llegar</a>
             <button type="button" class="boton" data-hacer="compartir">Compartir</button>
@@ -110,21 +110,21 @@ export function indicesDelLote(zona, superficie, tabla) {
     if (zona.lotesChicos && superficie < i.loteMinimo) {
         if (zona.lotesChicos !== 'tabla') return null;
         const t = tabla.find((x) => x.hasta === null || superficie <= x.hasta);
-        return { fos: t.fos, fot: t.fot, chico: true };
+        return { fos: t.fos, fot: t.fot, verde: t.verde, chico: true };
     }
-    return { fos: i.fos, fot: i.fot, chico: false };
+    return { fos: i.fos, fot: i.fot, verde: i.verde, chico: false };
 }
 
 function enEsteLote(zona, p, tabla) {
     if (!zona.indicadores) return '';
     let cuerpo;
-    if (p.ph) cuerpo = '<p>Es una propiedad horizontal: lo que se puede construir se calcula sobre el lote completo y depende del reglamento. Consultalo en Catastro.</p>';
+    if (p.ph) cuerpo = '<p>Es una propiedad horizontal: lo que se puede construir se calcula sobre el lote completo y depende del reglamento.</p>';
     else {
         const r = indicesDelLote(zona, p.superficie, tabla);
         cuerpo = r
             ? `<p>Con ${metros2(p.superficie)}, se podrían ocupar hasta <b>${metros2(p.superficie * r.fos)}</b> de suelo y construir hasta <b>${metros2(p.superficie * r.fot)}</b> en total, respetando los retiros.</p>
                ${r.chico ? `<p class="suave">El lote es más chico que el mínimo de la zona, así que la norma le aplica otros valores: ${porcentaje(r.fos)} del suelo y ${numero(r.fot)} veces el lote.</p>` : ''}`
-            : '<p>El lote es más chico que el mínimo de la zona. Consultá en Catastro qué valores le corresponden.</p>';
+            : '<p>El lote es más chico que el mínimo de la zona y la norma publicada no dice qué valores usar en ese caso.</p>';
     }
     return `<h2>En esta parcela</h2>${cuerpo}`;
 }
@@ -134,27 +134,29 @@ export function fichaZona(zona, normativa, { parcela, volver, textoVolver }) {
     if (zona.pendiente) return `
         <button type="button" class="volver" data-ir="${esc(volver)}">‹ ${textoVolver}</button>
         <div class="cabeza"><div><h1>${esc(zona.nombre)}</h1><p class="suave con-punto">${punto(zona)}${esc(zona.grupo)}</p></div>${CERRAR}</div>
-        <p class="sin-zona">Todavía no tenemos las condiciones de esta zona: no figura en la ordenanza publicada. Consultá en Catastro qué se puede construir.</p>`;
+        <p class="sin-zona">Todavía no tenemos las condiciones de esta zona: no figura en la ordenanza publicada.</p>`;
     const i = zona.indicadores;
     const r = i && i.retiros;
+    // Los valores de esta parcela, que en un lote chico no son los generales.
+    const propio = parcela && !parcela.ph && indicesDelLote(zona, parcela.superficie, normativa.lotesChicos);
+    const valores = propio || i;
     const lateral = r && (r.lateral ? `${metros(r.lateral)}, ${r.lados === 'ambos' ? 'de los dos lados' : 'de un lado'}` : 'No exige');
     const usos = [['Uso principal', zona.usos.principales], ['También se permite', zona.usos.tambien], ['Con condiciones', zona.usos.condicionados]].filter(([, v]) => v);
     return `
         <button type="button" class="volver" data-ir="${esc(volver)}">‹ ${textoVolver}</button>
         <div class="cabeza"><div><h1>${esc(zona.nombre)}</h1><p class="suave con-punto">${punto(zona)}${esc(zona.grupo)}</p></div>${CERRAR}</div>
         <p>${esc(zona.resumen)}</p>
-        ${normativa.revisado ? '' : '<p class="revision">Catastro todavía está revisando esta ficha. Confirmá los valores antes de usarlos.</p>'}
         ${i ? `
         <div class="numeros">
             <div><b>${i.altura ? metros(i.altura) : 'Sin dato'}</b><span>Altura máxima</span></div>
-            <div><b>${porcentaje(i.fos)}</b><span>Del lote se puede ocupar (FOS)</span></div>
+            <div><b>${porcentaje(valores.fos)}</b><span>${!parcela || propio ? 'Del lote se puede ocupar (FOS)' : 'Valor general de la zona (FOS)'}</span></div>
         </div>` : ''}
         ${i && parcela ? enEsteLote(zona, parcela, normativa.lotesChicos) : ''}
         ${usos.length ? `<h2>Para qué se puede usar</h2><ul class="usos">${usos.map(([n, v]) => `<li><b>${n}</b>${esc(v)}</li>`).join('')}</ul>` : ''}
         ${i ? `<h2>Medidas y retiros</h2>
         <dl>
-            ${fila('Total construible (FOT)', `${numero(i.fot)} veces el lote`)}
-            ${fila('Espacio verde mínimo', `${porcentaje(i.verde)} del lote`)}
+            ${fila('Total construible (FOT)', `${numero(valores.fot)} veces el lote`)}
+            ${fila('Espacio verde mínimo', `${porcentaje(valores.verde)} del lote`)}
             ${fila('Lote mínimo', metros2(i.loteMinimo))}
             ${fila('Frente mínimo', i.frenteMinimo ? metros(i.frenteMinimo) : 'Ver aclaración')}
             ${i.fachada ? fila('Altura sobre la vereda', metros(i.fachada)) : ''}
@@ -163,14 +165,14 @@ export function fichaZona(zona, normativa, { parcela, volver, textoVolver }) {
             ${fila('Retiro de fondo', r.fondo === null ? 'Ver aclaración' : r.fondo ? metros(r.fondo) : 'No exige')}
         </dl>` : ''}
         ${zona.notas.length ? `<h2>Aclaraciones</h2>${zona.notas.map((n) => `<p>${esc(n)}</p>`).join('')}` : ''}
-        <p class="nota">Fuente: <a href="${esc(normativa.fuente.url)}" target="_blank" rel="noopener">${esc(normativa.fuente.nombre)}</a>, punto ${esc(zona.norma.punto)}. Ordenanzas ${esc(zona.norma.ordenanzas.join(', '))}. Resumen orientativo: para un proyecto, consultá en Catastro.</p>`;
+        <p class="nota">Fuente: <a href="${esc(normativa.fuente.url)}" target="_blank" rel="noopener">${esc(normativa.fuente.nombre)}</a>, punto ${esc(zona.norma.punto)}. Ordenanzas ${esc(zona.norma.ordenanzas.join(', '))}. Resumen orientativo: vale lo que dice la ordenanza.</p>`;
 }
 
 export function listaDeZonas(normativa) {
     const grupos = Map.groupBy ? Map.groupBy(normativa.zonas, (z) => z.grupo) : normativa.zonas.reduce((m, z) => m.set(z.grupo, [...(m.get(z.grupo) || []), z]), new Map());
     return `
         <div class="cabeza"><h1>Zonas de la Villa</h1>${CERRAR}</div>
-        <p class="suave">Cada zona tiene sus reglas para construir y para abrir un comercio. Las parcelas rayadas todavía no tienen la zona cargada: consultala en Catastro.</p>
+        <p class="suave">Cada zona tiene sus reglas para construir y para abrir un comercio. Las parcelas rayadas todavía no tienen la zona cargada.</p>
         ${[...grupos].map(([g, zonas]) => `<h2 class="con-punto">${punto(zonas[0])}${esc(g)}</h2><ul class="lista-zonas">${zonas.map((z) =>
             `<li><button type="button" data-ir="zonas/${encodeURIComponent(z.codigo)}">${esc(z.nombre)}<small>${esc(z.resumen)}</small></button></li>`).join('')}</ul>`).join('')}`;
 }

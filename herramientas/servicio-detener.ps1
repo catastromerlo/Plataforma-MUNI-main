@@ -56,9 +56,9 @@ $estado = & $nssmExe status $NombreServicio
 Write-Host ""
 if ($estado -match "SERVICE_STOPPED") {
     Write-Host "Listo. El servicio esta detenido." -ForegroundColor Green
-    Write-Host "El visor no responde en su puerto mientras este parado."
+    Write-Host "No responde en su puerto mientras este parado."
     Write-Host "Para volver a levantarlo: services.msc, o como administrador:"
-    Write-Host "  net start VisorCatastralMerlo"
+    Write-Host "  net start $NombreServicio"
 } else {
     Write-Host "El servicio quedo en estado: $estado" -ForegroundColor Yellow
 }

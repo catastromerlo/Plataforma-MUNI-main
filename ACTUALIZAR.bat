@@ -3,18 +3,19 @@ REM ============================================================================
 REM  VISOR CATASTRAL - VILLA DE MERLO
 REM  Actualizar a la ultima version.
 REM
-REM  Baja la version publicada y reemplaza los archivos del programa. NO toca
-REM  la configuracion de la base ni los componentes ya instalados, asi que
-REM  despues de actualizar el visor sigue andando sin volver a configurar nada.
+REM  Reemplaza los archivos del programa por los de un ZIP descargado de GitHub
+REM  (Code, Download ZIP, con una cuenta que tenga acceso al repositorio). NO
+REM  toca la configuracion de la base, los usuarios ni los componentes.
 REM
-REM  Requiere que esta computadora tenga salida a internet. Si no la tiene, hay
-REM  que bajar el ZIP desde otra maquina y reemplazar los archivos a mano.
+REM  Doble clic: pide elegir el ZIP. Tambien se puede arrastrar el ZIP encima.
+REM  Antes de cambiar nada guarda la version actual en la carpeta "respaldos":
+REM  para volver atras, abrir este mismo archivo y elegir ese ZIP.
 REM ============================================================================
 
 title Actualizar el Visor Catastral - Villa de Merlo
 cd /d "%~dp0"
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "herramientas\actualizar.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "herramientas\actualizar.ps1" -Zip "%~1"
 
 echo.
 pause
